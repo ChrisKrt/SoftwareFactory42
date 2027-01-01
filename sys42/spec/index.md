@@ -45,6 +45,7 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 
 - [EIF-001](wiki/external-interfaces/EIF-001-github.md) - GitHub (draft)
 - [EIF-002](wiki/external-interfaces/EIF-002-copilot-sdk.md) - Copilot SDK (draft)
+- [EIF-003](wiki/external-interfaces/EIF-003-claude-agent-sdk.md) - Claude Agent SDK (draft)
 
 ## Diagrams
 
@@ -105,6 +106,7 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 
 - [DR-001](wiki/decisions/DR-001-manuelle-integration-geschutzter-pull-requests.md) - Manuelle Integration geschützter Pull Requests (draft)
 - [DR-002](wiki/decisions/DR-002-aufteilung-zwischen-systems42-und-github.md) - Aufteilung zwischen systems42 und GitHub (draft)
+- [DR-003](wiki/decisions/DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle.md) - Zwei Agenten-SDKs hinter eigener Schnittstelle (draft)
 
 ## Issues
 
@@ -117,3 +119,4 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 ## Sources
 
 - [SRC-001](archive/sources/SRC-001-software-factory-konzept.md) - Software Factory Konzept (captured)
+- [SRC-002](archive/sources/SRC-002-auftrag-zur-agentenruntime.md) - Auftrag zur Agentenruntime (captured)

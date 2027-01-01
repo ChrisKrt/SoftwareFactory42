@@ -5,7 +5,7 @@ title: Feature delegieren
 status: draft
 created: 2026-12-31
 updated: 2027-01-01
-sources: ["[[SRC-001-software-factory-konzept]]"]
+sources: ["[[SRC-001-software-factory-konzept]]", "[[SRC-002-auftrag-zur-agentenruntime]]"]
 related: []
 tags: [functional-requirement]
 stereotype: prose
@@ -28,7 +28,7 @@ Ein Feature soll mit seinem gesamten Story-Kontext kontrolliert bearbeitet werde
 
 ## Requirement
 
-Eine Person wählt ein Feature mit Child-Stories und startet die Bearbeitung mit „Lokal ausführen“ (Copilot SDK, Sandbox, bestätigte Shell-Befehle; erstes Inkrement) oder „An Cloud delegieren“ (später). Vor dem Dispatch prüft das Dashboard den lokalen `main`-Stand; ein veralteter oder dirty Checkout blockiert. Pull und Bereinigung erfolgen durch die Person.
+Eine Person wählt ein Feature mit Child-Stories und startet die Bearbeitung mit „Lokal ausführen“ (Claude über eine der Anbindungen aus [[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]], Sandbox, bestätigte Shell-Befehle; erstes Inkrement) oder „An Cloud delegieren“ (später). Vor dem Dispatch prüft das Dashboard den lokalen `main`-Stand; ein veralteter oder dirty Checkout blockiert. Pull und Bereinigung erfolgen durch die Person.
 
 Der Start setzt Parent und startbereite Child-Stories auf `Doing` und ist der handelnden Person zugeordnet. Übergeben werden Issue-IDs, verknüpfte systems42-Pfade, Repository-Instructions/Skills und der geprüfte `main`-Commit. Agenten lesen die Quellen selbst und nutzen nur, was das Repository vorgibt. Ein benötigtes, nicht verfügbares Tool führt zu einem sichtbaren Abbruch.
 

@@ -5,11 +5,11 @@ title: Lokale Oberfläche, lokale und Cloud Ausführung
 status: draft
 created: 2026-12-31
 updated: 2027-01-01
-sources: ["[[SRC-001-software-factory-konzept]]"]
+sources: ["[[SRC-001-software-factory-konzept]]", "[[SRC-002-auftrag-zur-agentenruntime]]"]
 related: []
 tags: [solution-strategy]
 drivers: []
-decisions: ["[[DR-001-manuelle-integration-geschutzter-pull-requests]]"]
+decisions: ["[[DR-001-manuelle-integration-geschutzter-pull-requests]]", "[[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]]"]
 state: target
 superseded-by:
 ---
@@ -21,7 +21,8 @@ superseded-by:
 ## Strategy
 
 - [[CON-001-lokales-dashboard-und-datenquellen]] → lokales Dashboard statt eigener Backlog-Persistenz.
-- [[FR-003-feature-delegieren]] → zuerst lokale Ausführung über das Copilot SDK (Worktree je Feature, Sandbox, bestätigte Shell-Befehle), später Delegation an die Cloud; Machbarkeit ist je Weg ein Go/No-go.
+- [[FR-003-feature-delegieren]] → zuerst lokale Ausführung (Worktree je Feature, Sandbox, bestätigte Shell-Befehle), später Delegation an die Cloud; Machbarkeit ist je Weg ein Go/No-go.
+- [[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]] → Claude läuft über das Copilot SDK oder das Claude Agent SDK. Rechte und Ablauf liegen davor in der Factory.
 - Agenten nutzen nur, was das Repository vorgibt. CVE-Scans und Dependency-Track laufen in der Pipeline.
 - Das Dashboard wird selbst gebaut; das systems42-Dashboard dient nur zur Orientierung.
 - [[CON-002-geschutzte-integration]] → Agenten-Reviews vor PR, menschliche Freigabe und manueller Merge.
