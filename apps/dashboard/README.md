@@ -14,7 +14,7 @@ npm run demo
 ## Echter Betrieb
 
 1. Node ab 22.18, `git` und `gh` installieren. Mit dem GitHub-Konto anmelden, das Copilot hat: `gh auth login`. Dann das Recht auf Projects ergänzen: `gh auth refresh -s project`.
-2. In [`factory.config.json`](../../factory.config.json) die Nummer des GitHub Projects eintragen. Es braucht ein Auswahlfeld `Status` mit `Backlog`, `Ready`, `Doing`, `In Review`, `Done` und für Sprints ein Iterationsfeld `Sprint`.
+2. In [`factory.config.json`](../../factory.config.json) steht das GitHub Project der Factory, hier [Nummer 11](https://github.com/users/ChrisKrt/projects/11). Ein anderes Project braucht ein Auswahlfeld `Status` mit `Backlog`, `Ready`, `Doing`, `In Review`, `Done` und für Sprints ein Iterationsfeld `Sprint`.
 3. Die KI läuft über GitHub Copilot mit der Anmeldung aus Schritt 1, ein Schlüssel für die Claude API ist nicht nötig. Das Modell steht unter `agent.model`. `claude-sonnet-5.6` gibt es [laut GitHub](https://blog.github.com/changelog/2026-12-21-claude-opus-5-6-and-claude-sonnet-5-6-in-github-copilot/) ab Copilot Pro, `claude-opus-5.6` ab Pro+. Passt Konto oder Modell nicht, nennt das Dashboard die verfügbaren Modelle und startet keinen Run.
 4. Bei Bedarf Umgebungsvariablen setzen:
 
