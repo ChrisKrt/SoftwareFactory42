@@ -107,6 +107,7 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 - [DR-001](wiki/decisions/DR-001-manuelle-integration-geschutzter-pull-requests.md) - Manuelle Integration geschützter Pull Requests (draft)
 - [DR-002](wiki/decisions/DR-002-aufteilung-zwischen-systems42-und-github.md) - Aufteilung zwischen systems42 und GitHub (draft)
 - [DR-003](wiki/decisions/DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle.md) - Zwei Agenten-SDKs hinter eigener Schnittstelle (draft)
+- [DR-004](wiki/decisions/DR-004-ui-technologie-react.md) - UI-Technologie React (draft)
 
 ## Issues
 

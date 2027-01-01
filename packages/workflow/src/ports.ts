@@ -1,0 +1,58 @@
+import type { PullRequestRef, TestStatus } from './model.ts';
+
+/** Was der Ablauf von der Agentenruntime braucht. Rechte und Sandbox setzt die Runtime je Phase durch. */
+export type AgentPhase = 'planung' | 'planreview' | 'tests' | 'implementierung' | 'review';
+
+export interface AgentTask {
+  phase: AgentPhase;
+  /** Anzeigename, z. B. „Planungsagent“ oder „Review: Dokumentation“. */
+  role: string;
+  worktree: string;
+  prompt: string;
+  /** JSON-Schema, dem das Ergebnis entsprechen muss. */
+  outputSchema: Record<string, unknown>;
+  signal: AbortSignal;
+  /** Wird vor jedem Shell-Befehl gefragt. */
+  confirmShell(command: string): Promise<boolean>;
+}
+
+export interface AgentRuntime {
+  readonly name: string;
+  /** Grund, warum hier kein Run möglich ist, z. B. eine fehlende Sandbox. Sonst undefined. */
+  unavailable(): Promise<string | undefined>;
+  /** Wirft bei Agenten- oder Tool-Fehlern; der Ablauf übergibt dann an die Person. */
+  run(task: AgentTask): Promise<unknown>;
+}
+
+export interface TestReport {
+  exitCode: number;
+  cases: { name: string; status: TestStatus | 'übersprungen' }[];
+  /** Gekürzte Ausgabe für die Fehlersuche des Agenten. */
+  output: string;
+}
+
+/** Arbeitskopie eines Runs: eigener Branch in eigenem Worktree. */
+export interface Workspace {
+  readonly path: string;
+  readonly branch: string;
+  /** Installiert, was die Tests im frischen Worktree brauchen. */
+  prepare(signal: AbortSignal): Promise<void>;
+  head(): Promise<string>;
+  /** Geänderte und neue Dateien gegenüber einem Commit, auch wenn der Agent selbst committet hat. */
+  changedFiles(since: string): Promise<string[]>;
+  /** Änderungen als Text. Review-Agenten haben keine Shell und können sie nicht selbst ermitteln. */
+  diff(since: string): Promise<string>;
+  /** Committet alles Offene und liefert den neuen Stand; ohne Änderungen den bisherigen. */
+  commit(message: string): Promise<string>;
+  /** Fasst alle Commits seit `base` zusammen, ohne den Inhalt zu ändern. */
+  squash(base: string, message: string): Promise<void>;
+  /** Lesbarer Testbefehl, den die Person vorher bestätigt. */
+  readonly testCommand: string;
+  runTests(signal: AbortSignal): Promise<TestReport>;
+  isTestFile(path: string): boolean;
+  push(): Promise<void>;
+}
+
+export interface PullRequestPort {
+  create(input: { branch: string; title: string; body: string }): Promise<PullRequestRef>;
+}

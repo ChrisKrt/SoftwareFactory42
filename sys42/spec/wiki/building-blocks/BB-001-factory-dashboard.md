@@ -12,7 +12,7 @@ parent:
 drivers: []
 decisions: []
 uses: ["[[BB-003-lokale-agentenruntime]]", "[[EIF-001-github]]"]
-location:
+location: apps/dashboard
 state: target
 superseded-by:
 ---
@@ -35,4 +35,4 @@ Loopback-Bindung und bestehende `gh auth` gemäß [[CON-001-lokales-dashboard-un
 
 ## Open issues
 
-Technologieauswahl für die UI sowie konkrete Zugriffsgrenzen sind offen.
+UI-Technologie: [[DR-004-ui-technologie-react]]. Konkrete Zugriffsgrenzen sind offen.

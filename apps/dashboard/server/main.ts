@@ -1,0 +1,33 @@
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { loadConfig } from './config.ts';
+import { Factory } from './factory.ts';
+import { AppSubmitter, GitHubBacklog, PersonSubmitter } from './github.ts';
+import { createServer } from './http.ts';
+import { createRuntime } from './runtime.ts';
+import { Specification } from './spec.ts';
+
+const root = resolve(process.env.FACTORY_ROOT ?? join(import.meta.dirname, '../../..'));
+const config = await loadConfig(root);
+const { FACTORY_APP_ID: appId, FACTORY_APP_KEY_FILE: keyFile } = process.env;
+if (Boolean(appId) !== Boolean(keyFile)) throw new Error('FACTORY_APP_ID und FACTORY_APP_KEY_FILE gehören zusammen.');
+
+const factory = new Factory({
+  root,
+  worktrees: join(homedir(), '.software-factory', 'worktrees'),
+  config,
+  backlog: new GitHubBacklog(config),
+  runtime: createRuntime(config),
+  submitter: appId && keyFile ? new AppSubmitter(config, { id: appId, keyFile }) : new PersonSubmitter(config),
+});
+const app = await createServer(factory, new Specification(root), join(import.meta.dirname, '../web/dist'));
+const port = Number(process.env.PORT ?? 4242);
+await app.listen({ host: '127.0.0.1', port });
+console.log(`Factory Dashboard: http://localhost:${port}`);
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    factory.close();
+    void app.close().then(() => process.exit(0));
+  });
+}

@@ -1,0 +1,96 @@
+import type { AcceptedFinding, Criterion, CriterionState, Finding, ReviewRound } from './model.ts';
+import type { TestReport } from './ports.ts';
+import { LENSES, SECURITY_LENS } from './lenses.ts';
+
+/**
+ * Entscheidungsrelevante Schranken als reine Funktionen. Eine leere Liste heißt „offen“,
+ * sonst stehen dort die Gründe. Sie sind die Vorlage für die formale Prüfung nach CC-002.
+ */
+
+export interface TestMapping {
+  criterion: string;
+  file: string;
+  name: string;
+}
+
+/** Vitest und Jest stellen im Bericht die Namen der umgebenden Gruppen voran: `Gruppe > Test`. */
+export function applyTests(criteria: readonly Criterion[], mapping: readonly TestMapping[], report: TestReport): CriterionState[] {
+  return criteria.map((criterion) => {
+    const test = mapping.find((entry) => entry.criterion === criterion.id);
+    if (!test) return { ...criterion, test: null, status: null };
+    const matches = report.cases.filter((entry) => entry.name === test.name || entry.name.endsWith(` > ${test.name}`));
+    const status = matches.length === 0 || matches.some((entry) => entry.status === 'übersprungen' || entry.status === 'nicht ausführbar')
+      ? 'nicht ausführbar'
+      : matches.every((entry) => entry.status === 'bestanden') ? 'bestanden' : 'fehlgeschlagen';
+    return { ...criterion, test: { file: test.file, name: test.name }, status };
+  });
+}
+
+/** Test first Gate: Tests für alle Kriterien, technisch ausführbar, noch kein Produktcode. */
+export function testFirstGate(criteria: readonly CriterionState[], changedFiles: readonly string[], isTestFile: (path: string) => boolean): string[] {
+  const reasons: string[] = [];
+  if (criteria.length === 0) reasons.push('Es gibt keine Akzeptanzkriterien.');
+  const names = new Map<string, string>();
+  for (const criterion of criteria) {
+    if (!criterion.test) {
+      reasons.push(`${criterion.id} ist keinem Test zugeordnet.`);
+      continue;
+    }
+    const other = names.get(criterion.test.name);
+    if (other) reasons.push(`${criterion.id} und ${other} nutzen denselben Testnamen „${criterion.test.name}“.`);
+    names.set(criterion.test.name, criterion.id);
+    if (!isTestFile(criterion.test.file)) reasons.push(`${criterion.id}: „${criterion.test.file}“ ist keine Testdatei.`);
+    if (criterion.status === 'nicht ausführbar') reasons.push(`${criterion.id}: Der Test „${criterion.test.name}“ ist nicht ausführbar.`);
+  }
+  for (const file of changedFiles) {
+    if (!isTestFile(file)) reasons.push(`Produktcode vor den Tests geändert: ${file}`);
+  }
+  return reasons;
+}
+
+/** Vor Review und PR müssen alle Tests laufen und bestehen. */
+export function testsGreenGate(criteria: readonly CriterionState[], report: TestReport): string[] {
+  const reasons = criteria
+    .filter((criterion) => criterion.status !== 'bestanden')
+    .map((criterion) => `${criterion.id}: ${criterion.status ?? 'ohne Test'}`);
+  for (const entry of report.cases) {
+    if (entry.status === 'fehlgeschlagen' || entry.status === 'nicht ausführbar') reasons.push(`Test „${entry.name}“: ${entry.status}`);
+  }
+  if (report.exitCode !== 0 && reasons.length === 0) reasons.push(`Testbefehl endete mit Code ${report.exitCode}.`);
+  return reasons;
+}
+
+/** PR-Gate: vollständige letzte Runde auf genau dem Stand, der eingereicht wird. */
+export function pullRequestGate(input: {
+  head: string;
+  criteria: readonly CriterionState[];
+  report: TestReport;
+  rounds: readonly ReviewRound[];
+  accepted: readonly AcceptedFinding[];
+}): string[] {
+  const reasons = testsGreenGate(input.criteria, input.report);
+  const round = input.rounds.at(-1);
+  if (!round) return [...reasons, 'Es gab keine Review-Runde.'];
+  if (round.commit !== input.head) reasons.push('Die letzte Review-Runde prüfte einen anderen Stand.');
+  for (const lens of LENSES) {
+    if (round.lenses.find((entry) => entry.lens === lens.id)?.state !== 'fertig') reasons.push(`Review „${lens.title}“ ist nicht abgeschlossen.`);
+  }
+  const accepted = new Map(input.accepted.map((entry) => [fingerprint(entry.finding), entry]));
+  for (const finding of round.lenses.flatMap((entry) => entry.findings)) {
+    if (finding.severity === 'blocker') reasons.push(`${finding.lens === SECURITY_LENS ? 'Security-Blocker' : 'Blocker'}: ${finding.title}`);
+    else if (!accepted.get(fingerprint(finding))?.reason.trim()) reasons.push(`Offenes Finding ohne begründete Akzeptanz: ${finding.title}`);
+  }
+  return reasons;
+}
+
+/** Gleichheit ohne Zeilennummer, weil Korrekturen Zeilen verschieben. */
+export function fingerprint(finding: Pick<Finding, 'lens' | 'severity' | 'file' | 'title'>): string {
+  return [finding.lens, finding.severity, finding.file ?? '', finding.title.trim().toLowerCase()].join('|');
+}
+
+/** Stagnation: Die Runde brachte keinen Fortschritt, wenn kein früherer Befund verschwunden ist. */
+export function noProgress(previous: readonly Finding[] | null, current: readonly Finding[]): boolean {
+  if (!previous || previous.length === 0 || current.length === 0) return false;
+  const now = new Set(current.map(fingerprint));
+  return previous.every((finding) => now.has(fingerprint(finding)));
+}

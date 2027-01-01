@@ -1,0 +1,329 @@
+import { randomUUID } from 'node:crypto';
+import { FeatureRun, LOCK_LABEL, OBSOLETE_LABEL, isContentLocked, mayEditLockedContent, permissionsFor, readiness } from '@factory/workflow';
+import type { AgentRuntime, HumanAnswer, IssueType, RunState, Status, Ticket, TicketPermissions } from '@factory/workflow';
+import type { Backlog, PullRequestStatus } from './backlog.ts';
+import type { FactoryConfig } from './config.ts';
+import { GitWorkspace, checkoutState, slug } from './git.ts';
+import type { CheckoutState, RunCommand } from './git.ts';
+import type { Submitter } from './github.ts';
+
+/** Verstoß gegen eine Regel. Die Meldung geht an die Person. */
+export class RuleError extends Error {}
+
+export interface TicketView extends Ticket {
+  permissions: TicketPermissions;
+  locked: boolean;
+  /** Was bis `Ready` fehlt, nur bei User Stories. */
+  missing: string[];
+}
+
+export interface Overview {
+  login: string;
+  repository: string;
+  demo: boolean;
+  runtime: { name: string | null; problem: string | null };
+  submitter: Submitter['identity'];
+  checkout: CheckoutState;
+  notices: string[];
+  sprints: string[];
+  tickets: TicketView[];
+}
+
+export interface FactoryOptions {
+  root: string;
+  worktrees: string;
+  config: FactoryConfig;
+  backlog: Backlog;
+  runtime: AgentRuntime | string;
+  submitter: Submitter;
+  demo?: boolean;
+  /** Nur für die Demo: Testbefehl ohne Sandbox. */
+  runCommand?: RunCommand;
+  /** Abstand, in dem laufende Stories auf Änderungen in GitHub geprüft werden. */
+  watchInterval?: number;
+}
+
+interface ActiveRun {
+  run: FeatureRun;
+  /** Story-Inhalte beim Start bzw. nach der letzten gemeldeten Änderung. */
+  content: Map<number, string>;
+}
+
+const contentOf = (ticket: Pick<Ticket, 'title' | 'body'>) => JSON.stringify([ticket.title, ticket.body.replaceAll('\r\n', '\n')]);
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Anwendungsfälle des Dashboards. Runs leben nur im Speicher, alles andere in GitHub und im Repository. */
+export class Factory {
+  readonly #options: FactoryOptions;
+  readonly #runs = new Map<string, ActiveRun>();
+  readonly #starting = new Set<number>();
+  readonly #listeners = new Set<(state: RunState) => void>();
+  readonly #timer: NodeJS.Timeout;
+  #availability: Promise<string | undefined> | null = null;
+
+  constructor(options: FactoryOptions) {
+    this.#options = options;
+    this.#timer = setInterval(() => void this.#watch(), options.watchInterval ?? 30_000);
+    this.#timer.unref();
+  }
+
+  close(): void {
+    clearInterval(this.#timer);
+    for (const { run } of this.#runs.values()) run.cancel('Dashboard (beendet)');
+  }
+
+  async overview(): Promise<Overview> {
+    const { backlog, config, runtime, submitter, root, demo = false } = this.#options;
+    const [login, tickets, sprints, notices, checkout, problem = null] = await Promise.all([
+      backlog.login(), backlog.list(), backlog.sprints(), backlog.notices(), checkoutState(root), this.#runtimeProblem(false),
+    ]);
+    return {
+      login,
+      repository: `${config.repository.owner}/${config.repository.name}`,
+      demo,
+      runtime: { name: typeof runtime === 'string' ? null : runtime.name, problem },
+      submitter: submitter.identity,
+      checkout,
+      notices,
+      sprints,
+      tickets: tickets.map((ticket) => ({
+        ...ticket,
+        permissions: permissionsFor(ticket, login, config.roles),
+        locked: isContentLocked(ticket),
+        missing: ticket.type === 'User Story' ? readiness(ticket) : [],
+      })),
+    };
+  }
+
+  /** Die Prüfung startet ein SDK. Die Übersicht nutzt deshalb das letzte Ergebnis, der Start prüft neu. */
+  #runtimeProblem(fresh: boolean): Promise<string | undefined> {
+    const { runtime } = this.#options;
+    if (typeof runtime === 'string') return Promise.resolve(runtime);
+    if (fresh || !this.#availability) this.#availability = runtime.unavailable().catch(message);
+    return this.#availability;
+  }
+
+  // Backlog
+
+  async #ticket(number: number): Promise<Ticket> {
+    const ticket = (await this.#options.backlog.list()).find((entry) => entry.number === number);
+    if (!ticket) throw new RuleError(`Ticket #${number} gibt es nicht.`);
+    return ticket;
+  }
+
+  async createTicket(input: { type: IssueType; title: string; body: string; parent: number | null }): Promise<Ticket> {
+    if (input.parent !== null) {
+      if (input.type === 'Feature') throw new RuleError('Ein Feature kann keinem Feature zugeordnet werden.');
+      if ((await this.#ticket(input.parent)).type !== 'Feature') throw new RuleError(`#${input.parent} ist kein Feature.`);
+    }
+    return this.#options.backlog.create(input);
+  }
+
+  async changeStatus(number: number, status: Status): Promise<void> {
+    const { backlog, config } = this.#options;
+    const ticket = await this.#ticket(number);
+    if (!permissionsFor(ticket, await backlog.login(), config.roles).statuses.includes(status)) {
+      throw new RuleError(`#${number} kann nicht von „${ticket.status ?? 'ohne Status'}“ auf „${status}“ wechseln.`);
+    }
+    if (this.#activeFor(number)) throw new RuleError(`Zu #${number} läuft ein Run. Brich ihn zuerst ab.`);
+    await backlog.setStatus(number, status);
+  }
+
+  async assign(number: number, logins: string[]): Promise<void> {
+    await this.#options.backlog.setAssignees(number, logins);
+  }
+
+  async changeSprint(number: number, sprint: string | null): Promise<void> {
+    await this.#options.backlog.setSprint(number, sprint);
+  }
+
+  async editContent(number: number, content: { title: string; body: string }): Promise<void> {
+    const { backlog, config } = this.#options;
+    const ticket = await this.#ticket(number);
+    const login = await backlog.login();
+    if (!permissionsFor(ticket, login, config.roles).editContent) {
+      throw new RuleError('Der Inhalt ist gesperrt. Nur Product Owner und Architecture Lead dürfen ihn ändern.');
+    }
+    if (contentOf(ticket) === contentOf(content)) return;
+    await backlog.updateContent(number, content);
+    this.#activeFor(number)?.run.invalidate(`${login} hat Story #${number} während des Runs geändert. Starte das Feature neu.`);
+  }
+
+  async markObsolete(number: number, copy: boolean): Promise<Ticket | null> {
+    const { backlog } = this.#options;
+    const ticket = await this.#ticket(number);
+    if (!ticket.open) throw new RuleError(`#${number} ist bereits geschlossen.`);
+    const replacement = copy
+      ? await backlog.create({ type: ticket.type ?? 'User Story', title: ticket.title, body: ticket.body, parent: ticket.parent })
+      : null;
+    await backlog.addLabel(number, OBSOLETE_LABEL);
+    await backlog.close(number, 'not_planned');
+    this.#activeFor(number)?.run.invalidate(`#${number} ist obsolet. Starte das Feature bei Bedarf neu.`);
+    return replacement;
+  }
+
+  // Feature-Lauf
+
+  async startFeature(number: number): Promise<RunState> {
+    if (this.#starting.has(number)) throw new RuleError('Das Feature wird gerade gestartet.');
+    this.#starting.add(number);
+    try {
+      return await this.#dispatch(number);
+    } finally {
+      this.#starting.delete(number);
+    }
+  }
+
+  async #dispatch(number: number): Promise<RunState> {
+    const { backlog, config, runtime, submitter, root, worktrees } = this.#options;
+    const problem = await this.#runtimeProblem(true);
+    if (typeof runtime === 'string' || problem) throw new RuleError(`Es ist keine Agentenruntime verfügbar: ${problem}`);
+    if (this.#activeFor(number)) throw new RuleError('Für dieses Feature läuft bereits ein Run.');
+    const [login, tickets, checkout] = await Promise.all([backlog.login(), backlog.list(), checkoutState(root)]);
+    if (checkout.problems.length) throw new RuleError(checkout.problems.join(' '));
+
+    const feature = tickets.find((entry) => entry.number === number);
+    if (!feature || feature.type !== 'Feature') throw new RuleError(`#${number} ist kein Feature.`);
+    if (!feature.open || (feature.status !== 'Ready' && feature.status !== 'Doing')) throw new RuleError('Ein Feature startet nur aus „Ready“ oder nach einem beendeten Run aus „Doing“.');
+    const children = tickets.filter((entry) => entry.parent === number && entry.open && entry.type === 'User Story');
+    const stories = children.filter((entry) => entry.status === 'Ready' || entry.status === 'Doing');
+    const incomplete = stories.filter((entry) => readiness(entry).length > 0);
+    if (incomplete.length) throw new RuleError(`Nicht vollständig refinert: ${incomplete.map((entry) => `#${entry.number} (${readiness(entry).join(', ')})`).join('; ')}`);
+    if (stories.length === 0) throw new RuleError('Das Feature hat keine startbereite User Story.');
+
+    const id = randomUUID();
+    const branch = `feature/${number}-${slug(feature.title)}-${id.slice(0, 6)}`;
+    const workspace = await GitWorkspace.create({ root, worktrees, branch, commit: checkout.commit, config, credentials: submitter.credentials, ...(this.#options.runCommand ? { runCommand: this.#options.runCommand } : {}) });
+    try {
+      await this.#moveToDoing([feature, ...stories]);
+    } catch (error) {
+      await workspace.discard(root).catch(() => {});
+      throw error;
+    }
+
+    const active: ActiveRun = {
+      content: new Map(stories.map((story) => [story.number, contentOf(story)])),
+      run: new FeatureRun({
+        id,
+        feature,
+        stories,
+        startedBy: login,
+        baseCommit: checkout.commit,
+        workspace,
+        runtime,
+        pullRequests: submitter,
+        checkContent: () => this.#checkContent(active),
+        onChange: (state) => this.#listeners.forEach((listener) => listener(state)),
+      }),
+    };
+    this.#runs.set(id, active);
+    active.run.note(`${login} startet das Feature mit ${stories.length} Stories auf ${checkout.commit.slice(0, 8)}.`);
+    const skipped = children.filter((entry) => !stories.includes(entry) && entry.status !== 'Done');
+    if (skipped.length) active.run.note(`Nicht startbereit und deshalb nicht im Run: ${skipped.map((entry) => `#${entry.number}`).join(', ')}.`, 'warnung');
+    void active.run.start().then(() => this.#finished(active));
+    return active.run.state;
+  }
+
+  /** Alles oder nichts: Scheitert ein Wechsel, werden die vorherigen zurückgenommen. */
+  async #moveToDoing(tickets: Ticket[]): Promise<void> {
+    const { backlog } = this.#options;
+    const moved: Ticket[] = [];
+    try {
+      for (const ticket of tickets) {
+        if (ticket.type === 'User Story' && !ticket.labels.includes(LOCK_LABEL)) await backlog.addLabel(ticket.number, LOCK_LABEL);
+        if (ticket.status === 'Doing') continue;
+        await backlog.setStatus(ticket.number, 'Doing');
+        moved.push(ticket);
+      }
+    } catch (error) {
+      const stuck: string[] = [];
+      for (const ticket of moved) await backlog.setStatus(ticket.number, ticket.status!).catch(() => stuck.push(`#${ticket.number}`));
+      throw new RuleError(`Der Statuswechsel auf „Doing“ schlug fehl: ${message(error)}${stuck.length ? ` Bitte von Hand zurücksetzen: ${stuck.join(', ')}.` : ' Alle Status sind zurückgesetzt.'}`);
+    }
+  }
+
+  async #finished({ run }: ActiveRun): Promise<void> {
+    if (run.state.outcome !== 'pr-offen') return;
+    for (const { number } of [run.state.feature, ...run.state.stories]) {
+      await this.#options.backlog.setStatus(number, 'In Review').catch((error) => run.note(`#${number} blieb auf „Doing“: ${message(error)}`, 'warnung'));
+    }
+  }
+
+  async #watch(): Promise<void> {
+    for (const active of this.#runs.values()) {
+      if (active.run.active) await this.#checkContent(active).catch((error) => active.run.note(`Story-Änderungen ließen sich nicht prüfen: ${message(error)}`, 'warnung'));
+    }
+  }
+
+  /** Erkennt Änderungen außerhalb des Dashboards (CC-001). Nichts wird still zurückgesetzt. */
+  async #checkContent({ run, content }: ActiveRun): Promise<void> {
+    const { backlog, config } = this.#options;
+    for (const [number, before] of content) {
+      const ticket = await backlog.get(number);
+      if (!ticket.open) {
+        run.invalidate(`Story #${number} wurde während des Runs geschlossen.`);
+        return;
+      }
+      const now = contentOf(ticket);
+      if (now === before) continue;
+      content.set(number, now);
+      const editor = await backlog.lastEditor(number).catch(() => null);
+      if (editor && mayEditLockedContent(editor, config.roles)) {
+        run.invalidate(`${editor} hat Story #${number} in GitHub geändert. Starte das Feature neu.`);
+        return;
+      }
+      run.note(`Nicht autorisierte Änderung an Story #${number} durch ${editor ?? 'eine unbekannte Person'}. Der Run nutzt weiter den Stand vom Start.`, 'warnung');
+    }
+  }
+
+  async pullRequest(feature: number): Promise<PullRequestStatus | null> {
+    return this.#options.backlog.pullRequest(`feature/${feature}-`);
+  }
+
+  /** Nach dem Merge von Hand: erledigte Stories und, wenn nichts offen bleibt, das Feature schließen. */
+  async completeFeature(number: number): Promise<{ closed: number[]; remaining: number[] }> {
+    const { backlog } = this.#options;
+    if ((await this.pullRequest(number))?.state !== 'gemergt') throw new RuleError('Der Pull Request ist noch nicht gemergt.');
+    const tickets = await backlog.list();
+    const feature = tickets.find((entry) => entry.number === number && entry.type === 'Feature' && entry.open);
+    if (!feature) throw new RuleError(`#${number} ist kein offenes Feature.`);
+    const open = tickets.filter((entry) => entry.parent === number && entry.open);
+    const done = open.filter((entry) => entry.status === 'In Review');
+    const remaining = open.filter((entry) => entry.status !== 'In Review').map((entry) => entry.number);
+    const closing = remaining.length ? done : [...done, feature];
+    for (const ticket of closing) {
+      await backlog.setStatus(ticket.number, 'Done');
+      await backlog.close(ticket.number, 'completed');
+    }
+    return { closed: closing.map((entry) => entry.number), remaining };
+  }
+
+  // Runs
+
+  runs(): RunState[] {
+    return [...this.#runs.values()].map(({ run }) => run.state).reverse();
+  }
+
+  async answer(runId: string, requestId: string, answer: HumanAnswer): Promise<void> {
+    this.#run(runId).answer(requestId, answer, await this.#options.backlog.login());
+  }
+
+  async cancel(runId: string): Promise<void> {
+    this.#run(runId).cancel(await this.#options.backlog.login());
+  }
+
+  subscribe(listener: (state: RunState) => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  #run(id: string): FeatureRun {
+    const active = this.#runs.get(id);
+    if (!active) throw new RuleError('Diesen Run gibt es nicht. Nach einem Neustart des Dashboards sind Runs nicht mehr verfügbar.');
+    return active.run;
+  }
+
+  #activeFor(number: number): ActiveRun | undefined {
+    return [...this.#runs.values()].find(({ run }) => run.active && (run.state.feature.number === number || run.state.stories.some((story) => story.number === number)));
+  }
+}

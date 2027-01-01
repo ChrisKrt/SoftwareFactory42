@@ -11,3 +11,6 @@ sys42/.obsidian/workspace*.json
 node_modules/
 # private Schlüssel, etwa der GitHub App des Agenten
 *.pem
+dist/
+test-results/
+playwright-report/
