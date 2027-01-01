@@ -1,0 +1,422 @@
+import { randomUUID } from 'node:crypto';
+import type { z } from 'zod';
+import { implementationSchema, jsonSchema, planReviewSchema, planSchema, reviewSchema, testsSchema } from './contracts.ts';
+import type { Implementation, RawFinding } from './contracts.ts';
+import { applyTests, fingerprint, noProgress, pullRequestGate, testFirstGate, testsGreenGate } from './gates.ts';
+import type { TestMapping } from './gates.ts';
+import { LENSES, SECURITY_LENS } from './lenses.ts';
+import type { Lens } from './lenses.ts';
+import type { Finding, HumanAnswer, HumanRequest, Outcome, Phase, ReviewRound, RunEvent, RunState, Ticket } from './model.ts';
+import type { AgentPhase, AgentRuntime, PullRequestPort, TestReport, Workspace } from './ports.ts';
+import { implementationPrompt, planPrompt, planReviewPrompt, reviewPrompt, testsPrompt } from './prompts.ts';
+import type { Assignment } from './prompts.ts';
+import { pullRequestBody, pullRequestTitle } from './pull-request-body.ts';
+import { criteriaOf } from './story.ts';
+
+export interface FeatureRunOptions {
+  id?: string;
+  feature: Ticket;
+  stories: Ticket[];
+  startedBy: string;
+  baseCommit: string;
+  workspace: Workspace;
+  runtime: AgentRuntime;
+  pullRequests: PullRequestPort;
+  /** Letzte Prüfung, ob sich Story-Inhalte geändert haben. Darf den Run selbst invalidieren. */
+  checkContent(): Promise<void>;
+  onChange(state: RunState): void;
+}
+
+/** Ende ohne PR: Branch und Befunde gehen an die verantwortliche Person. */
+class Stop extends Error {
+  readonly outcome: Outcome;
+  constructor(outcome: Outcome, message: string) {
+    super(message);
+    this.outcome = outcome;
+  }
+}
+
+const handoff = (message: string) => new Stop('übergeben', message);
+type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never;
+
+export class AnswerError extends Error {}
+
+/** Ein Agenten-Run für ein Feature nach RS-001. Der Zustand lebt nur im Speicher. */
+export class FeatureRun {
+  readonly state: RunState;
+  readonly #options: FeatureRunOptions;
+  readonly #assignment: Assignment;
+  readonly #abort = new AbortController();
+  readonly #answers = new Map<string, (answer: HumanAnswer, login: string) => void>();
+  #testsConfirmed = false;
+  #testGateCommit: string | null = null;
+
+  constructor(options: FeatureRunOptions) {
+    const { feature, stories, workspace } = options;
+    this.#options = options;
+    this.state = {
+      id: options.id ?? randomUUID(),
+      feature: { number: feature.number, title: feature.title },
+      stories: stories.map(({ number, title }) => ({ number, title })),
+      startedBy: options.startedBy,
+      startedAt: new Date().toISOString(),
+      baseCommit: options.baseCommit,
+      branch: workspace.branch,
+      worktree: workspace.path,
+      phase: 'planung',
+      outcome: 'läuft',
+      reason: null,
+      criteria: stories.flatMap(criteriaOf).map((criterion) => ({ ...criterion, test: null, status: null })),
+      rounds: [],
+      accepted: [],
+      waiting: [],
+      events: [],
+      pullRequest: null,
+    };
+    this.#assignment = { feature, stories, criteria: this.state.criteria, baseCommit: options.baseCommit };
+  }
+
+  get active(): boolean {
+    return this.state.outcome === 'läuft';
+  }
+
+  /** Läuft bis zu einem Ergebnis und wirft nie. */
+  async start(): Promise<void> {
+    try {
+      await this.#options.workspace.prepare(this.#abort.signal);
+      const plan = await this.#plan();
+      const mapping = await this.#writeTests(plan);
+      const { result, report } = await this.#implementAndReview(plan, mapping);
+      await this.#openPullRequest(result, report, mapping);
+    } catch (error) {
+      const cause = this.#abort.signal.aborted ? this.#abort.signal.reason : error;
+      const stop = cause instanceof Stop ? cause : handoff(`Fehler in der Phase „${this.state.phase}“: ${message(cause)}`);
+      this.state.outcome = stop.outcome;
+      this.state.reason = stop.message;
+      this.#event(stop.message, stop.outcome === 'abgebrochen' ? 'warnung' : 'fehler');
+    } finally {
+      this.#abort.abort();
+      this.state.waiting = [];
+      this.#answers.clear();
+      this.#changed();
+    }
+  }
+
+  cancel(login: string): void {
+    this.#stop(new Stop('abgebrochen', `Abgebrochen von ${login}.`));
+  }
+
+  invalidate(reason: string): void {
+    this.#stop(new Stop('ungültig', reason));
+  }
+
+  note(text: string, level: RunEvent['level'] = 'info'): void {
+    this.#event(text, level);
+  }
+
+  answer(id: string, answer: HumanAnswer, login: string): void {
+    const request = this.state.waiting.find((entry) => entry.id === id);
+    const resolve = this.#answers.get(id);
+    if (!request || !resolve) throw new AnswerError('Diese Rückfrage ist nicht mehr offen.');
+    if (request.kind !== answer.kind) throw new AnswerError('Die Antwort passt nicht zur Rückfrage.');
+    if (answer.kind === 'entscheidung' && !answer.text.trim()) throw new AnswerError('Die Entscheidung braucht einen Text.');
+    if (answer.kind === 'findings' && answer.decision === 'akzeptieren' && !answer.reason.trim()) {
+      throw new AnswerError('Offene Findings brauchen eine Begründung.');
+    }
+    resolve(answer, login);
+  }
+
+  // Planung und Planreview
+
+  async #plan(): Promise<string> {
+    let plan: string | null = null;
+    let findings: Finding[] = [];
+    const decisions: string[] = [];
+    for (;;) {
+      this.#phase('planung');
+      const draft = await this.#readOnly(() => this.#agent('planung', 'Planungsagent', planSchema, planPrompt(this.#assignment, plan, findings, decisions)));
+      plan = draft.plan;
+      if (draft.openDecisions.length) {
+        for (const question of draft.openDecisions) {
+          const { answer } = await this.#ask({ kind: 'entscheidung', question });
+          if (answer.kind === 'entscheidung') decisions.push(`${question} → ${answer.text.trim()}`);
+        }
+        continue;
+      }
+      this.#phase('planreview');
+      const text = plan;
+      const review = await this.#readOnly(() => this.#agent('planreview', 'Planreview-Agent', planReviewSchema, planReviewPrompt(this.#assignment, text)));
+      const next = review.findings.map((entry) => complete(entry, 'planreview'));
+      if (next.length === 0) {
+        this.#event('Planreview ohne Findings abgeschlossen.');
+        return plan;
+      }
+      if (noProgress(findings, next)) throw handoff(`Das Planreview meldet unveränderte Findings: ${titles(next)}`);
+      this.#event(`Der Plan wird überarbeitet. Findings im Planreview: ${next.length}.`);
+      findings = next;
+    }
+  }
+
+  // Test first
+
+  async #writeTests(plan: string): Promise<TestMapping[]> {
+    const { workspace } = this.#options;
+    let problems: string[] = [];
+    let output = '';
+    this.#phase('tests');
+    const before = await workspace.head();
+    for (;;) {
+      const { tests } = await this.#agent('tests', 'Implementierungsagent: Tests', testsSchema, testsPrompt(this.#assignment, plan, workspace.testCommand, withOutput(problems, output)));
+      const changed = await workspace.changedFiles(before);
+      // Produktcode vor dem Gate wird gar nicht erst ausgeführt.
+      const early = changed.filter((file) => !workspace.isTestFile(file)).map((file) => `Produktcode vor den Tests geändert: ${file}`);
+      if (early.length) {
+        if (sameReasons(problems, early)) throw handoff(`Test first Gate nicht bestanden. ${early.join(' ')}`);
+        this.#event(`Test first Gate noch geschlossen: ${early.join(' ')}`, 'warnung');
+        problems = early;
+        continue;
+      }
+      const report = await this.#runTests();
+      this.#setCriteria(tests, report);
+      const reasons = testFirstGate(this.state.criteria, changed, (path) => workspace.isTestFile(path));
+      if (reasons.length === 0) {
+        this.#testGateCommit = await workspace.commit(this.#message());
+        this.#event(`Test first Gate bestanden: ${this.state.criteria.length} Kriterien haben ausführbare Tests.`);
+        return tests;
+      }
+      if (sameReasons(problems, reasons)) throw handoff(`Test first Gate nicht bestanden. ${reasons.join(' ')}`);
+      this.#event(`Test first Gate noch geschlossen: ${reasons.join(' ')}`, 'warnung');
+      problems = reasons;
+      output = report.output;
+    }
+  }
+
+  // Implementierung und Review-Schleife
+
+  async #implementAndReview(plan: string, mapping: TestMapping[]): Promise<{ result: Implementation; report: TestReport }> {
+    let toFix: Finding[] = [];
+    for (;;) {
+      const { result, report } = await this.#implement(plan, mapping, toFix);
+      const round = await this.#review();
+      const findings = round.lenses.flatMap((lens) => lens.findings);
+      const accepted = new Set(this.state.accepted.map((entry) => fingerprint(entry.finding)));
+      const open = findings.filter((entry) => entry.severity === 'blocker' || !accepted.has(fingerprint(entry)));
+      if (open.length === 0) return { result, report };
+      if (noProgress(toFix, open)) throw handoff(`Runde ${round.number} meldet unveränderte Findings: ${titles(toFix)}`);
+
+      if (!open.some((entry) => entry.severity === 'blocker')) {
+        const { answer, login } = await this.#ask({ kind: 'findings', findings: open });
+        if (answer.kind === 'findings' && answer.decision === 'akzeptieren') {
+          const reason = answer.reason.trim();
+          this.state.accepted.push(...open.map((finding) => ({ finding, reason, acceptedBy: login })));
+          this.#event(`${login} akzeptiert offene Findings (${open.length}): ${reason}`);
+          return { result, report };
+        }
+      }
+      this.#event(`Findings aus Runde ${round.number} gehen an den Implementierungsagenten: ${open.length}.`);
+      toFix = open;
+    }
+  }
+
+  async #implement(plan: string, mapping: TestMapping[], findings: Finding[]): Promise<{ result: Implementation; report: TestReport }> {
+    const { workspace } = this.#options;
+    this.#phase('implementierung');
+    let problems: string[] = [];
+    let output = '';
+    for (;;) {
+      const result = await this.#agent('implementierung', 'Implementierungsagent', implementationSchema,
+        implementationPrompt(this.#assignment, plan, workspace.testCommand, withOutput(problems, output), findings));
+      const report = await this.#runTests();
+      this.#setCriteria(mapping, report);
+      const reasons = testsGreenGate(this.state.criteria, report);
+      if (reasons.length === 0) {
+        await workspace.commit(findings.length ? `fixup! ${this.#message()}` : this.#message());
+        this.#event('Alle Tests bestehen.');
+        return { result, report };
+      }
+      if (sameReasons(problems, reasons)) throw handoff(`Kein Fortschritt bei fehlschlagenden Tests. ${reasons.join(' ')}`);
+      this.#event(`Noch fehlschlagende Prüfungen: ${reasons.length}.`, 'warnung');
+      problems = reasons;
+      output = report.output;
+    }
+  }
+
+  async #review(): Promise<ReviewRound> {
+    this.#phase('review');
+    const commit = await this.#options.workspace.head();
+    const round: ReviewRound = {
+      number: this.state.rounds.length + 1,
+      commit,
+      lenses: LENSES.map((lens) => ({ lens: lens.id, state: 'wartet', checked: '', notChecked: '', findings: [] })),
+    };
+    this.state.rounds.push(round);
+    this.#event(`Review-Runde ${round.number} prüft ${commit.slice(0, 8)}.`);
+    const diff = await this.#options.workspace.diff(this.#assignment.baseCommit);
+    await this.#readOnly(async () => {
+      const results = await Promise.allSettled(LENSES.filter((lens) => lens.id !== SECURITY_LENS).map((lens) => this.#reviewLens(round, lens, diff)));
+      const failed = results.filter((entry) => entry.status === 'rejected');
+      if (failed.length) throw handoff(`${failed.length} Review-Agenten sind fehlgeschlagen: ${failed.map((entry) => message(entry.reason)).join(' ')}`);
+      await this.#reviewLens(round, LENSES.find((lens) => lens.id === SECURITY_LENS)!, diff);
+    });
+    return round;
+  }
+
+  async #reviewLens(round: ReviewRound, lens: Lens, diff: string): Promise<void> {
+    const entry = round.lenses.find((candidate) => candidate.lens === lens.id)!;
+    entry.state = 'läuft';
+    this.#changed();
+    try {
+      const result = await this.#agent('review', `Review: ${lens.title}`, reviewSchema, reviewPrompt(this.#assignment, lens, round.commit, diff));
+      entry.checked = result.checked;
+      entry.notChecked = result.notChecked;
+      entry.findings = result.findings.map((finding) => complete(finding, lens.id));
+      entry.state = 'fertig';
+    } catch (error) {
+      entry.state = 'fehler';
+      throw error;
+    } finally {
+      this.#changed();
+    }
+  }
+
+  // Pull Request
+
+  async #openPullRequest(result: Implementation, report: TestReport, mapping: TestMapping[]): Promise<void> {
+    const { workspace, pullRequests, checkContent, baseCommit } = this.#options;
+    this.#phase('pull-request');
+    await checkContent();
+    this.#abort.signal.throwIfAborted();
+    const head = await workspace.head();
+    const reasons = pullRequestGate({ head, criteria: this.state.criteria, report, rounds: this.state.rounds, accepted: this.state.accepted });
+    if ((await workspace.changedFiles(head)).length) reasons.push('Der Worktree enthält ungeprüfte Änderungen.');
+    if (reasons.length) throw handoff(`PR-Gate nicht bestanden. ${reasons.join(' ')}`);
+
+    const changedTests = this.#testGateCommit ? (await workspace.changedFiles(this.#testGateCommit)).filter((file) => mapping.some((entry) => entry.file === file)) : [];
+    const title = pullRequestTitle(this.state);
+    // Der Merge erfolgt per Rebase: `task(...)`- und Fixup-Commits sollen nicht auf main landen.
+    await workspace.squash(baseCommit, title);
+    await workspace.push();
+    this.state.pullRequest = await pullRequests.create({
+      branch: workspace.branch,
+      title,
+      body: pullRequestBody(this.state, result, this.#assignment, changedTests),
+    });
+    this.state.outcome = 'pr-offen';
+    this.#event(`Pull Request #${this.state.pullRequest.number} ist offen. Freigabe und Merge liegen bei ${this.state.startedBy}.`);
+  }
+
+  // Hilfen
+
+  async #agent<S extends z.ZodType>(phase: AgentPhase, role: string, schema: S, prompt: string): Promise<z.infer<S>> {
+    const { runtime, workspace } = this.#options;
+    this.#abort.signal.throwIfAborted();
+    const output = await runtime.run({
+      phase,
+      role,
+      worktree: workspace.path,
+      prompt,
+      outputSchema: jsonSchema(schema),
+      signal: this.#abort.signal,
+      confirmShell: async (command) => {
+        const { answer } = await this.#ask({ kind: 'shell', role, command });
+        return answer.kind === 'shell' && answer.allow;
+      },
+    });
+    this.#abort.signal.throwIfAborted();
+    const parsed = schema.safeParse(output);
+    if (!parsed.success) throw handoff(`${role} lieferte kein gültiges Ergebnis: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`);
+    return parsed.data;
+  }
+
+  /** Zusätzlich zur Runtime: Nach lesenden Phasen muss der Worktree unverändert sein. */
+  async #readOnly<T>(work: () => Promise<T>): Promise<T> {
+    const { workspace } = this.#options;
+    const before = await workspace.head();
+    const result = await work();
+    const changed = await workspace.changedFiles(before);
+    if (changed.length || (await workspace.head()) !== before) {
+      throw handoff(`Ein lesender Agent hat den Worktree verändert: ${changed.join(', ') || 'neuer Commit'}`);
+    }
+    return result;
+  }
+
+  async #runTests(): Promise<TestReport> {
+    const { workspace } = this.#options;
+    if (!this.#testsConfirmed) {
+      const { answer } = await this.#ask({ kind: 'shell', role: 'Testlauf, gilt für diesen Run', command: workspace.testCommand });
+      if (answer.kind !== 'shell' || !answer.allow) throw handoff('Der Testbefehl wurde nicht erlaubt.');
+      this.#testsConfirmed = true;
+    }
+    const report = await workspace.runTests(this.#abort.signal);
+    this.#abort.signal.throwIfAborted();
+    return report;
+  }
+
+  async #ask(request: WithoutId<HumanRequest>): Promise<{ answer: HumanAnswer; login: string }> {
+    const { signal } = this.#abort;
+    signal.throwIfAborted();
+    const id = randomUUID();
+    this.state.waiting.push({ ...request, id } as HumanRequest);
+    this.#changed();
+    try {
+      return await new Promise((resolve, reject) => {
+        this.#answers.set(id, (answer, login) => resolve({ answer, login }));
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+    } finally {
+      this.#answers.delete(id);
+      this.state.waiting = this.state.waiting.filter((entry) => entry.id !== id);
+      this.#changed();
+    }
+  }
+
+  #setCriteria(mapping: readonly TestMapping[], report: TestReport): void {
+    this.state.criteria = applyTests(this.state.criteria, mapping, report);
+    this.#assignment.criteria = this.state.criteria;
+    this.#changed();
+  }
+
+  #message(): string {
+    return `task(#${this.state.feature.number}): ${this.state.feature.title.replace(/^\[Feature\]\s*/i, '')}`;
+  }
+
+  #stop(stop: Stop): void {
+    if (this.active) this.#abort.abort(stop);
+  }
+
+  #phase(phase: Phase): void {
+    this.#abort.signal.throwIfAborted();
+    this.state.phase = phase;
+    this.#changed();
+  }
+
+  #event(text: string, level: RunEvent['level'] = 'info'): void {
+    this.state.events.push({ at: new Date().toISOString(), text, level });
+    this.#changed();
+  }
+
+  #changed(): void {
+    this.#options.onChange(this.state);
+  }
+}
+
+function complete(finding: RawFinding, lens: string): Finding {
+  return { ...finding, lens, id: randomUUID() };
+}
+
+/** Testausgaben helfen dem Agenten, zählen aber nicht beim Vergleich auf Stillstand. */
+function withOutput(problems: readonly string[], output: string): string[] {
+  return problems.length && output ? [...problems, `Ausgabe:\n${output}`] : [...problems];
+}
+
+function titles(findings: readonly Finding[]): string {
+  return findings.map((entry) => entry.title).join('; ');
+}
+
+function sameReasons(previous: readonly string[], current: readonly string[]): boolean {
+  return previous.length > 0 && [...previous].sort().join('\n') === [...current].sort().join('\n');
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
