@@ -42,6 +42,18 @@ export const reviewSchema = z.object({
 export type Implementation = z.infer<typeof implementationSchema>;
 export type RawFinding = z.infer<typeof finding>;
 
+/** Lehnen strukturierte Ausgaben von Claude mit Fehler 400 ab. */
+const UNSUPPORTED = ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'maxItems'];
+
+/** Grenzen, die die Modell-API nicht annimmt, stehen als Hinweis in `description`. Geprüft werden sie mit dem Zod-Schema. */
 export function jsonSchema(schema: z.ZodType): Record<string, unknown> {
-  return z.toJSONSchema(schema) as Record<string, unknown>;
+  return z.toJSONSchema(schema, {
+    override: ({ jsonSchema: node }) => {
+      const target = node as Record<string, unknown>;
+      const limits = UNSUPPORTED.filter((key) => target[key] !== undefined);
+      const hints = limits.filter((key) => Math.abs(Number(target[key])) !== Number.MAX_SAFE_INTEGER).map((key) => `${key}: ${target[key]}`);
+      for (const key of limits) delete target[key];
+      if (hints.length) target.description = [target.description, hints.join(', ')].filter(Boolean).join(' ');
+    },
+  }) as Record<string, unknown>;
 }

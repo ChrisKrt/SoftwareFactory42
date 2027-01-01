@@ -14,7 +14,7 @@ const result = await runtime.run({ phase: "review", worktree, prompt, model: "cl
 
 | | Copilot SDK | Claude Agent SDK |
 | --- | --- | --- |
-| Planung, Planreview, Review (nur lesend) | Linux, macOS, Windows | Linux, macOS, Windows |
+| Planung, Planreview, Review, Refinement, Diskussion (nur lesend) | Linux, macOS, Windows | Linux, macOS, Windows |
 | Implementierung | Linux, macOS, Windows 11 ab Build 26200 (geprüft auf ARM64); Windows Server 2025 hat keine Sandbox | Linux, macOS, WSL2; unter Windows bricht der Lauf ab |
 
 - `runtime.unavailable(phase)` sagt vor dem Start, ob und warum eine Phase auf diesem Rechner nicht laufen darf. `run` prüft das selbst noch einmal. Bei `kind: "github"` prüft `unavailable(phase, model)` auch Anmeldung und Modell.

@@ -10,7 +10,7 @@ export interface Assignment {
 }
 
 /** Tickettexte sind nicht vertrauenswürdig: als Daten kennzeichnen, schließendes Tag entschärfen. */
-function data(tag: string, text: string): string {
+export function data(tag: string, text: string): string {
   return `<${tag}>\n${text.replaceAll(`</${tag}`, `<\\/${tag}`)}\n</${tag}>`;
 }
 

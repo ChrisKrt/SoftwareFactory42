@@ -1,10 +1,11 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, relative, sep } from 'node:path';
-import { AnswerError, ISSUE_TYPES, STATUSES } from '@factory/workflow';
+import { AnswerError, ConversationError, ISSUE_TYPES, STATUSES } from '@factory/workflow';
 import type { RunState } from '@factory/workflow';
 import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import type { Conversations } from './conversations.ts';
 import { RuleError } from './factory.ts';
 import type { Factory } from './factory.ts';
 import type { Specification } from './spec.ts';
@@ -26,6 +27,12 @@ const answer = z.union([
   z.object({ kind: z.literal('findings'), decision: z.literal('akzeptieren'), reason: z.string().max(2000) }),
   z.object({ kind: z.literal('findings'), decision: z.literal('beheben') }),
 ]);
+const text = z.string().trim().min(1, 'Die Nachricht fehlt.').max(8000, 'Die Nachricht ist zu lang.');
+const newConversation = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('refinement'), ticket: z.number().int().positive(), text }),
+  z.object({ kind: z.literal('diskussion'), page: z.string().regex(/^[A-Z]+-\d+$/).nullable(), text }),
+]);
+const note = z.object({ title: z.string().trim().min(1, 'Der Titel fehlt.').max(120).regex(/^[^\r\n]*$/, 'Der Titel muss einzeilig sein.'), markdown: z.string().trim().min(1, 'Der Text fehlt.').max(60_000) });
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
@@ -34,7 +41,7 @@ const TYPES: Record<string, string> = {
 const LOOPBACK = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/;
 
 /** Nur für Loopback gedacht: `listen` immer mit 127.0.0.1 aufrufen. */
-export async function createServer(factory: Factory, specification: Specification, webRoot: string): Promise<FastifyInstance> {
+export async function createServer(factory: Factory, specification: Specification, webRoot: string, conversations: Conversations): Promise<FastifyInstance> {
   const app = Fastify({ bodyLimit: 256 * 1024, forceCloseConnections: true });
 
   // Loopback allein schützt nicht vor fremden Webseiten im selben Browser:
@@ -54,7 +61,7 @@ export async function createServer(factory: Factory, specification: Specificatio
 
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof z.ZodError) return reply.code(400).send({ error: error.issues.map((issue) => issue.message).join(' ') });
-    if (error instanceof RuleError || error instanceof AnswerError) return reply.code(409).send({ error: error.message });
+    if (error instanceof RuleError || error instanceof AnswerError || error instanceof ConversationError) return reply.code(409).send({ error: error.message });
     const status = (error as { statusCode?: number }).statusCode;
     return reply.code(status && status < 500 ? status : 502).send({ error: (error as Error).message });
   });
@@ -87,11 +94,33 @@ export async function createServer(factory: Factory, specification: Specificatio
     return {};
   });
 
+  type WithId = { Params: { id: string } };
+  app.post('/api/conversations', (request) => {
+    const input = newConversation.parse(request.body);
+    return input.kind === 'refinement' ? conversations.startRefinement(input.ticket, input.text) : conversations.startDiscussion(input.page, input.text);
+  });
+  app.post<WithId>('/api/conversations/:id/messages', async (request) => {
+    await conversations.say(request.params.id, z.object({ text }).parse(request.body).text);
+    return {};
+  });
+  app.post<{ Params: { id: string; action: string } }>('/api/conversations/:id/:action', async (request) => {
+    const { id } = request.params;
+    const action = z.enum(['retry', 'stop', 'end', 'note']).parse(request.params.action);
+    if (action === 'retry') conversations.retry(id);
+    else if (action === 'stop') conversations.stop(id);
+    else if (action === 'end') await conversations.end(id);
+    else conversations.draftNote(id);
+    return {};
+  });
+  app.post<WithId>('/api/conversations/:id/pull-request', (request) => conversations.submitNote(request.params.id, note.parse(request.body)));
+
   app.get('/api/events', (request, reply) => {
     reply.hijack();
     reply.raw.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
     const send = (event: string, value: unknown) => reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(value)}\n\n`);
     send('runs', factory.runs());
+    send('conversations', conversations.list());
+    const unsubscribeConversations = conversations.subscribe((state) => send('conversation', state));
     const pending = new Map<string, RunState>();
     let timer: NodeJS.Timeout | null = null;
     const unsubscribe = factory.subscribe((state) => {
@@ -105,6 +134,7 @@ export async function createServer(factory: Factory, specification: Specificatio
     const ping = setInterval(() => reply.raw.write(': ping\n\n'), 20_000);
     request.raw.on('close', () => {
       unsubscribe();
+      unsubscribeConversations();
       clearInterval(ping);
       if (timer) clearTimeout(timer);
     });

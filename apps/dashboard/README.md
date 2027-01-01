@@ -29,6 +29,13 @@ npm run demo
 
 Ein Run startet nur mit sauberem, aktuellem `main`. Worktrees liegen unter `~/.software-factory/worktrees` und bleiben nach einem Run erhalten.
 
+## Refinement und Diskussion
+
+- **Refinement** startest du im Ticket mit „Mit KI refinen …“. Die KI fragt nach, was fehlt, und ändert das Ticket. An einem Feature umfasst der Auftrag auch seine Stories. Neue Stories und Chores entstehen nur unter diesem Feature. Den Status änderst nur du.
+- **Diskussion** startest du auf einer Seite der Spezifikation. Das Ergebnis entwirft die KI als Notiz, du prüfst sie und reichst sie als Pull Request für `sys42/spec/inbox/` ein.
+
+Die KI liest in beiden Fällen nur eine saubere Kopie des aktuellen Commits und hat keinen Zugriff auf GitHub. Ihre Vorschläge prüft und schreibt das Dashboard: nur Tickets des Auftrags, nur vor `Doing`, nie über eine zwischenzeitliche Änderung hinweg.
+
 ## Festlegungen, die die Spezifikation offen lässt
 
 - Schlägt beim Start ein Statuswechsel fehl, nimmt das Dashboard die vorherigen zurück und verwirft den Worktree.
@@ -36,15 +43,15 @@ Ein Run startet nur mit sauberem, aktuellem `main`. Worktrees liegen unter `~/.s
 - Nach dem Öffnen des PR setzt das Dashboard Feature und Stories auf `In Review`, mit der Anmeldung der Person.
 - Arbeits- und Fixup-Commits werden vor dem Push zu einem `feat(#…)`-Commit zusammengefasst, weil der Merge per Rebase erfolgt.
 - Bei einer nicht autorisierten Änderung arbeitet der Run mit dem Story-Stand vom Start weiter und zeigt eine Warnung.
+- Während eines Refinements startet das zugehörige Feature nicht, und je Feature gibt es nur ein Refinement zur selben Zeit.
 
 ## Noch nicht enthalten
 
-- Refinement und Diskussion der Spezifikation mit KI. Die Runtime hat dafür noch keine Phase.
 - Skills und MCP-Server aus dem Repository, siehe Agentenruntime.
 - Eigenständige Läufe für Bugs und Chores, Delegation an die Cloud.
 - Die formale Prüfung der Gates. Sie stehen dafür als reine Funktionen in [`gates.ts`](../../packages/workflow/src/gates.ts).
-- Runs überleben keinen Neustart des Dashboards. Branch, Worktree und PR bleiben erhalten.
+- Runs und Gespräche überleben keinen Neustart des Dashboards. Branch, Worktree und PR bleiben erhalten, ebenso geänderte Tickets und eingereichte Notizen.
 
 ## Tests
 
-`npm test` prüft Ablauf und Server, `npm run test:e2e` den Feature-Lauf im Browser samt WCAG-Regeln. Der Testbefehl in `factory.config.json` läuft in der Sandbox. Dort gibt es kein Netz und `npx` nicht überall, deshalb ruft er Vitest direkt über `node` auf.
+`npm test` prüft Ablauf und Server, `npm run test:e2e` Feature-Lauf, Refinement und Diskussion im Browser samt WCAG-Regeln. Der Testbefehl in `factory.config.json` läuft in der Sandbox. Dort gibt es kein Netz und `npx` nicht überall, deshalb ruft er Vitest direkt über `node` auf.

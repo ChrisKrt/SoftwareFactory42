@@ -59,6 +59,7 @@ export class Factory {
   readonly #starting = new Set<number>();
   readonly #listeners = new Set<(state: RunState) => void>();
   readonly #timer: NodeJS.Timeout;
+  #startGuard: (feature: number) => string | null = () => null;
   #availability: Promise<string | undefined> | null = null;
 
   constructor(options: FactoryOptions) {
@@ -174,7 +175,19 @@ export class Factory {
     }
   }
 
+  /** Weiterer Grund, aus dem ein Feature nicht starten darf, z. B. ein laufendes Refinement. */
+  guardStart(guard: (feature: number) => string | null): void {
+    this.#startGuard = guard;
+  }
+
+  /** Das Ticket startet gerade oder gehört zu einem laufenden Run. */
+  isBusy(number: number): boolean {
+    return this.#starting.has(number) || this.#activeFor(number) !== undefined;
+  }
+
   async #dispatch(number: number): Promise<RunState> {
+    const blocked = this.#startGuard(number);
+    if (blocked) throw new RuleError(blocked);
     const { backlog, config, runtime, submitter, root, worktrees } = this.#options;
     const problem = await this.#runtimeProblem(true);
     if (typeof runtime === 'string' || problem) throw new RuleError(`Es ist keine Agentenruntime verfügbar: ${problem}`);

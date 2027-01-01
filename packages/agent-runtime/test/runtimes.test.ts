@@ -83,7 +83,7 @@ for (const kind of kinds) {
     });
 
     test("bietet lesenden Phasen keine ändernden Werkzeuge an", async () => {
-      for (const phase of ["planning", "plan-review", "review"] as const) {
+      for (const phase of ["planning", "plan-review", "review", "refinement", "discussion"] as const) {
         const file = path.join(worktree, "neu.txt");
         const { server } = await run([kind.write(file, "x"), kind.run("echo x > neu.txt"), { text: "Ende" }], { phase, approveShell: async () => true });
         const offered = server.requests[0]!.json.tools.map((tool) => tool.name.toLowerCase());

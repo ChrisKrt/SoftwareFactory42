@@ -5,3 +5,7 @@ export * from './lifecycle.ts';
 export * from './story.ts';
 export * from './gates.ts';
 export * from './feature-run.ts';
+export * from './refinement.ts';
+export * from './conversation.ts';
+export * from './conversation-prompts.ts';
+export { jsonSchema } from './contracts.ts';

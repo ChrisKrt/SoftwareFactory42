@@ -3,12 +3,12 @@ import { join } from 'node:path';
 import { afterAll, expect, test } from 'vitest';
 import { createDemo } from '../demo/create-demo.ts';
 import { createServer } from '../server/http.ts';
-import { Specification } from '../server/spec.ts';
 
-const { factory, folder, backlog } = await createDemo({ delay: 0 });
-const app = await createServer(factory, new Specification(join(import.meta.dirname, '../../..')), join(folder, 'kein-build'));
+const { factory, conversations, specification, folder, backlog } = await createDemo({ delay: 0 });
+const app = await createServer(factory, specification, join(folder, 'kein-build'), conversations);
 afterAll(async () => {
   factory.close();
+  await conversations.close();
   await app.close();
   await rm(folder, { recursive: true, force: true });
 });
@@ -37,4 +37,18 @@ test('meldet Regelverstöße und ungültige Eingaben verständlich', async () =>
   expect((await patch({ kind: 'content', title: ' ', body: '' })).statusCode).toBe(400);
   expect((await patch({ kind: 'sprint', sprint: 'Sprint 2' })).statusCode).toBe(200);
   expect(backlog.tickets.get(2)!.sprint).toBe('Sprint 2');
+});
+
+test('führt Gespräche über die API und prüft Eingaben', async () => {
+  const post = (url: string, payload?: object) => app.inject({ method: 'POST', url, headers, ...(payload ? { payload } : {}) });
+  expect((await post('/api/conversations', { kind: 'diskussion', page: '../x', text: 'x' })).statusCode).toBe(400);
+  expect((await post('/api/conversations', { kind: 'refinement', ticket: 4, text: ' ' })).statusCode).toBe(400);
+  expect((await post('/api/conversations', { kind: 'refinement', ticket: 6, text: 'x' })).json().error).toBe('#6 ist geschlossen.');
+  const started = await post('/api/conversations', { kind: 'diskussion', page: null, text: 'Frage' });
+  const { id } = started.json();
+  await expect.poll(() => conversations.list()[0]!.status).toBe('bereit');
+  expect((await post(`/api/conversations/${id}/messages`, { text: 'Weiter' })).statusCode).toBe(200);
+  expect((await post(`/api/conversations/${id}/end`)).statusCode).toBe(200);
+  expect((await post(`/api/conversations/${id}/messages`, { text: 'Weiter' })).statusCode).toBe(409);
+  expect((await post(`/api/conversations/${id}/loeschen`)).statusCode).toBe(400);
 });

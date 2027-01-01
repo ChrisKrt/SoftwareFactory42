@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { AgentRuntime, AgentTask } from '@factory/workflow';
+import { storyBody } from './story-body.ts';
 
 const TESTS = `import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -91,6 +92,25 @@ export class DemoAgent implements AgentRuntime {
           riskScore: 2,
         };
       }
+      case 'refinement':
+        return task.prompt.includes('Frage der KI: ')
+          ? {
+              reply: 'Ich habe #4 vollständig ausformuliert. Das Löschen ist eine eigene Interaktion und steht deshalb in einer neuen Story. Prüfe beide und setze sie dann auf „Ready“.',
+              questions: [],
+              changes: [
+                { number: 4, type: 'User Story', title: '[Story] Suche speichern', body: storyBody('Als entwickelnde Person möchte ich eine Suche unter einem Namen speichern, damit ich sie nicht neu eingeben muss.', 'Scenario: Suche wird gespeichert\n  Given eine Suche nach "run"\n  When ich sie als "Läufe" speichere\n  Then steht "Läufe" in meinen Suchen'), reason: 'Kriterien, Abuse Stories und Threat Model ergänzt.' },
+                { number: null, type: 'User Story', title: '[Story] Gespeicherte Suche löschen', body: storyBody('Als entwickelnde Person möchte ich eine gespeicherte Suche löschen, damit die Liste übersichtlich bleibt.', 'Scenario: Suche wird gelöscht\n  Given die gespeicherte Suche "Läufe"\n  When ich sie lösche\n  Then steht "Läufe" nicht mehr in meinen Suchen'), reason: 'Löschen ist eine eigene UI-Interaktion.' },
+              ],
+            }
+          : {
+              reply: 'Die Story nennt den Wunsch, aber noch keine prüfbaren Kriterien. Eine fachliche Frage ist offen.',
+              questions: [{ question: 'Wie soll eine gespeicherte Suche heißen?', recommendation: 'Die Person vergibt einen eigenen Namen.' }],
+              changes: [],
+            };
+      case 'diskussion':
+        return task.prompt.startsWith('Fasse das Ergebnis')
+          ? { title: 'Suche im Backlog', markdown: '## Entscheidungen\n\n- Die Suche berücksichtigt nur offene Tickets.\n\n## Betroffene Seiten\n\n- FR-001' }
+          : { reply: 'Die Spezifikation verlangt Backlog-, Kanban- und Sprint-Sichten ([[FR-001-backlog-verwalten|FR-001]]), legt den Umfang der Suche aber nicht fest. Ich empfehle, nur offene Tickets zu durchsuchen.', sources: ['FR-001', 'CC-001'] };
       case 'review': {
         const result = { checked: 'Diff, Tests und verknüpfte Stories gelesen.', notChecked: '', findings: [] as unknown[] };
         if (task.role.includes('Security') && task.prompt.includes('new RegExp(')) {

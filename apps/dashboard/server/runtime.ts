@@ -11,6 +11,9 @@ const PHASES: Record<AgentPhase, SdkPhase> = {
   tests: 'implementation',
   implementierung: 'implementation',
   review: 'review',
+  // Nur lesend: Änderungen an Tickets schlägt die KI vor, das Dashboard prüft und schreibt sie.
+  refinement: 'refinement',
+  diskussion: 'discussion',
 };
 
 /** Übersetzt zwischen dem Ablauf und @factory/agent-runtime. */

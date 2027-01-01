@@ -90,6 +90,7 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 ## Runtime scenarios
 
 - [RS-001](wiki/runtime-scenarios/RS-001-feature-vom-start-bis-zum-merge.md) - Feature vom Start bis zum Merge (draft)
+- [RS-002](wiki/runtime-scenarios/RS-002-ticket-refinen-und-spezifikation-diskutieren.md) - Ticket refinen und Spezifikation diskutieren (draft)
 
 ## Deployment nodes
 
