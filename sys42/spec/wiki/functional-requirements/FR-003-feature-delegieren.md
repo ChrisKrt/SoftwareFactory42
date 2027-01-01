@@ -28,7 +28,7 @@ Ein Feature soll mit seinem gesamten Story-Kontext kontrolliert bearbeitet werde
 
 ## Requirement
 
-Eine Person wählt ein Feature mit Child-Stories und startet die Bearbeitung mit „Lokal ausführen“ (ein Modell über eine der Anbindungen aus [[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]], Sandbox, bestätigte Shell-Befehle; erstes Inkrement) oder „An Cloud delegieren“ (später). Vor dem Dispatch prüft das Dashboard den lokalen `main`-Stand; ein veralteter oder dirty Checkout blockiert. Pull und Bereinigung erfolgen durch die Person.
+Eine Person wählt ein Feature mit Child-Stories und startet die Bearbeitung mit „Lokal ausführen“ (ein Modell über das Copilot SDK nach [[DR-008-copilot-sdk-als-einziges-agenten-sdk]], Sandbox, bestätigte Shell-Befehle; erstes Inkrement) oder „An Cloud delegieren“ (später). Vor dem Dispatch prüft das Dashboard den lokalen `main`-Stand; ein veralteter oder dirty Checkout blockiert. Pull und Bereinigung erfolgen durch die Person.
 
 Beim Start wählt die Person den Umfang der Planung: Plan und Planreview, nur Plan oder keines von beiden. Die Voreinstellung steht in der Konfiguration des Repositories und lautet zunächst Plan und Planreview. Test first, Reviews, Sandbox und menschliche Freigabe lassen sich nicht überspringen.
 

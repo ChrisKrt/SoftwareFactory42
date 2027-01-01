@@ -5,7 +5,7 @@ export type Step = { text: string } | { tool: string; input: Record<string, unkn
 
 /**
  * Lokaler Ersatz für die Anthropic Messages API. Spielt die Modellantworten der Reihe nach ab,
- * damit die echten SDKs ohne Schlüssel, Kosten und Zufall laufen.
+ * damit das echte SDK ohne Schlüssel, Kosten und Zufall läuft.
  */
 export async function startModelServer(steps: Step[]) {
   const requests: { body: string; json: { model: string; tools: { name: string }[] } }[] = [];

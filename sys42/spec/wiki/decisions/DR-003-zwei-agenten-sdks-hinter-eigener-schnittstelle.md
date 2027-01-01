@@ -2,7 +2,7 @@
 id: DR-003
 type: decision-record
 title: Zwei Agenten-SDKs hinter eigener Schnittstelle
-status: draft
+status: deprecated
 created: 2027-01-01
 updated: 2027-01-01
 sources: ["[[SRC-001-software-factory-konzept]]", "[[SRC-002-auftrag-zur-agentenruntime]]"]
@@ -16,12 +16,14 @@ consulted: []
 informed: []
 drivers: ["[[QR-001-sicherheit-und-rechte]]", "[[FR-003-feature-delegieren]]"]
 amends: []
-superseded-by: []
+superseded-by: ["[[DR-008-copilot-sdk-als-einziges-agenten-sdk]]"]
 ---
 
 # Zwei Agenten-SDKs hinter eigener Schnittstelle
 
 > follows [[MADR]]
+
+Ersetzt durch [[DR-008-copilot-sdk-als-einziges-agenten-sdk]]: Das Claude Agent SDK ist nicht permissiv lizenziert.
 
 ## Context and Problem Statement
 

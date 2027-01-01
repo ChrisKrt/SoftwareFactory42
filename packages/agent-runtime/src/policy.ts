@@ -26,7 +26,7 @@ export function protectedPaths(worktree: string): string[] {
   return PROTECTED.map((entry) => path.join(worktree, entry));
 }
 
-/** Leere Dateien und Ordner zählen nicht: Die Sandbox des Claude Agent SDK legt sie als Platzhalter an. */
+/** Leere Dateien und Ordner zählen nicht: Aus ihnen führt niemand etwas aus. */
 function hasContent(file: string): boolean {
   const stat = lstatSync(file, { throwIfNoEntry: false });
   if (stat === undefined) return false;

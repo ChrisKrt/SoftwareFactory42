@@ -22,7 +22,7 @@ uses: ["[[RES-001-team-und-werkzeuge]]"]
 
 # Erstes Inkrement Factory Dashboard
 
-**Liefergegenstand.** Eigenständiges Dashboard für die Factory selbst und genau ein GitHub Project: Backlog bearbeiten, Spezifikation nutzen, Features lokal ausführen und Ergebnisse verfolgen. Claude ist über beide Anbindungen aus [[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]] nutzbar. „An Cloud delegieren“ aus [[FR-003-feature-delegieren]] gehört nicht zu diesem Inkrement.
+**Liefergegenstand.** Eigenständiges Dashboard für die Factory selbst und genau ein GitHub Project: Backlog bearbeiten, Spezifikation nutzen, Features lokal ausführen und Ergebnisse verfolgen. Claude ist über das Copilot SDK nutzbar ([[DR-008-copilot-sdk-als-einziges-agenten-sdk]]). „An Cloud delegieren“ aus [[FR-003-feature-delegieren]] gehört nicht zu diesem Inkrement.
 
 **Voraussetzungen.** [Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79) ist das harte Go/No-go für den lokalen Weg. [[ISS-003-github-konfiguration]] und [Ticket #77](https://github.com/ChrisKrt/SoftwareFactory42/issues/77) sind zu prüfen. [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76) blockiert nur die spätere Cloud-Delegation, nicht dieses Inkrement.
 

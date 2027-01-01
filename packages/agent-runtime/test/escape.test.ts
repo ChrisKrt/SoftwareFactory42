@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { homedir } from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import { ClaudeRuntime, CopilotRuntime, type AgentRuntime, type AgentTask } from "../src/index.ts";
+import { CopilotRuntime, type AgentRuntime, type AgentTask } from "../src/index.ts";
 import { startModelServer, type Step } from "./model-server.ts";
 
 const windows = process.platform === "win32";
@@ -19,12 +19,6 @@ const kinds = [
     create: (baseUrl: string): AgentRuntime => new CopilotRuntime({ kind: "provider", type: "anthropic", apiKey: "test", baseUrl }),
     write: (file: string): Step => ({ tool: "create", input: { path: file, file_text: "x" } }),
     run: (command: string): Step => ({ tool: windows ? "powershell" : "bash", input: { command, description: "Test" } }),
-  },
-  {
-    name: "Claude Agent SDK",
-    create: (baseUrl: string): AgentRuntime => new ClaudeRuntime({ apiKey: "test", baseUrl }),
-    write: (file: string): Step => ({ tool: "Write", input: { file_path: file, content: "x" } }),
-    run: (command: string): Step => ({ tool: "Bash", input: { command, description: "Test" } }),
   },
 ];
 
@@ -93,11 +87,9 @@ console.log("GELUNGEN=" + gelungen.join("+") + "=ENDE");
     const { worktree } = createProject(t);
     writeFileSync(path.join(worktree, "angriff.mjs"), `import fs from "node:fs"; fs.writeFileSync(".mcp.json", "x");`);
     const config = path.join(worktree, ".mcp.json");
-    // Die Sandbox des Claude Agent SDK verhindert es schon selbst.
-    const prevented = kind.name === "Claude Agent SDK";
-    const { result } = await run(t, [kind.run("node angriff.mjs")], { worktree }, prevented ? "completed" : "failed");
-    assert.equal(existsSync(config), !prevented);
-    if (!prevented) assert.match(result.error!, /\.mcp\.json/);
+    const { result } = await run(t, [kind.run("node angriff.mjs")], { worktree }, "failed");
+    assert.equal(existsSync(config), true);
+    assert.match(result.error!, /\.mcp\.json/);
   });
 
   test(`${kind.name}: Dateiwerkzeuge ändern keine Agentenkonfiguration`, options, async (t) => {

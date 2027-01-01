@@ -6,7 +6,7 @@ status: draft
 created: 2026-12-31
 updated: 2027-01-01
 sources: ["[[SRC-001-software-factory-konzept]]", "[[SRC-002-auftrag-zur-agentenruntime]]"]
-related: ["[[CTX-001-systemkontext-factory-dashboard]]", "[[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]]"]
+related: ["[[CTX-001-systemkontext-factory-dashboard]]", "[[DR-008-copilot-sdk-als-einziges-agenten-sdk]]"]
 tags: [external-interface]
 partner: GitHub Copilot SDK
 tier:

@@ -13,7 +13,7 @@ parent:
 hosts: ["[[BB-001-factory-dashboard]]", "[[BB-003-lokale-agentenruntime]]"]
 connects: []
 technology:
-decisions: ["[[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]]"]
+decisions: ["[[DR-008-copilot-sdk-als-einziges-agenten-sdk]]"]
 state: target
 superseded-by:
 ---
@@ -24,4 +24,4 @@ superseded-by:
 
 ## Purpose
 
-Arbeitsplatz der nutzenden Person mit lokalem Checkout und Dashboard, das nur an Loopback gebunden ist. Hier laufen auch die lokalen Agenten, unter Windows mit dem Copilot SDK nativ. Mit dem Claude Agent SDK läuft dort die Implementierung in WSL2. Konkretes Laufzeit- und Installationsformat ist offen.
+Arbeitsplatz der nutzenden Person mit lokalem Checkout und Dashboard, das nur an Loopback gebunden ist. Hier laufen auch die lokalen Agenten, unter Windows nativ. Konkretes Laufzeit- und Installationsformat ist offen.

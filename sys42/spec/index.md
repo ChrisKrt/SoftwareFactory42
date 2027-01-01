@@ -46,7 +46,7 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 
 - [EIF-001](wiki/external-interfaces/EIF-001-github.md) - GitHub (draft)
 - [EIF-002](wiki/external-interfaces/EIF-002-copilot-sdk.md) - Copilot SDK (draft)
-- [EIF-003](wiki/external-interfaces/EIF-003-claude-agent-sdk.md) - Claude Agent SDK (draft)
+- [EIF-003](wiki/external-interfaces/EIF-003-claude-agent-sdk.md) - Claude Agent SDK (deprecated)
 - [EIF-004](wiki/external-interfaces/EIF-004-eigene-modellanbieter.md) - Eigene Modellanbieter (draft)
 
 ## Diagrams
@@ -71,6 +71,7 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 - [CON-002](wiki/constraints/CON-002-geschutzte-integration.md) - Geschützte Integration (draft)
 - [CON-003](wiki/constraints/CON-003-deutsche-projektsprache.md) - Deutsche Projektsprache (draft)
 - [CON-004](wiki/constraints/CON-004-commits-auf-main.md) - Commits auf main (draft)
+- [CON-005](wiki/constraints/CON-005-nur-permissive-lizenzen.md) - Nur permissive Lizenzen (draft)
 
 ## Resources
 
@@ -110,11 +111,13 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 
 - [DR-001](wiki/decisions/DR-001-manuelle-integration-geschutzter-pull-requests.md) - Manuelle Integration geschützter Pull Requests (draft)
 - [DR-002](wiki/decisions/DR-002-aufteilung-zwischen-spezifikation-und-github.md) - Aufteilung zwischen Spezifikation und GitHub (draft)
-- [DR-003](wiki/decisions/DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle.md) - Zwei Agenten-SDKs hinter eigener Schnittstelle (draft)
+- [DR-003](wiki/decisions/DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle.md) - Zwei Agenten-SDKs hinter eigener Schnittstelle (deprecated)
 - [DR-004](wiki/decisions/DR-004-ui-technologie-react.md) - UI-Technologie React (draft)
 - [DR-005](wiki/decisions/DR-005-chat-ag-ui-und-a2ui.md) - Chat mit AG-UI und A2UI (draft)
 - [DR-006](wiki/decisions/DR-006-spezifikation-im-selben-pull-request.md) - Spezifikation im selben Pull Request (draft)
 - [DR-007](wiki/decisions/DR-007-inbox-als-tickets-ohne-status.md) - Inbox als Tickets ohne Status (draft)
+- [DR-008](wiki/decisions/DR-008-copilot-sdk-als-einziges-agenten-sdk.md) - Copilot SDK als einziges Agenten-SDK (draft)
+- [DR-009](wiki/decisions/DR-009-systems42-methode-nicht-mitliefern.md) - systems42-Methode nicht mitliefern (draft)
 
 ## Issues
 

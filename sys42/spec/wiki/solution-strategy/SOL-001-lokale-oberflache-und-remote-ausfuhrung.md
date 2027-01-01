@@ -9,7 +9,7 @@ sources: ["[[SRC-001-software-factory-konzept]]", "[[SRC-002-auftrag-zur-agenten
 related: []
 tags: [solution-strategy]
 drivers: []
-decisions: ["[[DR-001-manuelle-integration-geschutzter-pull-requests]]", "[[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]]"]
+decisions: ["[[DR-001-manuelle-integration-geschutzter-pull-requests]]", "[[DR-008-copilot-sdk-als-einziges-agenten-sdk]]"]
 state: target
 superseded-by:
 ---
@@ -22,7 +22,7 @@ superseded-by:
 
 - [[CON-001-lokales-dashboard-und-datenquellen]] → lokales Dashboard statt eigener Backlog-Persistenz.
 - [[FR-003-feature-delegieren]] → zuerst lokale Ausführung (Worktree je Feature, Sandbox, bestätigte Shell-Befehle), später Delegation an die Cloud; Machbarkeit ist je Weg ein Go/No-go.
-- [[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]] → Claude läuft über das Copilot SDK oder das Claude Agent SDK. Rechte und Ablauf liegen davor in der Factory.
+- [[DR-008-copilot-sdk-als-einziges-agenten-sdk]] → Alle Modelle, auch Claude, laufen über das Copilot SDK. Rechte und Ablauf liegen davor in der Factory.
 - Agenten nutzen nur, was das Repository vorgibt. CVE-Scans und Dependency-Track laufen in der Pipeline.
 - Das Dashboard wird selbst gebaut; das Dashboard des Standards systems42 dient nur zur Orientierung.
 - [[CON-002-geschutzte-integration]] → Agenten-Reviews vor PR, menschliche Freigabe und manueller Merge.

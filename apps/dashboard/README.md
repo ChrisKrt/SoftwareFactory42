@@ -21,7 +21,7 @@ npm run demo
 | Variable | Zweck |
 | --- | --- |
 | `COPILOT_GITHUB_TOKEN` | Ersetzt die Anmeldung von `gh` für die KI: ein fein abgestuftes Token mit dem Recht „Copilot Requests“, das sonst nichts darf |
-| `ANTHROPIC_API_KEY` | Nur für die Claude API, mit `"runtime": "copilot-anthropic"` (Copilot SDK) oder `"claude"` (Claude Agent SDK). Modelle heißen dort `claude-sonnet-5-6` statt `claude-sonnet-5.6`. |
+| `ANTHROPIC_API_KEY` | Nur für die Claude API, mit `"runtime": "copilot-anthropic"`. Modelle heißen dort `claude-sonnet-5-6` statt `claude-sonnet-5.6`. |
 | `FACTORY_APP_ID`, `FACTORY_APP_KEY_FILE` | GitHub App, die Branch und Pull Request einreicht. Ohne sie ist die angemeldete Person Autor und kann den PR nicht selbst freigeben. |
 | `PORT` | Standard ist 4242 |
 
@@ -129,5 +129,7 @@ Drei Bereiche zeigen das Repository selbst. Alle lesen nur den letzten Commit, k
 `npm test` prüft Ablauf und Server, `npm run test:e2e` Feature-Lauf, Refinement und Diskussion im Browser samt WCAG-Regeln. Der Testbefehl in `factory.config.json` läuft in der Sandbox. Dort gibt es kein Netz und `npx` nicht überall, deshalb ruft er Vitest direkt über `node` auf.
 
 ## Lizenzen
+
+Die Factory steht unter [Apache-2.0](../../LICENSE). Fremde Bestandteile und ihre Lizenzen nennt [`NOTICE`](../../NOTICE).
 
 Die Symbole stammen aus [Codicons](https://github.com/microsoft/vscode-codicons) von Microsoft, Lizenz CC BY 4.0.

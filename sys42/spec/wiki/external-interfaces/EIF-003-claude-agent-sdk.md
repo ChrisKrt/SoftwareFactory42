@@ -2,7 +2,7 @@
 id: EIF-003
 type: external-interface
 title: Claude Agent SDK
-status: draft
+status: deprecated
 created: 2027-01-01
 updated: 2027-01-01
 sources: ["[[SRC-002-auftrag-zur-agentenruntime]]"]
@@ -21,6 +21,8 @@ flows:
 ---
 
 # Claude Agent SDK
+
+Entfallen mit [[DR-008-copilot-sdk-als-einziges-agenten-sdk]]. Claude läuft über [[EIF-002-copilot-sdk]].
 
 **Zweck.** Zweiter Weg, Claude lokal für Refinement, Planung, Implementierung und Reviews einzusetzen, neben [[EIF-002-copilot-sdk]].
 
