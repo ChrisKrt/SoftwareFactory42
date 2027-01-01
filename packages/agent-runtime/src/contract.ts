@@ -6,6 +6,8 @@ export type AgentEvent =
   /** Eine neue Nachricht beginnt. Mit `schema` ist der Text der letzten Nachricht das JSON des Ergebnisses. */
   | { type: "message" }
   | { type: "text"; delta: string }
+  /** Welches Modell geantwortet hat. Bei Copilot Fusion wählt es GitHub. */
+  | { type: "model"; model: string }
   | { type: "tool"; id: string; name: string; input: Record<string, unknown> }
   | { type: "tool-end"; id: string; ok: boolean };
 

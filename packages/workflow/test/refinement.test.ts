@@ -80,7 +80,7 @@ test('Schemas enthalten nur, was strukturierte Ausgaben annehmen, und verlangen 
 });
 
 const answer = (text: string): Answer => ({ text, questions: [], sources: [], changes: [], rejected: [], surfaces: [], steps: [] });
-const conversation = (respond: (signal: AbortSignal) => Promise<Answer>) => new Conversation({ id: 'x', topic: { kind: 'diskussion', title: 'x' }, startedBy: 'p', commit: 'c', agent: 'KI', respond: (_messages, signal) => respond(signal), onChange: () => {} });
+const conversation = (respond: (signal: AbortSignal) => Promise<Answer>) => new Conversation({ id: 'x', topic: { kind: 'diskussion', title: 'x' }, startedBy: 'p', commit: 'c', agent: () => 'KI', respond: (_messages, signal) => respond(signal), onChange: () => {} });
 
 test('ein Fehler bleibt im Gespräch und lässt sich wiederholen', async () => {
   let calls = 0;

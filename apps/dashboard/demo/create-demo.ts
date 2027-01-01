@@ -1,6 +1,7 @@
 import { cp, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import type { ModelInfo } from '@factory/agent-runtime';
 import type { AgentRuntime } from '@factory/workflow';
 import type { FactoryConfig } from '../server/config.ts';
 import { Conversations } from '../server/conversations.ts';
@@ -8,6 +9,8 @@ import { Factory } from '../server/factory.ts';
 import { exec } from '../server/exec.ts';
 import { childEnvironment, git } from '../server/git.ts';
 import { PullRequests } from '../server/pull-requests.ts';
+import { Models } from '../server/models.ts';
+import { Providers } from '../server/providers.ts';
 import { Settings } from '../server/settings.ts';
 import { Specification } from '../server/spec.ts';
 import { DEMO_SPEC, DemoAgent } from './demo-agent.ts';
@@ -19,7 +22,7 @@ export const DEMO_CONFIG: FactoryConfig = {
   repository: { owner: 'demo', name: 'demo' },
   project: { owner: 'demo', ownerType: 'user', number: 1, statusField: 'Status', sprintField: 'Sprint' },
   roles: { productOwners: ['demo-person'], architectureLeads: [] },
-  agent: { runtime: 'copilot', model: 'demo' },
+  agent: { runtime: 'copilot', model: 'fusion' },
   planning: 'mit-review',
   setupCommand: null,
   testCommand: 'node --test --test-reporter=junit --test-reporter-destination={report}',
@@ -27,6 +30,13 @@ export const DEMO_CONFIG: FactoryConfig = {
   screenshotCommand: null,
   testFilePattern: '^test/',
 };
+
+const DEMO_MODELS: ModelInfo[] = [
+  { id: 'fusion', name: 'Copilot Fusion Standard' },
+  { id: 'fusion:high', name: 'Copilot Fusion High', problem: 'nicht im Copilot-Tarif enthalten' },
+  { id: 'claude-sonnet-5.6', name: 'Claude Sonnet 5.6' },
+  { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra' },
+];
 
 /** Echtes Git-Repository mit eigenem origin in einem Temp-Ordner, GitHub und KI sind ersetzt. */
 export async function createDemo(options: { delay: number; sandboxed?: boolean; runtime?: AgentRuntime | string; watchInterval?: number }) {
@@ -77,14 +87,25 @@ Scenario: Suche ohne Treffer
   backlog.add({ type: 'Bug', title: 'Lange Titel laufen aus der Karte', status: 'Ready', sprint: 'Sprint 2' });
   backlog.add({ type: 'Chore', title: 'Abhängigkeiten aktualisieren', status: 'Done', open: false });
 
+  const settings = await Settings.load(null);
+  const models = new Models({
+    config: DEMO_CONFIG,
+    settings,
+    providers: await Providers.load(null),
+    source: {
+      name: 'GitHub Copilot',
+      runtime: (id) => options.runtime ?? new DemoAgent(options.delay, DEMO_MODELS.find((entry) => entry.id === id)?.name ?? id),
+      list: async () => DEMO_MODELS,
+    },
+  });
   const shared = {
     root,
     worktrees: join(folder, 'worktrees'),
     config: DEMO_CONFIG,
     backlog,
-    runtime: options.runtime ?? new DemoAgent(options.delay),
+    models,
     submitter: backlog.submitter(),
-    settings: await Settings.load(null),
+    settings,
   };
   const factory = new Factory({
     ...shared,
@@ -101,5 +122,5 @@ Scenario: Suche ohne Treffer
   const pullStore = new MemoryPullRequests(backlog, origin);
   const pulls = new PullRequests(pullStore, () => backlog.login());
   const openConversations = () => new Conversations({ ...shared, pulls, storage: join(folder, 'conversations'), factory, specification });
-  return { factory, conversations: openConversations(), openConversations, pulls, pullStore, specification, backlog, folder, root, origin };
+  return { models, factory, conversations: openConversations(), openConversations, pulls, pullStore, specification, backlog, folder, root, origin };
 }

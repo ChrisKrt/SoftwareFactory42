@@ -47,6 +47,8 @@ export class LiveRun {
   readonly threadId: string;
   readonly runId: string;
   readonly steps: AgentStep[] = [];
+  /** Modell der letzten Nachricht, falls die Runtime es nennt. */
+  model: string | null = null;
   readonly #events: AGUIEvent[] = [];
   readonly #listeners = new Set<(event: AGUIEvent | null) => void>();
   readonly #open = new Map<string, AgentStep>();
@@ -89,6 +91,8 @@ export class LiveRun {
       this.#emit({ type: EventType.TOOL_CALL_START, toolCallId: event.id, toolCallName: event.name });
       this.#emit({ type: EventType.TOOL_CALL_ARGS, toolCallId: event.id, delta: JSON.stringify(event.input) });
       this.#emit({ type: EventType.TOOL_CALL_END, toolCallId: event.id });
+    } else if (event.type === 'model') {
+      this.model = event.model;
     } else {
       const step = this.#open.get(event.id);
       if (!step) return;

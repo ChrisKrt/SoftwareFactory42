@@ -11,6 +11,7 @@ import type { Backlog } from './backlog.ts';
 import { ConversationStore } from './conversation-store.ts';
 import type { FactoryConfig } from './config.ts';
 import type { Factory } from './factory.ts';
+import type { Models } from './models.ts';
 import { GitWorkspace, checkoutState, git, slug } from './git.ts';
 import type { Submitter } from './github.ts';
 import { describePull } from './pull-requests.ts';
@@ -24,7 +25,7 @@ export interface ConversationsOptions {
   storage: string;
   config: FactoryConfig;
   backlog: Backlog;
-  runtime: AgentRuntime | string;
+  models: Models;
   submitter: Submitter;
   factory: Factory;
   specification: Specification;
@@ -144,11 +145,11 @@ export class Conversations {
   }
 
   #add(id: string, topic: ConversationTopic, startedBy: string, commit: string, family: number | null, restored?: ConversationState): Entry {
-    const { runtime } = this.#options;
+    const { models } = this.#options;
     const entry: Entry = {
       folder: join(this.#worktrees, `gespraech-${id.slice(0, 8)}`), prepared: false, family, submitting: false, live: null, work: Promise.resolve(),
       conversation: new Conversation({
-        id, topic, startedBy, commit, agent: typeof runtime === 'string' ? '' : runtime.name,
+        id, topic, startedBy, commit, agent: () => { const runtime = models.runtime('chat'); return typeof runtime === 'string' ? '' : runtime.name; },
         ...(restored ? { restored } : {}),
         respond: async (messages, signal) => (topic.kind === 'refinement' ? this.#refine(entry, this.#runtime(), topic.ticket, messages, signal) : this.#discuss(entry, this.#runtime(), messages, signal)),
         onChange: (state) => {
@@ -166,7 +167,7 @@ export class Conversations {
   }
 
   #runtime(): AgentRuntime {
-    const { runtime } = this.#options;
+    const runtime = this.#options.models.runtime('chat');
     if (typeof runtime === 'string') throw new ConversationError(`Es ist keine Agentenruntime verfügbar: ${runtime}`);
     return runtime;
   }
@@ -331,7 +332,7 @@ export class Conversations {
         rejected.push({ target, reason: message(error) });
       }
     }
-    return { text: answer.reply, questions: answer.questions, sources: [], changes, rejected, surfaces: [], steps: entry.live?.steps ?? [] };
+    return { text: answer.reply, questions: answer.questions, sources: [], changes, rejected, surfaces: [], steps: entry.live?.steps ?? [], model: entry.live?.model ?? null };
   }
 
   /** Prüft gegen den frischen Stand aus GitHub und schreibt dann. null: Der Inhalt ist schon so. */
@@ -361,7 +362,7 @@ export class Conversations {
     const kinds = new Set([...known].map((id) => id.split('-')[0]));
     const named = [...new Set([...text.matchAll(/\b([A-Z]+)-\d{3}\b/g)].filter((match) => kinds.has(match[1]!)).map((match) => match[0]))];
     return {
-      text, questions: [], changes: [], surfaces, steps: entry.live?.steps ?? [],
+      text, questions: [], changes: [], surfaces, steps: entry.live?.steps ?? [], model: entry.live?.model ?? null,
       sources: named.filter((source) => known.has(source)),
       rejected: [
         ...named.filter((source) => !known.has(source)).map((source) => ({ target: `Quelle ${source}`, reason: 'Diese Seite gibt es nicht. Prüfe die Aussage selbst.' })),
@@ -373,9 +374,9 @@ export class Conversations {
   /** Lässt die KI das Ergebnis der Diskussion als Notiz entwerfen. Eingereicht wird sie erst durch die Person. */
   draftNote(id: string): void {
     const entry = this.#entry(id);
-    const { runtime } = this.#options;
+    const runtime = this.#runtime();
     const { topic, messages, pullRequest } = entry.conversation.state;
-    if (topic.kind !== 'diskussion' || typeof runtime === 'string') throw new ConversationError('Nur Diskussionen der Spezifikation ergeben eine Notiz.');
+    if (topic.kind !== 'diskussion') throw new ConversationError('Nur Diskussionen der Spezifikation ergeben eine Notiz.');
     if (pullRequest) throw new ConversationError('Die Notiz ist schon eingereicht.');
     if (messages.at(-1)?.from !== 'ki') throw new ConversationError('Warte zuerst auf eine Antwort der KI.');
     this.#notSubmitting(entry);

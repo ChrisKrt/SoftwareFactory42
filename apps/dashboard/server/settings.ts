@@ -4,12 +4,22 @@ import { LANGUAGES } from '@factory/workflow';
 import type { Language } from '@factory/workflow';
 import { z } from 'zod';
 
-const schema = z.object({ language: z.enum(LANGUAGES) });
+/** Wofür ein Modell gewählt ist: Chat samt Refinement oder Feature-Läufe. */
+export const MODEL_USES = ['chat', 'lauf'] as const;
+export type ModelUse = (typeof MODEL_USES)[number];
+
+const model = z.string().nullable().default(null);
+const schema = z.object({
+  language: z.enum(LANGUAGES).default('de'),
+  /** null: Voreinstellung aus factory.config.json. */
+  models: z.object({ chat: model, lauf: model }).default({ chat: null, lauf: null }),
+});
+type Values = z.infer<typeof schema>;
 
 /** Einstellungen der Person auf diesem Rechner. Ohne Datei gelten sie nur bis zum Ende des Prozesses. */
 export class Settings {
   readonly #file: string | null;
-  #language: Language = 'de';
+  #values: Values = schema.parse({});
 
   private constructor(file: string | null) {
     this.#file = file;
@@ -22,21 +32,33 @@ export class Settings {
         if (error.code === 'ENOENT') return null;
         throw error;
       });
-      if (text !== null) settings.#language = schema.parse(JSON.parse(text)).language;
+      if (text !== null) settings.#values = schema.parse(JSON.parse(text));
     }
     return settings;
   }
 
   /** Sprache der Oberfläche. Ihr folgen Commits, Tickets aus dem Refinement und Antworten der KI. */
   get language(): Language {
-    return this.#language;
+    return this.#values.language;
   }
 
-  async setLanguage(language: Language): Promise<void> {
+  get models(): Readonly<Values['models']> {
+    return this.#values.models;
+  }
+
+  setLanguage(language: Language): Promise<void> {
+    return this.#save({ ...this.#values, language });
+  }
+
+  setModel(use: ModelUse, id: string | null): Promise<void> {
+    return this.#save({ ...this.#values, models: { ...this.#values.models, [use]: id } });
+  }
+
+  async #save(values: Values): Promise<void> {
     if (this.#file) {
       await mkdir(dirname(this.#file), { recursive: true });
-      await writeFile(this.#file, `${JSON.stringify({ language }, null, 2)}\n`);
+      await writeFile(this.#file, `${JSON.stringify(values, null, 2)}\n`);
     }
-    this.#language = language;
+    this.#values = values;
   }
 }

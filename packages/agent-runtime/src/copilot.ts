@@ -3,16 +3,20 @@ import path from "node:path";
 import { CopilotClient, RuntimeConnection, ToolSet } from "@microsoft/copilot-sdk";
 import type { CopilotSession, PermissionRequest, SandboxConfig, SessionEvent } from "@microsoft/copilot-sdk";
 import type { AgentEvent, AgentResult, AgentRuntime, AgentTask, Phase } from "./contract.ts";
-import { isolate, message, projectInstructions } from "./isolation.ts";
+import { isolate, message, projectInstructions, type Isolation } from "./isolation.ts";
+import { accountModels, enforcesSchema, fusionTier, type ModelInfo } from "./models.ts";
 import { Gate, mayChange, protectedPaths, type Action } from "./policy.ts";
+import { correction, parseData, withSchema } from "./structured.ts";
 
 export type CopilotAuth =
-  /** Claude direkt über die Anthropic API, ohne Copilot-Abo. */
-  | { kind: "anthropic"; apiKey: string; baseUrl?: string }
+  /** Eigener Anbieter mit eigenem Schlüssel (BYOK), ohne Copilot-Abo. Lokale Anbieter brauchen keinen Schlüssel. */
+  | { kind: "provider"; type: "openai" | "azure" | "anthropic" | "google"; baseUrl: string; apiKey?: string; wireApi?: "completions" | "responses" }
   /** Modelle aus dem Copilot-Abo der angemeldeten Person. */
   | { kind: "github"; token: string };
 
-const PROVIDER = "anthropic";
+const PROVIDER = "eigener";
+/** So oft darf ein Modell eine Antwort berichtigen, die nicht zum Schema passt. */
+const CORRECTIONS = 2;
 const READ_TOOLS = ["view", "grep", "glob"];
 const CHANGE_TOOLS = [
   "create", "edit",
@@ -54,6 +58,8 @@ export function toEvent(event: SessionEvent): AgentEvent | undefined {
       return { type: "message" };
     case "assistant.message_delta":
       return { type: "text", delta: event.data.deltaContent };
+    case "assistant.message":
+      return event.data.model ? { type: "model", model: event.data.model } : undefined;
     case "tool.execution_start": {
       const input = event.data.arguments;
       return { type: "tool", id: event.data.toolCallId, name: event.data.toolName, input: typeof input === "object" && input !== null && !Array.isArray(input) ? input : {} };
@@ -100,12 +106,54 @@ export async function sandboxProblem(client: CopilotClient): Promise<string | un
 }
 
 /** Grund, warum das Konto nicht arbeiten kann, sonst undefined. Fragt GitHub, verbraucht aber kein Kontingent. */
-export async function accountProblem(client: Pick<CopilotClient, "getAuthStatus" | "listModels">, model?: string): Promise<string | undefined> {
+export async function accountProblem(client: Pick<CopilotClient, "getAuthStatus"> & Parameters<typeof accountModels>[0], model?: string): Promise<string | undefined> {
   const { isAuthenticated, statusMessage } = await client.getAuthStatus();
   if (!isAuthenticated) return `GitHub Copilot nimmt die Anmeldung nicht an: ${statusMessage ?? "kein Grund genannt"}`;
-  const usable = (await client.listModels()).filter((entry) => entry.policy?.state !== "disabled").map((entry) => entry.id);
-  if (model === undefined || usable.includes(model)) return undefined;
-  return `Das Modell ${model} ist für dieses Copilot-Konto nicht verfügbar. Verfügbar: ${usable.join(", ") || "keines"}`;
+  const models = await accountModels(client);
+  const chosen = models.find((entry) => entry.id === model);
+  if (model === undefined || (chosen && !chosen.problem)) return undefined;
+  const usable = models.filter((entry) => !entry.problem).map((entry) => entry.id);
+  return `Das Modell ${model} ist für dieses Copilot-Konto nicht verfügbar${chosen ? ` (${chosen.problem})` : ""}. Verfügbar: ${usable.join(", ") || "keines"}`;
+}
+
+/** Fragt GitHub nach den Modellen des Kontos. Verbraucht kein Kontingent. */
+export async function copilotModels(token: string): Promise<ModelInfo[]> {
+  const isolation = isolate();
+  const client = connect({ kind: "github", token }, isolation);
+  try {
+    await client.start();
+    return await accountModels(client);
+  } finally {
+    await client.stop().catch(() => {});
+    await isolation.dispose();
+  }
+}
+
+/** Eigener Prozess: nur so lässt sich die Umgebung begrenzen, die Shell-Befehle erben. */
+function connect(auth: CopilotAuth, { home, env }: Isolation, workingDirectory = home): CopilotClient {
+  return new CopilotClient({
+    mode: "empty",
+    runtime: RuntimeConnection.forSpawnedStdio({ baseDirectory: home, workingDirectory, env }),
+    github: { useLoggedInUser: false, ...(auth.kind === "github" ? { token: auth.token } : {}) },
+    observability: { logLevel: "error" },
+  });
+}
+
+/** Modell und Anbieter einer Sitzung. Mit eigenem Anbieter geht nichts an GitHub Copilot. */
+function inference(auth: CopilotAuth, model: string) {
+  if (auth.kind === "github") {
+    const tier = fusionTier(model);
+    return tier ? { model: "fusion", github: { capi: { fusionTier: tier } } } : { model };
+  }
+  const { type, baseUrl, apiKey, wireApi } = auth;
+  return {
+    model: `${PROVIDER}/${model}`,
+    github: { capi: { enabled: false } },
+    inference: {
+      providers: [{ name: PROVIDER, type, baseUrl, ...(apiKey ? { apiKey } : {}), ...(wireApi ? { wireApi } : {}) }],
+      models: [{ provider: PROVIDER, id: model }],
+    },
+  };
 }
 
 export class CopilotRuntime implements AgentRuntime {
@@ -120,11 +168,7 @@ export class CopilotRuntime implements AgentRuntime {
     const auth = this.#auth;
     if (!mayChange(phase) && auth.kind !== "github") return undefined;
     const isolation = isolate();
-    const client = new CopilotClient({
-      mode: "empty",
-      runtime: RuntimeConnection.forSpawnedStdio({ baseDirectory: isolation.home, workingDirectory: isolation.home, env: isolation.env }),
-      github: { useLoggedInUser: false, ...(auth.kind === "github" ? { token: auth.token } : {}) },
-    });
+    const client = connect(auth, isolation);
     try {
       await client.start();
       const problem = mayChange(phase) ? await sandboxProblem(client) : undefined;
@@ -144,13 +188,7 @@ export class CopilotRuntime implements AgentRuntime {
 
     const isolation = isolate();
     const auth = this.#auth;
-    const client = new CopilotClient({
-      mode: "empty",
-      // Eigener Prozess: nur so lässt sich die Umgebung begrenzen, die Shell-Befehle erben.
-      runtime: RuntimeConnection.forSpawnedStdio({ baseDirectory: isolation.home, workingDirectory: task.worktree, env: isolation.env }),
-      github: { useLoggedInUser: false, ...(auth.kind === "github" ? { token: auth.token } : {}) },
-      observability: { logLevel: "error" },
-    });
+    const client = connect(auth, isolation, task.worktree);
     let session: CopilotSession | undefined;
     const onAbort = () => void (session ? session.abort() : client.forceStop()).catch(() => {});
     task.signal?.addEventListener("abort", onAbort, { once: true });
@@ -160,16 +198,7 @@ export class CopilotRuntime implements AgentRuntime {
       if (problem !== undefined) return result("failed", "", problem);
       const content = projectInstructions(task.worktree);
       session = await client.createSession({
-        ...(auth.kind === "anthropic"
-          ? {
-              model: `${PROVIDER}/${task.model}`,
-              github: { capi: { enabled: false } },
-              inference: {
-                providers: [{ name: PROVIDER, type: "anthropic" as const, baseUrl: auth.baseUrl ?? "https://api.anthropic.com", apiKey: auth.apiKey }],
-                models: [{ provider: PROVIDER, id: task.model }],
-              },
-            }
-          : { model: task.model }),
+        ...inference(auth, task.model),
         workingDirectory: task.worktree,
         ...(task.onEvent ? { events: { streaming: true } } : {}),
         tools: { availableTools: new ToolSet().addBuiltIn(mayChange(task.phase) ? [...READ_TOOLS, ...CHANGE_TOOLS] : READ_TOOLS) },
@@ -191,11 +220,20 @@ export class CopilotRuntime implements AgentRuntime {
           if (known) onEvent(known);
         });
       }
-      const answer = await session.sendAndWait({ prompt: task.prompt, ...(task.schema ? { responseSchema: task.schema } : {}) }, NO_TIMEOUT);
-      if (task.signal?.aborted) return result("aborted", "");
-      if (!answer) return result("failed", "", "Der Agent hat keine Antwort geliefert.");
-      const text = answer.data.content;
-      return task.schema ? { ...result("completed", text), data: JSON.parse(text) } : result("completed", text);
+      const { schema } = task;
+      const enforced = schema && (auth.kind === "github" ? enforcesSchema(task.model) : auth.type === "anthropic");
+      let prompt = schema && !enforced ? withSchema(task.prompt, schema) : task.prompt;
+      for (let attempt = 0; ; attempt++) {
+        const answer = await session.sendAndWait({ prompt, ...(enforced ? { responseSchema: schema } : {}) }, NO_TIMEOUT);
+        if (task.signal?.aborted) return result("aborted", "");
+        if (!answer) return result("failed", "", "Der Agent hat keine Antwort geliefert.");
+        const text = answer.data.content;
+        if (!schema) return result("completed", text);
+        const parsed = parseData(text, schema);
+        if ("data" in parsed) return { ...result("completed", text), data: parsed.data };
+        if (attempt === CORRECTIONS) return result("failed", text, `Das Ergebnis passt auch nach ${CORRECTIONS} Korrekturen nicht zum Schema: ${parsed.problem}`);
+        prompt = correction(parsed.problem);
+      }
     } catch (error) {
       return task.signal?.aborted ? result("aborted", "") : result("failed", "", message(error));
     } finally {

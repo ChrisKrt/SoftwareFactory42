@@ -289,6 +289,13 @@ dialog > header { position: sticky; top: 0; z-index: 1; display: flex; justify-c
 .chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 24px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--soft); color: var(--text); font-size: 12px; white-space: nowrap; }
 .chip .codicon { font-size: 14px; }
 .chip span { overflow: hidden; color: var(--muted); text-overflow: ellipsis; }
+.found { max-height: 180px; overflow-y: auto; }
+.found button.chip[aria-pressed="false"] { text-decoration: none; }
+.fields.models { width: 100%; }
+.fields.models > div { display: grid; gap: 4px; min-width: 0; }
+.check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+.check input { width: auto; min-height: 0; }
+.stories li > form { width: 100%; padding: 12px 0; }
 a.chip:hover { border-color: var(--line-strong); text-decoration: none; }
 button.chip[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
 .note-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 24px; }
@@ -350,7 +357,9 @@ button.chip[aria-pressed="false"] { color: var(--muted); text-decoration: line-t
 .composer-bar { display: flex; align-items: center; gap: 8px; }
 .composer-bar select { width: auto; min-height: 24px; padding: 0 4px; border-color: transparent; background: transparent; }
 .composer-bar select option { background: var(--raised); color: var(--text); }
-.composer-bar .model { flex: 1; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+/* Gesperrte Modelle haben lange Einträge, sie dürfen die Leiste nicht verbreitern. */
+.composer-bar select:nth-of-type(2) { flex: 1; width: 0; min-width: 0; color: var(--muted); text-overflow: ellipsis; }
+.composer-bar > :last-child { margin-left: auto; }
 .composer-bar .send:not(:disabled) { color: var(--link); }
 .choices { max-height: 300px; overflow-y: auto; }
 .composer .choices { position: absolute; right: 12px; bottom: calc(100% + 2px); left: 12px; z-index: 4; padding: 4px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--raised); box-shadow: 0 4px 16px rgb(0 0 0 / 0.3); }

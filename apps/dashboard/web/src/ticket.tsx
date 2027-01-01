@@ -7,6 +7,7 @@ import { t } from './i18n.ts';
 import { api, useAction, useShared } from './api.ts';
 import { useChat } from './chat-state.tsx';
 import { Markdown } from './markdown.tsx';
+import { ModelSelect } from './models.tsx';
 import { PullRequestPanel } from './pull-request.tsx';
 import { Dialog, Icon, TypeIcon, plainTitle } from './ui.tsx';
 import { open, useWorkbench } from './workbench.tsx';
@@ -140,6 +141,7 @@ function FeaturePanel({ ticket, running }: { ticket: TicketView; running: string
                 {PLANNING_MODES.map((mode) => <option key={mode} value={mode}>{PLANNING_LABEL[mode]}</option>)}
               </select>
             </label>
+            <label>{t('Modell', 'Model')}<ModelSelect use="lauf" disabled={busy} /></label>
           </div>
           {planning === 'ohne' && <p className="small">{t('Der Implementierungsagent beginnt direkt mit den Tests und stellt dir dort offene fachliche Fragen.', 'The implementation agent starts with the tests right away and asks you open functional questions there.')}</p>}
           <button type="button" className="primary" disabled={busy || blockers.length > 0} onClick={() => void perform(async () => {

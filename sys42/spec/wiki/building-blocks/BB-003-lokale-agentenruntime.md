@@ -11,7 +11,7 @@ tags: [building-block]
 parent:
 drivers: ["[[QR-001-sicherheit-und-rechte]]"]
 decisions: ["[[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]]"]
-uses: ["[[EIF-002-copilot-sdk]]", "[[EIF-003-claude-agent-sdk]]", "[[EIF-001-github]]"]
+uses: ["[[EIF-002-copilot-sdk]]", "[[EIF-003-claude-agent-sdk]]", "[[EIF-004-eigene-modellanbieter]]", "[[EIF-001-github]]"]
 location:
 state: target
 superseded-by:
@@ -38,7 +38,7 @@ Sie erhält denselben Auftrag wie der Cloud-Weg und nutzt nur Werkzeuge, Skills 
 - Rechte pro Phase, Prüfung der Dateizugriffe und Shell-Bestätigung durch die Person liegen vor den Anbindungen und gelten für beide gleich. Unbekannte Werkzeuganfragen werden abgelehnt.
 - Die Sandbox des gewählten SDK begrenzt Shell-Befehle zusätzlich. Sie ist keine VM und kein Container. Lesende Phasen haben keine Shell und brauchen sie nicht. Ein Run enthält die Implementierung und startet deshalb nur, wenn die Sandbox verfügbar ist. Das prüft das Dashboard vor dem Start über die Schnittstelle.
 - Testläufe, die die Factory selbst startet, laufen in derselben Sandbox.
-- Ein Run behält seine Anbindung. Fällt sie aus, bricht er sichtbar ab.
+- Ein Run behält seine Anbindung und sein Modell. Fällt sie aus, bricht er sichtbar ab.
 
 ## Open issues
 

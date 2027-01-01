@@ -7,6 +7,7 @@ import { api, useAction, useShared } from './api.ts';
 import { useChat, type LivePart } from './chat-state.tsx';
 import { lineDiff } from './diff.ts';
 import { Code, Markdown } from './markdown.tsx';
+import { ModelSelect } from './models.tsx';
 import { PageLink } from './specification.tsx';
 import { Icon, IconButton, placeOf, plainTitle, shortLabel } from './ui.tsx';
 import { open, useWorkbench } from './workbench.tsx';
@@ -167,7 +168,7 @@ function Live({ parts, since }: { parts: LivePart[]; since: number | null }) {
   const { overview } = useShared();
   return (
     <div className="message" data-from="ki">
-      <p className="author"><Icon name="sparkle" /><strong>{t('KI', 'AI')}</strong> <span>{overview?.runtime.name}</span></p>
+      <p className="author"><Icon name="sparkle" /><strong>{t('KI', 'AI')}</strong> <span>{overview?.chat.name}</span></p>
       {parts.map((part) => (part.kind === 'text' ? <Markdown key={part.id} text={part.text} unfinished /> : <ul key={part.id} className="steps"><Step {...part} /></ul>))}
       <Working since={since} />
     </div>
@@ -179,7 +180,7 @@ function Message({ message, onSend, onAdopt }: { message: ConversationMessage; o
   const failed = message.steps.filter((step) => !step.ok).length;
   return (
     <li className="message" data-from={message.from}>
-      <p className="author"><Icon name={message.from === 'ki' ? 'sparkle' : 'account'} /><strong>{message.from === 'ki' ? t('KI', 'AI') : message.author}</strong> <span>{message.from === 'ki' && message.author}</span>
+      <p className="author"><Icon name={message.from === 'ki' ? 'sparkle' : 'account'} /><strong>{message.from === 'ki' ? t('KI', 'AI') : message.author}</strong> <span>{message.from === 'ki' && `${message.author}${message.model && !message.author.includes(message.model) ? t(`, geantwortet hat ${message.model}`, `, answered by ${message.model}`) : ''}`}</span>
         <time dateTime={message.at}>{day.format(new Date(message.at))}</time></p>
       {message.steps.length > 0 && (
         <details className="steps"><summary><Icon name="chevron-right" />{message.steps.length} {message.steps.length === 1 ? t('Schritt', 'step') : t('Schritte', 'steps')}{failed > 0 && t(`, ${failed} abgelehnt oder fehlgeschlagen`, `, ${failed} denied or failed`)}</summary>
@@ -249,7 +250,7 @@ function Composer({ onStop, onNote }: { onStop(): void; onNote(): void }) {
   const [cursor, setCursor] = useState(0);
   const [dismissed, setDismissed] = useState('');
   const answering = conversation?.status === 'antwortet';
-  const missing = overview?.runtime.name === null ? overview.runtime.problem : null;
+  const missing = overview?.chat.name === null ? overview.chat.problem : null;
   const ticketInFocus = focus?.kind === 'ticket' ? overview?.tickets.find((entry) => entry.number === focus.number) : undefined;
   const refinable = ticketInFocus && refinementProblem(ticketInFocus) === null ? ticketInFocus : null;
 
@@ -313,7 +314,7 @@ function Composer({ onStop, onNote }: { onStop(): void; onNote(): void }) {
             <option value="fragen">{t('Fragen', 'Ask')}</option>
             <option value="refinement" disabled={!refinable && refine === null && conversation === null}>Refinement{refinable ? ` #${refinable.number}` : refine !== null ? ` #${refine}` : ''}</option>
           </select>
-          <span className="model" title={overview?.runtime.name ?? undefined}>{overview?.runtime.name?.replace(/^.* mit /, '')}</span>
+          <ModelSelect use="chat" disabled={answering} />
           {answering
             ? <IconButton icon="debug-stop" label={t('Antwort abbrechen', 'Stop answer')} onClick={onStop} />
             : <button type="submit" className="icon send" aria-label={t('Senden', 'Send')} title={t('Senden (Eingabetaste)', 'Send (Enter)')} disabled={sending || !text.trim() || missing !== null}><Icon name={sending ? 'loading' : 'send'} spin={sending} /></button>}

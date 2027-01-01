@@ -15,7 +15,7 @@ npm run demo
 
 1. Node ab 22.18, `git` und `gh` installieren. Mit dem GitHub-Konto anmelden, das Copilot hat: `gh auth login`. Dann das Recht auf Projects ergänzen: `gh auth refresh -s project`.
 2. In [`factory.config.json`](../../factory.config.json) steht das GitHub Project der Factory, hier [Nummer 11](https://github.com/users/ChrisKrt/projects/11). Ein anderes Project braucht ein Auswahlfeld `Status` mit `Backlog`, `Ready`, `Doing`, `In Review`, `Done` und für Sprints ein Iterationsfeld `Sprint`.
-3. Die KI läuft über GitHub Copilot mit der Anmeldung aus Schritt 1, ein Schlüssel für die Claude API ist nicht nötig. Das Modell steht unter `agent.model`. `claude-sonnet-5.6` gibt es [laut GitHub](https://blog.github.com/changelog/2026-12-21-claude-opus-5-6-and-claude-sonnet-5-6-in-github-copilot/) ab Copilot Pro, `claude-opus-5.6` ab Pro+. Passt Konto oder Modell nicht, nennt das Dashboard die verfügbaren Modelle und startet keinen Run.
+3. Die KI läuft über GitHub Copilot mit der Anmeldung aus Schritt 1, ein Schlüssel ist nicht nötig. Voreingestellt ist Copilot Fusion (`agent.model`: `fusion`). Jede Person wählt ihr Modell im Dashboard, siehe [Modelle](#modelle).
 4. Bei Bedarf Umgebungsvariablen setzen:
 
 | Variable | Zweck |
@@ -48,6 +48,13 @@ Markdown zeigt Mermaid-Diagramme, Hinweisboxen, Tabellen, eingefärbten Code und
 - **Antworten** erscheinen, während sie entstehen, samt den Dateien, die die KI dafür liest. Hat die KI eine Auswahl für dich, zeigt sie ein Formular. Ein Klick darin schickt nur eine Nachricht.
 
 Der Server spricht [AG-UI](https://docs.ag-ui.com) unter `POST /api/agui`, Formulare kommen als [A2UI 1.0](https://a2ui.org) mit dem Basiskatalog, siehe [DR-005](../../sys42/spec/wiki/decisions/DR-005-chat-ag-ui-und-a2ui.md).
+
+## Modelle
+
+- **Wählen:** unter dem Eingabefeld für Chat und Refinement, im Feature neben „Planung“ für den Lauf. Beide Wahlen sind getrennt und liegen in `~/.software-factory/settings.json`. Gesperrte Modelle stehen mit Grund in der Liste.
+- **Copilot Fusion** überlässt GitHub die Wahl je Anfrage. Die Antwort nennt das Modell, das geantwortet hat. Welche Stufen es gibt, hängt vom Copilot-Tarif ab. High und Max ziehen mehrere Modelle heran und verbrauchen mehr. Entwürfe, die Fusion verwirft, können laut GitHub Änderungen hinterlassen. Die Gates prüfen den Worktree, trotzdem lohnt dort ein genauer Blick auf den Diff.
+- **Eigene Anbieter (BYOK)** fügst du unter „Modelle verwalten …“ hinzu: OpenAI, Anthropic, Google Gemini, Azure OpenAI, Ollama und andere mit OpenAI-Schnittstelle. „Modelle abrufen“ prüft zugleich Adresse und Schlüssel. Prompts und gelesene Dateien gehen dann direkt an diesen Anbieter, und er rechnet ab.
+- **Schlüssel** liegen in `~/.software-factory/providers.json`, unter Windows mit deinem Konto verschlüsselt (DPAPI), unter Linux und macOS lesbar nur für dich, aber unverschlüsselt. Die Oberfläche bekommt sie nie zurück.
 
 ## Refinement und Diskussion
 
@@ -104,7 +111,6 @@ Drei Bereiche zeigen das Repository selbst. Alle lesen nur den letzten Commit, k
 ## Noch nicht enthalten
 
 - Meldungen des Servers, etwa Regelverstöße, fehlende Angaben und der Verlauf eines Runs, sind auch in der englischen Oberfläche deutsch. Die Überschriften der Ticketvorlagen bleiben deutsch, weil die Prüfung auf „Ready“ sie erwartet.
-- Die Auswahl des Modells im Chat. Es gilt `agent.model`.
 - In Pull Requests: Threads als erledigt markieren, Kommentare ändern oder löschen, Pull Requests schließen und der Vergleich einzelner Commits. Das geht auf GitHub.
 - Skills und MCP-Server aus dem Repository, siehe Agentenruntime.
 - Eigenständige Läufe für Bugs und Chores, Delegation an die Cloud.

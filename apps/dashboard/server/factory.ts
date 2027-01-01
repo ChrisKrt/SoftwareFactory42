@@ -8,10 +8,11 @@ import type { FactoryConfig } from './config.ts';
 import { GitWorkspace, checkoutState, slug } from './git.ts';
 import type { CheckoutState, RunCommand } from './git.ts';
 import type { Submitter } from './github.ts';
+import type { Models } from './models.ts';
+import { RuleError } from './rule-error.ts';
 import type { Settings } from './settings.ts';
 
-/** Verstoß gegen eine Regel. Die Meldung geht an die Person. */
-export class RuleError extends Error {}
+export { RuleError };
 
 export interface TicketView extends Ticket {
   permissions: TicketPermissions;
@@ -25,7 +26,10 @@ export interface Overview {
   repository: string;
   demo: boolean;
   language: Language;
+  /** KI für Feature-Läufe. Ohne Namen fehlt die Anbindung. */
   runtime: { name: string | null; problem: string | null };
+  /** KI für Chat und Refinement. */
+  chat: { name: string | null; problem: string | null };
   submitter: Submitter['identity'];
   checkout: CheckoutState;
   notices: string[];
@@ -40,7 +44,7 @@ export interface FactoryOptions {
   worktrees: string;
   config: FactoryConfig;
   backlog: Backlog;
-  runtime: AgentRuntime | string;
+  models: Models;
   submitter: Submitter;
   settings: Settings;
   demo?: boolean;
@@ -67,7 +71,7 @@ export class Factory {
   readonly #listeners = new Set<(state: RunState) => void>();
   readonly #timer: NodeJS.Timeout;
   #startGuard: (feature: number) => string | null = () => null;
-  #availability: Promise<string | undefined> | null = null;
+  readonly #availability = new WeakMap<AgentRuntime, Promise<string | undefined>>();
 
   constructor(options: FactoryOptions) {
     this.#options = options;
@@ -81,9 +85,11 @@ export class Factory {
   }
 
   async overview(): Promise<Overview> {
-    const { backlog, config, runtime, submitter, root, demo = false } = this.#options;
+    const { backlog, config, models, submitter, root, demo = false } = this.#options;
+    const runtime = models.runtime('lauf');
+    const chat = models.runtime('chat');
     const [login, tickets, sprints, notices, checkout, problem = null] = await Promise.all([
-      backlog.login(), backlog.list(), backlog.sprints(), backlog.notices(), checkoutState(root), this.#runtimeProblem(false),
+      backlog.login(), backlog.list(), backlog.sprints(), backlog.notices(), checkoutState(root), this.#runtimeProblem(runtime, false),
     ]);
     return {
       login,
@@ -91,6 +97,7 @@ export class Factory {
       demo,
       language: this.language,
       runtime: { name: typeof runtime === 'string' ? null : runtime.name, problem },
+      chat: typeof chat === 'string' ? { name: null, problem: chat } : { name: chat.name, problem: null },
       submitter: submitter.identity,
       checkout,
       notices,
@@ -115,11 +122,12 @@ export class Factory {
   }
 
   /** Die Prüfung startet ein SDK. Die Übersicht nutzt deshalb das letzte Ergebnis, der Start prüft neu. */
-  #runtimeProblem(fresh: boolean): Promise<string | undefined> {
-    const { runtime } = this.#options;
+  #runtimeProblem(runtime: AgentRuntime | string, fresh: boolean): Promise<string | undefined> {
     if (typeof runtime === 'string') return Promise.resolve(runtime);
-    if (fresh || !this.#availability) this.#availability = runtime.unavailable().catch(message);
-    return this.#availability;
+    const known = fresh ? undefined : this.#availability.get(runtime);
+    const checked = known ?? runtime.unavailable().catch(message);
+    this.#availability.set(runtime, checked);
+    return checked;
   }
 
   // Backlog
@@ -206,8 +214,9 @@ export class Factory {
   async #dispatch(number: number, planning: PlanningMode): Promise<RunState> {
     const blocked = this.#startGuard(number);
     if (blocked) throw new RuleError(blocked);
-    const { backlog, config, runtime, submitter, root, worktrees } = this.#options;
-    const problem = await this.#runtimeProblem(true);
+    const { backlog, config, models, submitter, root, worktrees } = this.#options;
+    const runtime = models.runtime('lauf');
+    const problem = await this.#runtimeProblem(runtime, true);
     if (typeof runtime === 'string' || problem) throw new RuleError(`Es ist keine Agentenruntime verfügbar: ${problem}`);
     if (this.#activeFor(number)) throw new RuleError('Für dieses Feature läuft bereits ein Run.');
     const [login, tickets, checkout] = await Promise.all([backlog.login(), backlog.list(), checkoutState(root)]);
