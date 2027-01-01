@@ -4,7 +4,7 @@ import path from "node:path";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { AgentResult, AgentRuntime, AgentTask, Phase } from "./contract.ts";
 import { isolate, message, projectInstructions } from "./isolation.ts";
-import { Gate, mayChange, type Action } from "./policy.ts";
+import { Gate, mayChange, protectedPaths, type Action } from "./policy.ts";
 
 export interface ClaudeAuth {
   apiKey: string;
@@ -61,8 +61,7 @@ export class ClaudeRuntime implements AgentRuntime {
 
   async run(task: AgentTask): Promise<AgentResult> {
     const gate = new Gate(task);
-    const result = (status: AgentResult["status"], text: string, error?: string): AgentResult =>
-      ({ status, text, denials: gate.denials, ...(error === undefined ? {} : { error }) });
+    const result = gate.result.bind(gate);
     if (task.signal?.aborted) return result("aborted", "");
     const change = mayChange(task.phase);
     const problem = await this.unavailable(task.phase);
@@ -106,7 +105,7 @@ export class ClaudeRuntime implements AgentRuntime {
                   network: { allowedDomains: [], strictAllowlist: true },
                   // Der Agent braucht den Schlüssel, seine Shell-Befehle nicht.
                   credentials: { envVars: [{ name: "ANTHROPIC_API_KEY", mode: "deny" }] },
-                  filesystem: { denyRead: [homedir()], allowRead: [task.worktree] },
+                  filesystem: { denyRead: [homedir()], allowRead: [task.worktree], denyWrite: protectedPaths(task.worktree) },
                 },
               }
             : {}),

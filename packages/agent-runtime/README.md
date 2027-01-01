@@ -15,10 +15,12 @@ const result = await runtime.run({ phase: "review", worktree, prompt, model: "cl
 | | Copilot SDK | Claude Agent SDK |
 | --- | --- | --- |
 | Planung, Planreview, Review (nur lesend) | Linux, macOS, Windows | Linux, macOS, Windows |
-| Implementierung | Linux, macOS; Windows nur mit einem aktuellen Windows 11, das die Sandbox unterstützt (noch nicht belegt) | Linux, macOS, WSL2; unter Windows bricht der Lauf ab |
+| Implementierung | Linux, macOS, Windows 11 ab Build 26200 (geprüft auf ARM64); Windows Server 2025 hat keine Sandbox | Linux, macOS, WSL2; unter Windows bricht der Lauf ab |
 
 - `runtime.unavailable(phase)` sagt vor dem Start, ob und warum eine Phase auf diesem Rechner nicht laufen darf. `run` prüft das selbst noch einmal.
 - Rechte pro Phase stehen in `src/policy.ts`. Unbekannte Werkzeuge werden abgelehnt, jeder Shell-Befehl braucht `approveShell`.
+- Git- und Agentenkonfiguration (`.git`, `.claude`, `.vscode`, `.mcp.json` und weitere, Liste in `src/policy.ts`) darf kein Agent ändern, denn sie wird später außerhalb der Sandbox ausgewertet. Legt ein Shell-Befehl sie neu an, scheitert der Run.
+- `runSandboxed({ command, worktree })` führt Testläufe der Factory in derselben Sandbox aus, ohne Modell. Ohne wirksame Sandbox läuft nichts.
 - Agenten erhalten eine gefilterte Umgebung und ein leeres Benutzerverzeichnis. Persönliche Einstellungen, `GH_TOKEN` und API-Schlüssel erreichen Shell-Befehle nicht.
 - Projektregeln kommen aus `AGENTS.md` im Worktree. MCP-Server und Skills des Repositories werden noch nicht geladen.
 - Die Tests starten beide echten SDKs gegen einen lokalen Modellersatz. Sie brauchen keinen Schlüssel, unter Linux aber `bubblewrap`, `socat` und einen Benutzer ohne root.
