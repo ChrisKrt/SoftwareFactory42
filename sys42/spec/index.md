@@ -112,6 +112,7 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 - [DR-003](wiki/decisions/DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle.md) - Zwei Agenten-SDKs hinter eigener Schnittstelle (draft)
 - [DR-004](wiki/decisions/DR-004-ui-technologie-react.md) - UI-Technologie React (draft)
 - [DR-005](wiki/decisions/DR-005-chat-ag-ui-und-a2ui.md) - Chat mit AG-UI und A2UI (draft)
+- [DR-006](wiki/decisions/DR-006-spezifikation-im-selben-pull-request.md) - Spezifikation im selben Pull Request (draft)
 
 ## Issues
 

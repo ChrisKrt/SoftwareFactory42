@@ -39,6 +39,15 @@ export interface TestReport {
   output: string;
 }
 
+export interface Screenshots {
+  /** PNG-Dateien nach Name ohne Endung. */
+  images: Map<string, Uint8Array>;
+  /** Warum die Aufnahme scheiterte. */
+  problem: string | null;
+  /** Gekürzte Ausgabe für die Fehlersuche des Agenten. */
+  output: string;
+}
+
 export interface StackedCommit {
   message: string;
   files: { path: string; from: string }[];
@@ -65,6 +74,13 @@ export interface Workspace {
   /** Lesbarer Testbefehl, den die Person vorher bestätigt. */
   readonly testCommand: string;
   runTests(signal: AbortSignal): Promise<TestReport>;
+  /** Lesbarer Befehl, der Screenshots aufnimmt. null: Das Repository hat keinen. */
+  readonly screenshotCommand: string | null;
+  takeScreenshots(signal: AbortSignal): Promise<Screenshots>;
+  /** Macht Bilder für den PR abrufbar, ohne sie auf main zu bringen. Liefert die Adressen nach Name. */
+  publishScreenshots(images: ReadonlyMap<string, Uint8Array>): Promise<Map<string, string>>;
+  /** Inhalt einer Datei in einem Commit. null: Es gibt sie dort nicht. */
+  read(commit: string, path: string): Promise<string | null>;
   isTestFile(path: string): boolean;
   push(): Promise<void>;
 }

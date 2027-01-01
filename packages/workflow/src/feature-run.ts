@@ -9,10 +9,11 @@ import { LENSES, SECURITY_LENS } from './lenses.ts';
 import type { Lens } from './lenses.ts';
 import { phasesOf } from './model.ts';
 import type { Finding, HumanAnswer, HumanRequest, Language, Outcome, Phase, PlanningMode, ReviewRound, RunEvent, RunState, Ticket } from './model.ts';
-import type { AgentPhase, AgentRuntime, PullRequestPort, StackedCommit, TestReport, Workspace } from './ports.ts';
+import type { AgentPhase, AgentRuntime, PullRequestPort, Screenshots, StackedCommit, TestReport, Workspace } from './ports.ts';
 import { implementationPrompt, planPrompt, planReviewPrompt, reviewPrompt, testsPrompt } from './prompts.ts';
 import type { Assignment } from './prompts.ts';
 import { pullRequestBody, pullRequestTitle } from './pull-request-body.ts';
+import { isSpecFile, specChange } from './spec-changes.ts';
 import { criteriaOf } from './story.ts';
 
 export interface FeatureRunOptions {
@@ -24,6 +25,8 @@ export interface FeatureRunOptions {
   planning: PlanningMode;
   /** Sprache der Commit-Texte. */
   language: Language;
+  /** Vorlage für die Beschreibung des PR, vor dem Run geprüft. */
+  pullRequestTemplate: string;
   workspace: Workspace;
   runtime: AgentRuntime;
   pullRequests: PullRequestPort;
@@ -57,6 +60,8 @@ export class FeatureRun {
   readonly #answers = new Map<string, (answer: HumanAnswer, login: string) => void>();
   #testsConfirmed = false;
   #testGateCommit: string | null = null;
+  #screenshots: Screenshots = { images: new Map(), problem: null, output: '' };
+  #screenshotsRepaired = false;
   /** Welche Dateien eine Story geändert hat und der Arbeitsstand danach. */
   readonly #touched = new Map<number, { files: Set<string>; commit: string }>();
 
@@ -195,7 +200,7 @@ export class FeatureRun {
         : { ...await this.#agent('tests', 'Implementierungsagent: Tests', testsSchema, prompt), openDecisions: [] };
       const changed = await workspace.changedFiles(before);
       // Produktcode vor dem Gate wird gar nicht erst ausgeführt.
-      const early = changed.filter((file) => !workspace.isTestFile(file)).map((file) => `Produktcode vor den Tests geändert: ${file}`);
+      const early = changed.filter((file) => !workspace.isTestFile(file) && !isSpecFile(file)).map((file) => `Produktcode vor den Tests geändert: ${file}`);
       if (early.length) {
         if (sameReasons(problems, early)) throw handoff(`Test first Gate nicht bestanden. ${early.join(' ')}`);
         this.#event(`Test first Gate noch geschlossen: ${early.join(' ')}`, 'warnung');
@@ -208,10 +213,10 @@ export class FeatureRun {
       }
       const report = await this.#runTests();
       this.#setCriteria(tests, report);
-      const reasons = testFirstGate(this.state.criteria, changed, (path) => workspace.isTestFile(path));
+      const reasons = testFirstGate(this.state.criteria, changed.filter((file) => !isSpecFile(file)), (path) => workspace.isTestFile(path));
       if (reasons.length === 0) {
         this.#testGateCommit = await workspace.commit('wip: acceptance tests');
-        // Gemeinsame Hilfsdateien der Tests gehören zur ersten Story.
+        // Gemeinsame Hilfsdateien der Tests und die Spezifikation gehören zur ersten Story.
         const ownerOf = (file: string) => this.state.criteria.find((entry) => entry.test?.file === file)?.story ?? this.#assignment.stories[0]!.number;
         for (const { number } of this.#assignment.stories) {
           this.#touched.set(number, { files: new Set(changed.filter((file) => ownerOf(file) === number)), commit: this.#testGateCommit });
@@ -266,13 +271,19 @@ export class FeatureRun {
     let output = '';
     for (;;) {
       const result = await this.#agent('implementierung', 'Implementierungsagent', implementationSchema,
-        implementationPrompt(this.#assignment, story, previous, plan, workspace.testCommand, withOutput(problems, output), findings));
+        implementationPrompt(this.#assignment, story, previous, plan, workspace.testCommand, workspace.screenshotCommand, withOutput(problems, output), findings));
       const report = await this.#runTests();
       this.#setCriteria(mapping, report);
       const reasons = testsGreenGate(
         this.state.criteria.filter((entry) => !later.has(entry.story)), report, this.state.criteria.filter((entry) => later.has(entry.story)));
       if (story && !result.stories.some((entry) => entry.story === story.number)) reasons.push(`Beschreibung und Tasks für Story #${story.number} fehlen im Ergebnis.`);
       if (reasons.length === 0) {
+        if (later.size === 0 && !(await this.#takeScreenshots(result)) && !this.#screenshotsRepaired) {
+          this.#screenshotsRepaired = true;
+          problems = [this.#screenshots.problem!];
+          output = this.#screenshots.output;
+          continue;
+        }
         const files = await workspace.changedFiles(before);
         const commit = await workspace.commit(story ? `wip: story #${story.number}` : 'wip: review findings');
         if (story) {
@@ -288,6 +299,44 @@ export class FeatureRun {
       this.#event(`Noch fehlschlagende Prüfungen: ${reasons.length}.`, 'warnung');
       problems = reasons;
       output = report.output;
+    }
+  }
+
+  /**
+   * Nimmt die Bilder auf dem Stand auf, der danach ins Review geht. false: Der Agent darf einmal je Run nachbessern.
+   * Danach läuft der Run ohne Bild weiter, und der PR nennt den Grund.
+   */
+  async #takeScreenshots(result: Implementation): Promise<boolean> {
+    const { workspace } = this.#options;
+    const wanted = result.screenshots.map(({ name }) => name);
+    this.#screenshots = { images: new Map(), problem: null, output: '' };
+    if (!wanted.length) return true;
+    if (workspace.screenshotCommand === null) {
+      this.#screenshots.problem = 'Für dieses Repository ist kein Befehl für Screenshots eingerichtet.';
+      return true;
+    }
+    const taken = await workspace.takeScreenshots(this.#abort.signal).catch((error): Screenshots => ({ images: new Map(), problem: message(error), output: '' }));
+    this.#abort.signal.throwIfAborted();
+    const missing = wanted.filter((name) => !taken.images.has(name));
+    this.#screenshots = {
+      images: new Map([...taken.images].filter(([name]) => wanted.includes(name))),
+      problem: missing.length ? `Kein Screenshot für ${missing.join(', ')}. ${taken.problem ?? 'Der Befehl hat diese Dateien nicht angelegt.'}` : null,
+      output: taken.output,
+    };
+    if (missing.length) this.#event(this.#screenshots.problem!, 'warnung');
+    return missing.length === 0;
+  }
+
+  /** Scheitert das Ablegen der Bilder, öffnet der PR trotzdem und nennt den Grund. */
+  async #publishScreenshots(): Promise<{ urls: Map<string, string>; problem: string | null }> {
+    const { images, problem } = this.#screenshots;
+    if (!images.size) return { urls: new Map(), problem };
+    try {
+      return { urls: await this.#options.workspace.publishScreenshots(images), problem };
+    } catch (error) {
+      const reason = `Die Screenshots ließen sich nicht ablegen: ${message(error)}`;
+      this.#event(reason, 'warnung');
+      return { urls: new Map(), problem: reason };
     }
   }
 
@@ -372,6 +421,8 @@ export class FeatureRun {
     if (reasons.length) throw handoff(`PR-Gate nicht bestanden. ${reasons.join(' ')}`);
 
     const changedTests = this.#testGateCommit ? (await workspace.changedFiles(this.#testGateCommit)).filter((file) => mapping.some((entry) => entry.file === file)) : [];
+    const specFiles = (await workspace.changedFiles(baseCommit)).filter(isSpecFile);
+    const specChanges = await Promise.all(specFiles.map(async (path) => specChange(path, await workspace.read(baseCommit, path), await workspace.read(head, path))));
     const title = pullRequestTitle(this.state);
     // Erst jetzt, damit abgebrochene Runs keine Issues hinterlassen.
     for (const story of this.state.stories) {
@@ -383,10 +434,11 @@ export class FeatureRun {
     // Der Merge erfolgt per Rebase: Genau diese Commits landen auf main (CON-004).
     await workspace.restack(baseCommit, await this.#commits(head));
     await workspace.push();
+    const screenshots = await this.#publishScreenshots();
     this.state.pullRequest = await pullRequests.create({
       branch: workspace.branch,
       title,
-      body: pullRequestBody(this.state, result, this.#assignment, changedTests),
+      body: pullRequestBody({ state: this.state, result, assignment: this.#assignment, template: this.#options.pullRequestTemplate, changedTests, specChanges, screenshots }),
     });
     this.state.outcome = 'pr-offen';
     this.#event(`Pull Request #${this.state.pullRequest.number} ist offen. Freigabe und Merge liegen bei ${this.state.startedBy}.`);
@@ -430,7 +482,11 @@ export class FeatureRun {
   async #runTests(): Promise<TestReport> {
     const { workspace } = this.#options;
     if (!this.#testsConfirmed) {
-      const { answer } = await this.#ask({ kind: 'shell', role: 'Testlauf, gilt für diesen Run', command: workspace.testCommand });
+      const { answer } = await this.#ask({
+        kind: 'shell',
+        role: workspace.screenshotCommand === null ? 'Testlauf, gilt für diesen Run' : 'Testlauf und Screenshots, gilt für diesen Run',
+        command: [workspace.testCommand, workspace.screenshotCommand].filter(Boolean).join('\n'),
+      });
       if (answer.kind !== 'shell' || !answer.allow) throw handoff('Der Testbefehl wurde nicht erlaubt.');
       this.#testsConfirmed = true;
     }

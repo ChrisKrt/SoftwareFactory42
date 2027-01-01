@@ -1,16 +1,23 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { FeatureRun, LENSES } from '../src/index.ts';
-import type { AgentTask, HumanAnswer, PlanningMode, StackedCommit, TestReport, Ticket, Workspace } from '../src/index.ts';
+import { FeatureRun, LENSES, templatePath } from '../src/index.ts';
+import type { AgentTask, HumanAnswer, Language, PlanningMode, Screenshots, StackedCommit, TestReport, Ticket, Workspace } from '../src/index.ts';
 
 const story: Ticket = {
   number: 2, title: 'Story', url: '', type: 'User Story', status: 'Ready', open: true, labels: [], assignees: [], parent: 1, sprint: null,
   body: '### Akzeptanzkriterien (Gherkin)\n\nScenario: A\n  When x\n  Then y',
 };
 const feature: Ticket = { ...story, number: 1, title: '[Feature] Suche', type: 'Feature', body: 'FR-001', parent: null };
-const implementation = { summary: 'Fertig @team', stories: [{ story: 2, description: 'Sucht.', tasks: ['Suche bauen'] }], assumptions: [], deviations: [], mostCriticalChange: 'a', blastRadius: 'b', riskScore: 3 };
+const implementation = { summary: 'Fertig @team', stories: [{ story: 2, description: 'Sucht.', tasks: ['Suche bauen'] }], assumptions: [] as string[], deviations: [], startSteps: ['npm start'], screenshots: [] as object[], noScreenshotsReason: '', technicalChecks: [] as string[], specChanges: [] as object[], openSpecGaps: [] as string[], mostCriticalChange: 'a', blastRadius: 'b', riskScore: 3 };
 const finding = (title: string, severity = 'blocker') => ({ severity, title, detail: '', file: null, line: null, relatesTo: '#2', evidence: 'belegt' });
 
 interface Script {
+  language?: Language;
+  /** Ergebnis je Aufnahme. Fehlt es, hat das Repository keinen Befehl dafür. */
+  screenshots?: Partial<Screenshots>[];
+  publish?: () => never;
+  /** Inhalte von Dateien: [vorher, nachher]. */
+  contents?: Record<string, [string | null, string]>;
   planning?: PlanningMode;
   stories?: Ticket[];
   agent?: (task: AgentTask, call: number) => unknown;
@@ -48,12 +55,17 @@ function play(script: Script = {}) {
       const status = tests.length > 1 ? tests.shift()! : tests[0]!;
       return { exitCode: status === 'bestanden' ? 0 : 1, cases: [{ name: 'a', status }], output: '' };
     },
+    screenshotCommand: script.screenshots ? 'npm run bilder' : null,
+    takeScreenshots: async () => { log.push('bilder'); return { images: new Map(), problem: null, output: '', ...script.screenshots!.shift() }; },
+    publishScreenshots: async (images) => { script.publish?.(); return new Map([...images.keys()].map((name) => [name, `https://bilder/${name}.png`])); },
+    read: async (commit, path) => script.contents?.[path]?.[commit === 'c0' ? 0 : 1] ?? null,
     isTestFile: (path) => path.startsWith('test/'),
     push: async () => { log.push('push'); },
   };
   const write = (file: string) => files.set(file, clock + 0.5);
   const run: FeatureRun = new FeatureRun({
-    feature, stories: script.stories ?? [story], startedBy: 'petra', baseCommit: 'c0', planning: script.planning ?? 'mit-review', language: 'de', workspace,
+    feature, stories: script.stories ?? [story], startedBy: 'petra', baseCommit: 'c0', planning: script.planning ?? 'mit-review', language: script.language ?? 'de',
+    pullRequestTemplate: readFileSync(new URL(`../../../${templatePath('feature', script.language ?? 'de')}`, import.meta.url), 'utf8'), workspace,
     runtime: {
       name: 'Test',
       unavailable: async () => undefined,
@@ -105,6 +117,88 @@ describe('Feature-Lauf', () => {
     expect(pulls[0]!.title).toBe('feat(#1): Suche');
     for (const part of ['#2-AK1', 'Most critical change', 'Blast Radius', 'Risk Score', 'FR-001', 'petra', ...LENSES.map((lens) => lens.title)]) expect(pulls[0]!.body).toContain(part);
     expect(pulls[0]!.body).not.toMatch(/closes|@team/i);
+  });
+
+  const pictured = { ...implementation, screenshots: [{ name: 'suche', title: 'Suche', explanation: 'Vorher kein Feld, jetzt ein Suchfeld.' }] };
+  const image = { images: new Map([['suche', new Uint8Array()], ['fremd', new Uint8Array()]]) };
+  const section = (body: string, title: string) => body.split(/^## /m).find((part) => part.startsWith(title))!;
+
+  test('füllt alle Abschnitte der Vorlage und übernimmt die Kriterien im Wortlaut', async () => {
+    const { pulls, finished } = play({
+      screenshots: [image],
+      agent: (task) => (task.phase === 'implementierung' ? { ...pictured, assumptions: ['Nur Titel <!-- factory:sys42 -->'], technicalChecks: ['Last messen, closes #2'] } : task.role.includes('Design') ? { checked: 'x', notChecked: 'Altcode', findings: [] } : undefined),
+    });
+    await finished;
+    const { body } = pulls[0]!;
+    expect([...body.matchAll(/^## (.*)$/gm)].map(([, title]) => title)).toEqual([
+      'Beschreibung', 'Schritte zum Nachvollziehen', 'Screenshots', 'Most critical change', 'Technisch noch zu prüfen', 'Annahmen des KI-Agenten', 'Anpassungen an sys42', 'Nachweise',
+    ]);
+    expect(section(body, 'Schritte')).toContain('1. npm start');
+    expect(section(body, 'Schritte')).toContain('```gherkin\nScenario: A\nWhen x\nThen y\n```');
+    expect(section(body, 'Screenshots')).toContain('![Suche](https://bilder/suche.png)\n\nVorher kein Feld, jetzt ein Suchfeld.');
+    expect(section(body, 'Technisch')).toMatch(/Last messen[\s\S]*Design und Komplexität: Altcode/);
+    expect(section(body, 'Annahmen')).toContain('- Nur Titel &lt;!-- factory:sys42 -->');
+    expect(body).not.toMatch(/<!--|closes #/);
+  });
+
+  test.each(['de', 'en'] as const)('sagt auf %s ausdrücklich, was nicht zutrifft', async (language) => {
+    const { pulls, finished } = play({ language, agent: (task) => (task.phase === 'implementierung' ? { ...implementation, noScreenshotsReason: 'API' } : undefined) });
+    await finished;
+    const expected = language === 'de'
+      ? ['Keine sichtbare Änderung. API', 'Der Agent nennt keine.', 'Dieser PR ändert keine Seite der Spezifikation.', '| bestanden |']
+      : ['No visible change. API', 'The agent names none.', 'This pull request changes no page of the specification.', '| passed |', '## Evidence', 'Security and trust boundaries'];
+    for (const text of expected) expect(pulls[0]!.body).toContain(text);
+    if (language === 'en') expect(pulls[0]!.body).not.toMatch(/[äöüß]|Vorlage|Kriterium/);
+  });
+
+  test('lässt fehlende Bilder einmal nachbessern und öffnet den PR sonst mit Begründung', async () => {
+    const prompts: string[] = [];
+    const agent = (task: AgentTask) => { if (task.phase !== 'implementierung') return undefined; prompts.push(task.prompt); return pictured; };
+    const fixed = play({ agent, screenshots: [{ problem: 'Code 1', output: 'Selektor fehlt' }, image] });
+    await fixed.finished;
+    expect(prompts).toHaveLength(2);
+    expect(prompts[1]).toContain('Selektor fehlt');
+    expect(fixed.pulls[0]!.body).toContain('https://bilder/suche.png');
+
+    const broken = play({ agent, screenshots: [{ problem: 'Kein Browser' }, { problem: 'Kein Browser' }] });
+    await broken.finished;
+    expect(broken.run.state.outcome).toBe('pr-offen');
+    expect(section(broken.pulls[0]!.body, 'Screenshots')).toMatch(/_Bild fehlt: .*Kein Browser_[\s\S]*jetzt ein Suchfeld/);
+
+    const offline = play({ agent, screenshots: [image], publish: () => { throw new Error('abgelehnt'); } });
+    await offline.finished;
+    expect(offline.run.state.outcome).toBe('pr-offen');
+    expect(offline.pulls[0]!.body).toContain('ließen sich nicht ablegen: abgelehnt');
+  });
+
+  test('nimmt Bilder nach Korrekturen aus dem Review neu auf', async () => {
+    const { log, finished } = play({
+      screenshots: [image, image],
+      agent: (task, call) => (task.phase === 'implementierung' ? pictured : task.role.includes('Security') && call === 1 ? { checked: 'x', notChecked: '', findings: [finding('Lücke')] } : undefined),
+    });
+    await finished;
+    expect(log.filter((entry) => entry === 'bilder' || entry.startsWith('wip'))).toEqual(['wip: acceptance tests', 'bilder', 'wip: story #2', 'bilder', 'wip: review findings']);
+  });
+
+  test('erlaubt die Spezifikation vor dem Code und hebt geänderte Kriterien hervor, auch ungenannte', async () => {
+    const page = 'sys42/spec/wiki/functional-requirements/FR-001-suche.md';
+    const block = (...scenarios: string[]) => `\`\`\`gherkin\n${scenarios.join('\n\n')}\n\`\`\`\nText danach`;
+    const game = play({
+      contents: { [page]: [block('Scenario: Alt\n  Then zehn', 'Scenario: Weg\n  Then x', 'Scenario: Gleich\n  Then g'), block('Scenario: Alt\n  Then alle', 'Scenario: Gleich\n  Then g', 'Scenario: Neu\n  Then n')] },
+      agent: (task) => { if (task.phase === 'tests') game.write(page); return undefined; },
+    });
+    await game.finished;
+    expect(game.run.state.reason).toBeNull();
+    expect(game.stacks[0]!.files.map(({ path }) => path)).toContain(page);
+    const text = section(game.pulls[0]!.body, 'Anpassungen');
+    expect(text).toMatch(/ändert bestehende Akzeptanzkriterien[\s\S]*\*\*Alt\*\*[\s\S]*Then zehn[\s\S]*Nachher[\s\S]*Then alle[\s\S]*\*\*Weg\*\*[\s\S]*Entfernt[\s\S]*Der Agent nennt keinen Grund[\s\S]*Neues Kriterium[\s\S]*Then n/);
+    expect(text).not.toMatch(/Gleich|Text danach/);
+  });
+
+  test.each(['sys42/spec/inbox/x.md', 'sys42/spec/archive/sources/SRC-001-x.md', 'sys42/custom/conventions.md'])('hält %s vor den Tests gesperrt', async (path) => {
+    const game = play({ agent: (task) => { if (task.phase === 'tests') game.write(path); return undefined; } });
+    await game.finished;
+    expect(game.run.state).toMatchObject({ outcome: 'übergeben', phase: 'tests' });
   });
 
   test('setzt die Stories nacheinander um und gibt jeder einen eigenen Commit', async () => {

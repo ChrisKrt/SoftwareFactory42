@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { git } from '../server/git.ts';
 import { readChanges } from '../server/history.ts';
@@ -32,6 +32,7 @@ Scenario: Langer Titel bleibt in der Karte
 /** Pull Requests im Speicher. Commits und Änderungen kommen aus dem echten Git-Repository der Demo. */
 export class MemoryPullRequests implements PullRequestStore {
   readonly #backlog: MemoryBacklog;
+  /** Ordner von origin, der dessen .git enthält. */
   readonly #origin: string;
   readonly #extra = new Map<number, { reviews: PullReview[]; comments: PullComment[]; threads: PullThread[] }>();
   /** Merges in der Reihenfolge, in der sie GitHub erreicht hätten. */
@@ -40,7 +41,7 @@ export class MemoryPullRequests implements PullRequestStore {
 
   constructor(backlog: MemoryBacklog, origin: string) {
     this.#backlog = backlog;
-    this.#origin = origin;
+    this.#origin = dirname(origin);
   }
 
   #find(number: number) {
@@ -100,17 +101,16 @@ export class MemoryPullRequests implements PullRequestStore {
   /** Ein neuer Commit auf einem Branch von origin. */
   async commit(branch: string, message: string, files: Record<string, string>): Promise<void> {
     const folder = await mkdtemp(join(dirname(this.#origin), 'pr-'));
-    await git(folder, ['clone', '--quiet', this.#origin, '.']);
-    const exists = await git(folder, ['rev-parse', '--verify', '--quiet', `origin/${branch}`]).then(() => true, () => false);
-    await git(folder, ['checkout', '--quiet', '-B', branch, exists ? `origin/${branch}` : 'origin/main']);
+    // Worktree statt Klon: Für Klon und Push startet Git eine Shell, und die fehlt in der Sandbox unter Windows.
+    const exists = await git(this.#origin, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]).then(() => true, () => false);
+    await git(this.#origin, ['worktree', 'add', '--quiet', '-B', branch, folder, exists ? branch : 'main']);
     for (const [file, text] of Object.entries(files)) {
       await mkdir(dirname(join(folder, file)), { recursive: true });
       await writeFile(join(folder, file), text);
     }
     await git(folder, ['add', '--all']);
     await git(folder, ['-c', 'user.name=Factory Demo', '-c', 'user.email=demo@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', message]);
-    await git(folder, ['push', '--quiet', 'origin', branch]);
-    await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    await git(this.#origin, ['worktree', 'remove', '--force', folder]);
   }
 
   /** Je ein Pull Request des Agenten und der Person, damit beide Wege zum Merge zu sehen sind. */

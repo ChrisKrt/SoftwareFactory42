@@ -47,6 +47,36 @@ const SAFE = `export function search(stories, text) {
 }
 `;
 
+const spec = (limit: string, extra = '') => `---
+id: FR-001
+title: Backlog verwalten
+status: draft
+---
+
+# Backlog verwalten
+
+## Acceptance criteria
+
+\`\`\`gherkin
+Scenario: Treffer sind begrenzt
+  Given ein Backlog mit vielen Stories
+  When ich suche
+  Then ${limit}
+${extra}\`\`\`
+`;
+
+/** Die Seite der Spezifikation, die der Lauf anpasst: ein geändertes und ein neues Kriterium. */
+export const DEMO_SPEC = {
+  path: 'sys42/spec/wiki/functional-requirements/FR-001-backlog-verwalten.md',
+  before: spec('sehe ich höchstens zehn Treffer'),
+  after: spec('sehe ich alle Treffer', `
+Scenario: Suche achtet nicht auf Großschreibung
+  Given die Story "Run verfolgen"
+  When ich nach "run" suche
+  Then sehe ich "Run verfolgen"
+`),
+};
+
 const CHOICE = {
   version: '1.0',
   createSurface: {
@@ -133,6 +163,7 @@ export class DemoAgent implements AgentRuntime {
       case 'tests':
         await write('test/search.test.js', SEARCH_TESTS);
         await write('test/sprint.test.js', SPRINT_TESTS);
+        await write(DEMO_SPEC.path, DEMO_SPEC.after);
         return { tests: [
           { criterion: '#2-AK1', file: 'test/search.test.js', name: 'zeigt nur Stories mit dem Suchwort' },
           { criterion: '#2-AK2', file: 'test/search.test.js', name: 'zeigt ohne Treffer eine leere Liste' },
@@ -150,6 +181,12 @@ export class DemoAgent implements AgentRuntime {
             : { story: 2, description: 'Stories lassen sich über ihren Titel finden.', tasks: [fixing ? 'Sucheingabe nicht als Muster auswerten' : 'Suche nach Titel ergänzen'] }],
           assumptions: ['Groß- und Kleinschreibung spielt bei der Suche keine Rolle.'],
           deviations: [],
+          startSteps: ['`node --test` ausführen', '`src/filter.js` in der Node-Konsole laden und `search` aufrufen'],
+          screenshots: [],
+          noScreenshotsReason: 'Die Änderung betrifft nur ein Modul ohne Oberfläche.',
+          technicalChecks: ['Verhalten bei mehreren tausend Stories messen.'],
+          specChanges: [{ page: 'FR-001', reason: 'Die Stories verlangen alle Treffer, und die Regel zur Großschreibung fehlte.' }],
+          openSpecGaps: ['Ob die Suche auch Beschreibungen umfasst, ist nicht festgelegt.'],
           mostCriticalChange: 'src/filter.js: Die Suche verarbeitet freie Eingaben.',
           blastRadius: 'Nur die Liste der Stories.',
           riskScore: 2,

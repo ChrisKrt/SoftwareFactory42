@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { runSandboxed } from '@factory/agent-runtime';
-import type { StackedCommit, TestReport, Workspace } from '@factory/workflow';
+import type { Screenshots, StackedCommit, TestReport, Workspace } from '@factory/workflow';
 import type { FactoryConfig } from './config.ts';
 import { exec } from './exec.ts';
 import { parseJUnit } from './junit.ts';
@@ -56,11 +56,18 @@ export function slug(title: string): string {
 }
 
 const MAX_DIFF = 300_000;
+/** Ein hängender Browser darf den Run nicht aufhalten. */
+const SCREENSHOT_LIMIT = 5 * 60_000;
+const MAX_IMAGE = 5 * 1024 * 1024;
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** Eigener Branch ohne gemeinsame Historie mit main. Löschen würde die Bilder aller PRs entfernen. */
+const SCREENSHOT_BRANCH = 'pr-screenshots';
 
 /** Führt den Testbefehl aus. Nur die Demo ersetzt die Sandbox, weil dort kein fremder Code läuft. */
 export type RunCommand = typeof runSandboxed;
 
-type RunCommands = Pick<FactoryConfig, 'setupCommand' | 'testCommand' | 'testFilePattern'>;
+type RunCommands = Pick<FactoryConfig, 'repository' | 'screenshotCommand' | 'setupCommand' | 'testCommand' | 'testFilePattern'>;
 
 export class GitWorkspace implements Workspace {
   readonly path: string;
@@ -182,6 +189,69 @@ export class GitWorkspace implements Workspace {
     }
   }
 
+  get screenshotCommand(): string | null {
+    return this.#config.screenshotCommand?.replaceAll('{folder}', '<Ordner>') ?? null;
+  }
+
+  async takeScreenshots(signal: AbortSignal): Promise<Screenshots> {
+    const command = this.#config.screenshotCommand;
+    if (command === null) throw new Error('Für dieses Repository ist kein Befehl für Screenshots eingerichtet.');
+    const name = `.factory-${randomUUID()}`;
+    const folder = join(this.path, name);
+    await mkdir(folder);
+    try {
+      const limited = AbortSignal.any([signal, AbortSignal.timeout(SCREENSHOT_LIMIT)]);
+      const result = await this.#runCommand({ command: command.replaceAll('{folder}', name), worktree: this.path, signal: limited });
+      signal.throwIfAborted();
+      const problem = result.status === 'aborted' ? `Der Befehl war nach ${SCREENSHOT_LIMIT / 60_000} Minuten nicht fertig.` : result.status !== 'completed' ? `Der Befehl ist gescheitert: ${result.error ?? result.status}` : result.exitCode === 0 ? null : `Der Befehl endete mit Code ${result.exitCode}.`;
+      return { images: await readImages(folder), problem, output: result.output.trim().slice(-6000) };
+    } finally {
+      await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
+  }
+
+  async publishScreenshots(images: ReadonlyMap<string, Uint8Array>): Promise<Map<string, string>> {
+    const ref = `refs/heads/${SCREENSHOT_BRANCH}`;
+    const credentials = await this.#credentials();
+    const folder = await mkdtemp(join(tmpdir(), 'factory-bilder-'));
+    try {
+      const entries: { name: string; path: string; line: string }[] = [];
+      for (const [name, image] of images) {
+        const file = join(folder, `${name}.png`);
+        await writeFile(file, image);
+        const path = `${this.branch}/${name}.png`;
+        entries.push({ name, path, line: `100644 ${await git(this.path, ['hash-object', '-w', '--no-filters', file])}\t${path}\0` });
+      }
+      for (let attempt = 1; ; attempt += 1) {
+        const parent = (await git(this.path, ['ls-remote', 'origin', ref], credentials)).split(/\s/)[0];
+        const env = { GIT_INDEX_FILE: join(folder, `index-${attempt}`) };
+        if (parent) {
+          await git(this.path, ['fetch', '--quiet', '--no-tags', 'origin', ref], credentials);
+          await git(this.path, ['read-tree', parent], env);
+        }
+        await git(this.path, ['update-index', '-z', '--index-info'], env, entries.map(({ line }) => line).join(''));
+        const commit = await git(this.path, ['commit-tree', await git(this.path, ['write-tree'], env), ...(parent ? ['-p', parent] : []), '-F', '-'], undefined, `Screenshots: ${this.branch}`);
+        try {
+          await git(this.path, ['push', 'origin', `${commit}:${ref}`], credentials);
+        } catch (error) {
+          // Ein anderer Run kann dazwischen abgelegt haben.
+          if (attempt < 3) continue;
+          throw error;
+        }
+        const { owner, name } = this.#config.repository;
+        // Mit Commit statt Branch, damit die Adresse genau dieses Bild zeigt.
+        return new Map(entries.map((entry) => [entry.name, `https://github.com/${owner}/${name}/blob/${commit}/${entry.path}?raw=true`]));
+      }
+    } finally {
+      await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
+  }
+
+  async read(commit: string, path: string): Promise<string | null> {
+    if (!(await git(this.path, ['ls-tree', '--full-tree', commit, '--', path]))) return null;
+    return git(this.path, ['cat-file', 'blob', `${commit}:${path}`]);
+  }
+
   isTestFile(path: string): boolean {
     return new RegExp(this.#config.testFilePattern).test(path);
   }
@@ -200,6 +270,25 @@ export class GitWorkspace implements Workspace {
     const current = await git(this.path, ['rev-parse', '--abbrev-ref', 'HEAD']);
     if (current !== this.branch) throw new Error(`Der Worktree steht auf „${current}“ statt auf „${this.branch}“.`);
   }
+}
+
+/**
+ * Code des Agenten hat den Ordner gefüllt, und die Bilder werden öffentlich. Deshalb zählen nur echte PNG-Dateien
+ * direkt darin: Eine Verknüpfung könnte auf Dateien zeigen, die der Agent selbst nicht lesen darf.
+ */
+export async function readImages(folder: string): Promise<Map<string, Uint8Array>> {
+  const images = new Map<string, Uint8Array>();
+  const info = await lstat(folder).catch(() => null);
+  if (!info?.isDirectory() || (await realpath(folder)) !== join(await realpath(join(folder, '..')), basename(folder))) return images;
+  for (const entry of await readdir(folder)) {
+    const name = /^([a-z0-9][a-z0-9-]*)\.png$/.exec(entry)?.[1];
+    const file = join(folder, entry);
+    const stat = name ? await lstat(file) : null;
+    if (!name || !stat?.isFile() || stat.nlink !== 1 || stat.size > MAX_IMAGE) continue;
+    const image = await readFile(file);
+    if (image.subarray(0, PNG.length).equals(PNG)) images.set(name, image);
+  }
+  return images;
 }
 
 const SECRET = /TOKEN|SECRET|PASSWORD|API_?KEY|CREDENTIAL|^FACTORY_APP_|^GH_|^GITHUB_|^SSH_AUTH_SOCK$|^NODE_TEST_CONTEXT$|^NODE_OPTIONS$/i;

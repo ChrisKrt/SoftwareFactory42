@@ -1,6 +1,6 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { AgentRuntime } from '@factory/workflow';
 import type { FactoryConfig } from '../server/config.ts';
 import { Conversations } from '../server/conversations.ts';
@@ -10,7 +10,7 @@ import { childEnvironment, git } from '../server/git.ts';
 import { PullRequests } from '../server/pull-requests.ts';
 import { Settings } from '../server/settings.ts';
 import { Specification } from '../server/spec.ts';
-import { DemoAgent } from './demo-agent.ts';
+import { DEMO_SPEC, DemoAgent } from './demo-agent.ts';
 import { MemoryBacklog } from './memory-backlog.ts';
 import { MemoryPullRequests } from './memory-pull-requests.ts';
 import { storyBody } from './story-body.ts';
@@ -23,23 +23,40 @@ export const DEMO_CONFIG: FactoryConfig = {
   planning: 'mit-review',
   setupCommand: null,
   testCommand: 'node --test --test-reporter=junit --test-reporter-destination={report}',
+  // Die Demo hat keine Oberfläche, von der es Bilder gäbe.
+  screenshotCommand: null,
   testFilePattern: '^test/',
 };
 
 /** Echtes Git-Repository mit eigenem origin in einem Temp-Ordner, GitHub und KI sind ersetzt. */
-export async function createDemo(options: { delay: number; runtime?: AgentRuntime | string; watchInterval?: number }) {
+export async function createDemo(options: { delay: number; sandboxed?: boolean; runtime?: AgentRuntime | string; watchInterval?: number }) {
   const folder = await mkdtemp(join(tmpdir(), 'factory-demo-'));
-  const origin = join(folder, 'origin.git');
+  // Kein Bare-Repository: Die Sandbox verbietet Git, solche selbst zu finden (safe.bareRepository).
+  const origin = join(folder, 'origin', '.git');
   const root = join(folder, 'checkout');
   await mkdir(root);
-  await git(folder, ['init', '--quiet', '--bare', '--initial-branch=main', origin]);
+  await git(folder, ['init', '--quiet', '--initial-branch=main', dirname(origin)]);
+  await git(dirname(origin), ['config', 'receive.denyCurrentBranch', 'ignore']);
   await git(root, ['init', '--quiet', '--initial-branch=main']);
   for (const [key, value] of [['user.name', 'Factory Demo'], ['user.email', 'demo@example.invalid'], ['commit.gpgsign', 'false']]) await git(root, ['config', key!, value!]);
   await writeFile(join(root, 'package.json'), '{ "name": "demo", "type": "module", "private": true }\n');
+  const templates = '.github/PULL_REQUEST_TEMPLATE';
+  await cp(join(import.meta.dirname, '../../..', templates), join(root, templates), { recursive: true });
+  await mkdir(join(root, dirname(DEMO_SPEC.path)), { recursive: true });
+  await writeFile(join(root, DEMO_SPEC.path), DEMO_SPEC.before);
   await git(root, ['add', '--all']);
   await git(root, ['commit', '--quiet', '-m', 'chore: Demo anlegen']);
-  await git(root, ['remote', 'add', 'origin', origin]);
-  await git(root, ['push', '--quiet', 'origin', 'main']);
+  if (options.sandboxed) {
+    // Für lokale Remotes startet Git eine Shell, und die läuft in der Sandbox unter Windows nicht. Ein Bundle liest Git selbst.
+    // Push geht damit nicht: Ein Feature-Lauf endet hier vor dem PR.
+    const bundle = join(folder, 'origin.bundle');
+    await git(root, ['bundle', 'create', '--quiet', bundle, 'main']);
+    await cp(join(root, '.git'), origin, { recursive: true, force: true });
+    await git(root, ['remote', 'add', 'origin', bundle]);
+  } else {
+    await git(root, ['remote', 'add', 'origin', origin]);
+    await git(root, ['push', '--quiet', 'origin', 'main']);
+  }
 
   const backlog = new MemoryBacklog();
   backlog.add({ type: 'Feature', title: '[Feature] Stories suchen und filtern', status: 'Ready', sprint: 'Sprint 1', body: '### Gemeinsamer Nutzen\n\nStories schnell finden.\n\n### Verknüpfte systems42-Anforderungen\n\n- FR-001' });

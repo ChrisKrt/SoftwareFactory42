@@ -37,6 +37,6 @@ superseded-by:
 
 **Kontext.** Jede Nachricht nennt die geöffnete Seite, das geöffnete Ticket oder den geöffneten Pull Request, markierte Zeilen und angehängte Verweise. Das Dashboard liest deren Inhalt selbst im aktuellen Stand. Einen Pull Request bekommt die KI als Beschreibung, Kommentare und Diff; die Dateien, die sie liest, zeigen den Stand ohne ihn.
 
-**Diskussion.** Die KI belegt Aussagen mit Seiten der Spezifikation. Das Ergebnis entwirft sie als Notiz; die Person prüft sie und reicht sie als Pull Request für `sys42/spec/inbox/` ein. Seiten ändern sich erst mit dem Capture. Braucht die KI eine Entscheidung, darf sie ein Formular zeigen. Ein Klick darin wird zu einer Nachricht der Person und löst sonst nichts aus.
+**Diskussion.** Die KI belegt Aussagen mit Seiten der Spezifikation. Das Ergebnis entwirft sie als Notiz; die Person prüft sie und reicht sie als Pull Request für `sys42/spec/inbox/` ein. Seiten ändern sich durch eine Notiz erst mit dem Capture. Läufe für Features, Bugs und Chores ändern Seiten dagegen direkt in ihrem PR ([[DR-006-spezifikation-im-selben-pull-request]]). Braucht die KI eine Entscheidung, darf sie ein Formular zeigen. Ein Klick darin wird zu einer Nachricht der Person und löst sonst nichts aus.
 
 **Rechte.** Die KI liest nur eine saubere Kopie des aktuellen Commits und hat keinen Zugriff auf GitHub. Sie kann einen Pull Request weder freigeben noch mergen. Gespräche speichert das Dashboard nur auf dem Rechner der Person; sie gehen nach einem Neustart weiter.

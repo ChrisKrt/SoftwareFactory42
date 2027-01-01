@@ -1,8 +1,9 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import type { AgentRuntime, HumanAnswer, HumanRequest, RunState } from '@factory/workflow';
 import { DEMO_CONFIG, createDemo } from '../demo/create-demo.ts';
+import { DEMO_SPEC } from '../demo/demo-agent.ts';
 import { GitWorkspace, childEnvironment, git, slug } from '../server/git.ts';
 import { Settings } from '../server/settings.ts';
 
@@ -56,7 +57,7 @@ test('läuft vom Backlog bis zum Pull Request und schließt nach dem Merge ab', 
     'feat(#2): Stories nach Text durchsuchen\n\nStories lassen sich über ihren Titel finden.\n\ntask(#7): Suche nach Titel ergänzen\ntask(#8): Sucheingabe nicht als Muster auswerten',
     'feat(#3): Stories nach Sprint filtern\n\nDie Liste lässt sich auf einen Sprint eingrenzen, damit die aktuelle Arbeit sichtbar ist.\n\ntask(#9): Filter nach Sprint ergänzen',
   ]);
-  expect((await log('', '--name-only')).split('\n').filter(Boolean)).toEqual(['src/filter.js', 'test/search.test.js', 'src/filter.js', 'test/sprint.test.js']);
+  expect((await log('', '--name-only')).split('\n').filter(Boolean)).toEqual(['src/filter.js', DEMO_SPEC.path, 'test/search.test.js', 'src/filter.js', 'test/sprint.test.js']);
   expect(await git(origin, ['--git-dir', origin, 'show', `${started.branch}:src/filter.js`])).not.toContain('RegExp');
   expect(await git(origin, ['--git-dir', origin, 'rev-parse', 'main'])).toBe(started.baseCommit);
   expect(await git(root, ['status', '--porcelain'])).toBe('');
@@ -184,7 +185,7 @@ test('ordnet Dateien den Commits zu, auch gelöschte und durch Ordner ersetzte',
   await workspace.restack(base, [{ message: 'a\n\nText', files: [{ path: 'gemeinsam', from: first }] }, { message: 'b', files: second }]);
   expect(await git(workspace.path, ['log', '--format=%s', `${base}..HEAD`])).toBe('b\na');
   expect(await git(workspace.path, ['show', 'HEAD~1:gemeinsam'])).toBe('1');
-  expect(await git(workspace.path, ['ls-tree', '-r', '--name-only', 'HEAD'])).toBe('alt/größe.txt\ngemeinsam\npackage.json');
+  expect(await git(workspace.path, ['ls-tree', '-r', '--name-only', 'HEAD', '--', 'alt', 'gemeinsam', 'package.json'])).toBe('alt/größe.txt\ngemeinsam\npackage.json');
   expect(await git(workspace.path, ['status', '--porcelain'])).toBe('');
 });
 
@@ -194,4 +195,58 @@ test('merkt sich die Sprache auf dem Rechner', async () => {
   expect(settings.language).toBe('de');
   await settings.setLanguage('en');
   expect((await Settings.load(file)).language).toBe('en');
+});
+
+test('füllt die Vorlage aus dem Repository und startet ohne gültige Vorlage nicht', async () => {
+  const created = await demo();
+  const { factory, backlog, root } = created;
+  const file = join(root, '.github/PULL_REQUEST_TEMPLATE/feature.md');
+  const template = await readFile(file, 'utf8');
+  const save = async (text: string) => {
+    await writeFile(file, text);
+    await git(root, ['commit', '-qam', 'Vorlage']);
+    await git(root, ['push', '-q', 'origin', 'main']);
+  };
+  await save(template.replace('factory:annahmen', 'x'));
+  await expect(factory.startFeature(1)).rejects.toThrow('„factory:annahmen“ fehlt');
+  expect(backlog.tickets.get(1)!.status).toBe('Ready');
+
+  await save(template.replace('## Beschreibung', '## Worum es geht'));
+  const done = finish(created, agree);
+  await factory.startFeature(1);
+  expect((await done).reason).toBeNull();
+  const body = backlog.pulls[0]!.body;
+  for (const text of ['## Worum es geht', 'Scenario: Suche ohne Treffer', 'sehe ich höchstens zehn Treffer', 'sehe ich alle Treffer', 'Die Stories verlangen alle Treffer']) expect(body).toContain(text);
+});
+
+test('veröffentlicht nur echte PNG-Dateien und lässt main und Worktree unberührt', async () => {
+  const { root, folder, origin } = await demo();
+  const secret = join(folder, 'geheim.png');
+  const png = Buffer.from('89504e470d0a1a0a00', 'hex');
+  await writeFile(secret, png);
+  const config = { ...DEMO_CONFIG, screenshotCommand: 'bilder {folder}' };
+  const create = (name: string) => GitWorkspace.create({
+    root, worktrees: join(folder, 'w'), branch: `feature/${name}`, commit: 'main', config, credentials: async () => ({}),
+    runCommand: async ({ command, worktree }) => {
+      const target = join(worktree, command.split(' ')[1]!);
+      await writeFile(join(target, 'suche.png'), png);
+      await writeFile(join(target, 'text.png'), 'TOKEN=1');
+      await writeFile(join(target, 'Groß.png'), png);
+      await link(secret, join(target, 'hart.png'));
+      if (process.platform !== 'win32') await symlink(secret, join(target, 'weich.png'));
+      return { status: 'completed', exitCode: 1, output: 'aus' };
+    },
+  });
+  const [first, second] = [await create('a'), await create('b')];
+  const before = await first.head();
+  const { images, problem } = await first.takeScreenshots(new AbortController().signal);
+  expect([[...images.keys()], problem]).toEqual([['suche'], 'Der Befehl endete mit Code 1.']);
+  const url = (await first.publishScreenshots(images)).get('suche')!;
+  await second.publishScreenshots(images);
+
+  const show = (...args: string[]) => git(origin, ['--git-dir', origin, ...args]);
+  expect(await show('ls-tree', '-r', '--name-only', 'pr-screenshots')).toBe('feature/a/suche.png\nfeature/b/suche.png');
+  expect(url).toBe(`https://github.com/demo/demo/blob/${await show('rev-parse', 'pr-screenshots~1')}/feature/a/suche.png?raw=true`);
+  expect(await show('rev-parse', 'main')).toBe(before);
+  expect([await first.head(), await first.changedFiles(before)]).toEqual([before, []]);
 });

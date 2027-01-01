@@ -17,7 +17,7 @@ export function samplePrompts(): { id: string; title: string; phase: AgentPhase;
     { id: 'planung', title: 'Planung', phase: 'planung', prompt: planPrompt(assignment, null, []) },
     { id: 'planreview', title: 'Planreview', phase: 'planreview', prompt: planReviewPrompt(assignment, '…') },
     { id: 'tests', title: 'Akzeptanztests', phase: 'tests', prompt: testsPrompt(assignment, '…', '…', []) },
-    { id: 'implementierung', title: 'Implementierung', phase: 'implementierung', prompt: implementationPrompt(assignment, story, null, '…', '…', [], []) },
+    { id: 'implementierung', title: 'Implementierung', phase: 'implementierung', prompt: implementationPrompt(assignment, story, null, '…', '…', '…', [], []) },
     ...LENSES.map((lens) => ({ id: `review-${lens.id}`, title: `Review: ${lens.title}`, phase: 'review' as const, prompt: reviewPrompt(assignment, lens, '…', '…') })),
     { id: 'refinement', title: 'Refinement', phase: 'refinement', prompt: refinementPrompt(story, [feature, story], []) },
     { id: 'chat', title: 'Chat', phase: 'diskussion', prompt: discussionPrompt([], []) },

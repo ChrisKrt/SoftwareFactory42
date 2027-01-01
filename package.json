@@ -10,6 +10,8 @@
     "apps/*"
   ],
   "scripts": {
+    "setup": "npm ci --ignore-scripts && npm run browser",
+    "browser": "node scripts/browser.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p apps/dashboard/web",
     "test": "npm test --workspaces --if-present",
     "build": "vite build apps/dashboard/web",
