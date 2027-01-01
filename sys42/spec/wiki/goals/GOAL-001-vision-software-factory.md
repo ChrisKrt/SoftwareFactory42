@@ -28,4 +28,4 @@ Code ist eine Liability; Domänenwissen sowie System und Daten sind Assets. Mens
 - Dokumentation, Tests und Entscheidungen mit der Arbeit verknüpfen.
 
 > [!note] Open points
-> Messbare Zielwerte sind noch festzulegen: [[ISS-004-messbare-qualitatsziele]].
+> Messbare Zielwerte sind noch festzulegen: [Ticket #78](https://github.com/ChrisKrt/SoftwareFactory42/issues/78).

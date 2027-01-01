@@ -49,4 +49,4 @@ Gewählt: **Option 3**. Option 2 zeigt fast dasselbe wie das Backlog. Option 4 b
 - Good: Im Backlog steht nur, was jemand umsetzen soll.
 - Bad: Abweichung vom Standard systems42; dessen Schleifen Capture und Resolve sehen Fragen und Notizen nicht mehr.
 - Bad: Das GitHub Project darf neuen Tickets nicht automatisch einen Status geben, sonst umgehen sie die Inbox.
-- Übergang: Bestehende offene `ISS-*`-Seiten gelten, bis sie als Tickets angelegt sind.
+- Übergang: ISS-001, ISS-002, ISS-004 und ISS-005 sind jetzt [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76), [Ticket #77](https://github.com/ChrisKrt/SoftwareFactory42/issues/77), [Ticket #78](https://github.com/ChrisKrt/SoftwareFactory42/issues/78) und [Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79). Ihre IDs werden nicht neu vergeben. [[ISS-003-github-konfiguration]] ist beantwortet und bleibt als Nachweis.

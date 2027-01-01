@@ -118,11 +118,7 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 
 ## Issues
 
-- [ISS-001](wiki/issues/ISS-001-machbarkeit-der-github-runtime.md) - Machbarkeit der GitHub Runtime (open)
-- [ISS-002](wiki/issues/ISS-002-cra-anwendbarkeit.md) - CRA Anwendbarkeit (open)
 - [ISS-003](wiki/issues/ISS-003-github-konfiguration.md) - GitHub Konfiguration (resolved)
-- [ISS-004](wiki/issues/ISS-004-messbare-qualitatsziele.md) - Messbare Qualitätsziele (open)
-- [ISS-005](wiki/issues/ISS-005-machbarkeit-der-lokalen-runtime.md) - Machbarkeit der lokalen Runtime (open)
 
 ## Sources
 

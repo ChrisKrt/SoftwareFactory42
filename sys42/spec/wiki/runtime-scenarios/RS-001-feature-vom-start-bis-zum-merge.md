@@ -42,4 +42,4 @@ superseded-by:
 
 Dargestellt ist der lokale Weg. Beim späteren Cloud-Weg übernimmt [[BB-002-github-gehostete-agentenruntime]] dieselben Schritte.
 
-Der Ablauf ist Zielbild, kein Machbarkeitsnachweis: [[ISS-005-machbarkeit-der-lokalen-runtime]], [[ISS-001-machbarkeit-der-github-runtime]].
+Der Ablauf ist Zielbild, kein Machbarkeitsnachweis: [Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79), [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76).

@@ -24,6 +24,6 @@ uses: ["[[RES-001-team-und-werkzeuge]]"]
 
 **Liefergegenstand.** Eigenständiges Dashboard für die Factory selbst und genau ein GitHub Project: Backlog bearbeiten, Spezifikation nutzen, Features lokal ausführen und Ergebnisse verfolgen. Claude ist über beide Anbindungen aus [[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]] nutzbar. „An Cloud delegieren“ aus [[FR-003-feature-delegieren]] gehört nicht zu diesem Inkrement.
 
-**Voraussetzungen.** [[ISS-005-machbarkeit-der-lokalen-runtime]] ist das harte Go/No-go für den lokalen Weg. [[ISS-003-github-konfiguration]] und [[ISS-002-cra-anwendbarkeit]] sind zu prüfen. [[ISS-001-machbarkeit-der-github-runtime]] blockiert nur die spätere Cloud-Delegation, nicht dieses Inkrement.
+**Voraussetzungen.** [Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79) ist das harte Go/No-go für den lokalen Weg. [[ISS-003-github-konfiguration]] und [Ticket #77](https://github.com/ChrisKrt/SoftwareFactory42/issues/77) sind zu prüfen. [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76) blockiert nur die spätere Cloud-Delegation, nicht dieses Inkrement.
 
 **Termin und Verantwortung.** Noch nicht festgelegt. ATIF und Open Factory Spec nur bei einfacher Integration ohne nennenswerten Zusatzaufwand; ansonsten außerhalb des MVP.

@@ -24,4 +24,4 @@ superseded-by:
 
 ## Purpose
 
-Für den späteren Cloud-Weg vorgesehene GitHub-gehostete Umgebung für Planungs-, Implementierungs- und Review-Agenten. Ihre Eignung ist noch nicht nachgewiesen: [[ISS-001-machbarkeit-der-github-runtime]].
+Für den späteren Cloud-Weg vorgesehene GitHub-gehostete Umgebung für Planungs-, Implementierungs- und Review-Agenten. Ihre Eignung ist noch nicht nachgewiesen: [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76).
