@@ -169,3 +169,14 @@
 div.diff-notes { padding: 8px 0 12px; }
 .selection-bar { display: grid; gap: 10px; }
 .selection-bar .bar > span { margin-right: auto; }
+@container (max-width: 600px) {
+  .crumbs:has(+ .pull-page) { flex-wrap: wrap; row-gap: 4px; }
+  .crumbs:has(+ .pull-page) nav { flex-basis: calc(100% - 120px); }
+  .crumbs:has(+ .pull-page) .primary { margin-left: auto; }
+  .pull-page { padding-inline: 12px; }
+  .diff .num { width: 36px; padding-right: 4px; font-size: 11px; }
+  .diff .num button { padding-right: 4px; }
+  .diff tr > td[colspan="2"] { width: 72px; }
+  .diff .text { padding: 0 6px 0 18px; }
+  .diff :is([data-kind="neu"], [data-kind="alt"]) .text::before { left: 6px; }
+}

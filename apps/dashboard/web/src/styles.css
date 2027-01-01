@@ -80,9 +80,10 @@ details[open] > summary .codicon-chevron-right { transform: rotate(90deg); }
 
 /* Rahmen */
 .workbench { display: grid; grid-template: "title title title title" 36px "activity side editor chat" minmax(0, 1fr) "status status status status" 24px / 48px 0 minmax(0, 1fr) 0; height: 100dvh; }
-.workbench[data-side] { grid-template-columns: 48px var(--side) minmax(0, 1fr) 0; }
-.workbench[data-chat] { grid-template-columns: 48px 0 minmax(0, 1fr) var(--chat); }
-.workbench[data-side][data-chat] { grid-template-columns: 48px var(--side) minmax(0, 1fr) var(--chat); }
+.workbench[data-side] { grid-template-columns: 48px minmax(200px, var(--side)) minmax(420px, 1fr) 0; }
+.workbench[data-chat] { grid-template-columns: 48px 0 minmax(420px, 1fr) minmax(320px, var(--chat)); }
+/* Wird es eng, geben zuerst Seitenleiste und Chat nach, erst dann der Editor. */
+.workbench[data-side][data-chat] { grid-template-columns: 48px minmax(200px, var(--side)) minmax(420px, 1fr) minmax(320px, var(--chat)); }
 .titlebar { grid-area: title; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 0 8px 0 15px; border-bottom: 1px solid var(--line); }
 .titlebar img { border-radius: 4px; }
 .titlebar strong { font-weight: 400; color: var(--text); }
@@ -414,7 +415,7 @@ li[data-state="Blocker"] > .lens .pill, li[data-state="fehler"] > .lens .pill { 
 .findings li[data-severity="blocker"] strong { color: var(--bad); }
 
 /* Schmale Fenster: Seitenleiste und Chat legen sich über den Editor. */
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
   .workbench, .workbench[data-side], .workbench[data-chat], .workbench[data-side][data-chat] { grid-template-columns: 48px 0 minmax(0, 1fr) 0; }
   .side { position: fixed; top: 36px; bottom: 24px; left: 48px; z-index: 5; width: min(var(--side), calc(100vw - 48px)); box-shadow: 4px 0 16px rgb(0 0 0 / 0.3); }
   .chat-slot { position: fixed; top: 36px; right: 0; bottom: 24px; z-index: 6; width: min(var(--chat), calc(100vw - 48px)); box-shadow: -4px 0 16px rgb(0 0 0 / 0.3); }

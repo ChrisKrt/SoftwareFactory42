@@ -44,6 +44,14 @@ Scenario: Chat und Seite meinen denselben Stand eines Pull Requests
   And sie erfährt, dass es einen neueren gibt
 ```
 
+```gherkin
+Scenario: Pull Request im schmalen Fenster prüfen
+  Given ein 1024 Pixel breites Fenster mit offener Seitenleiste und offenem Chat
+  When ich die Änderungen eines Pull Requests öffne
+  Then ist der Review-Knopf ganz zu sehen
+  And der Diff bleibt mindestens 280 Pixel breit
+```
+
 ## Hierarchy
 
 - **Parent:** see `parent:`.

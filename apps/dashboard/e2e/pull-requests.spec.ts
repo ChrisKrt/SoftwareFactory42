@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 async function accessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
@@ -12,6 +12,20 @@ async function openPull(page: Page, name: RegExp) {
   await accessible(page);
   await page.getByRole('navigation', { name: 'Pull Requests' }).getByRole('link', { name }).click();
 }
+
+test('hält bei 1024 Pixeln mit Seitenleiste und Chat Review-Knopf und Diff lesbar', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openPull(page, /Lange Titel/);
+  await page.getByRole('button', { name: /^Änderungen \d/ }).click();
+  const box = async (locator: Locator) => (await locator.boundingBox())!;
+  const chat = await box(page.getByRole('complementary', { name: 'Chat' }));
+  const code = await box(page.getByRole('table', { name: 'Änderungen in src/title.js' }).locator('tr[data-row] .text').first());
+  expect(code.width).toBeGreaterThan(280);
+  expect(code.x + code.width).toBeLessThanOrEqual(chat.x);
+  const review = await box(page.getByRole('button', { name: 'Review', exact: true }));
+  expect(review.x + review.width).toBeLessThanOrEqual(chat.x);
+  await accessible(page);
+});
 
 test('prüft, bespricht, gibt frei und merged den Pull Request des Agenten', async ({ page }) => {
   await openPull(page, /Lange Titel/);
