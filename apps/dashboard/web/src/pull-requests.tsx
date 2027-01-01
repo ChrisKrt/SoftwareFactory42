@@ -87,6 +87,13 @@ export function PullRequestPage({ number }: { number: number }) {
   // Kommen Commits dazu, bleibt der gelesene Stand stehen. Sonst gälte eine Freigabe für Ungelesenes.
   const pull = data && (!shown || shown.head === data.head) ? data : shown;
   useEffect(() => { if (pull && pull !== shown) setShown(pull); }, [pull, shown]);
+  const { showPull } = useWorkbench();
+  const head = pull?.head;
+  useEffect(() => {
+    if (!head) return undefined;
+    showPull({ number, head });
+    return () => showPull(null);
+  }, [number, head, showPull]);
   const waiting = data?.state === 'offen' && (data.rebaseable === null || data.checks.some((check) => check.state === 'läuft' || check.state === 'ausstehend'));
   useEffect(() => {
     if (data?.state !== 'offen') return undefined;

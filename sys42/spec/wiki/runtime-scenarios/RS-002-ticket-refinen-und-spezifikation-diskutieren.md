@@ -35,7 +35,7 @@ superseded-by:
 
 **Refinement.** Der Auftrag gilt für ein Ticket, bei einem Feature auch für seine Stories. Die KI schlägt Inhalte vor und stellt Fragen mit Empfehlung. Das Dashboard prüft jeden Vorschlag gegen den aktuellen Stand in GitHub und schreibt ihn ohne Einzelbestätigung. Abgelehnt wird, was nicht zum Auftrag gehört, ab `Doing` oder gesperrt ist oder inzwischen von jemand anderem geändert wurde. Den Status ändert nur die Person. Solange das Refinement läuft, startet das Feature nicht.
 
-**Kontext.** Jede Nachricht nennt die geöffnete Seite, das geöffnete Ticket oder den geöffneten Pull Request, markierte Zeilen und angehängte Verweise. Das Dashboard liest deren Inhalt selbst im aktuellen Stand. Einen Pull Request bekommt die KI als Beschreibung, Kommentare und Diff; die Dateien, die sie liest, zeigen den Stand ohne ihn.
+**Kontext.** Jede Nachricht nennt die geöffnete Seite, das geöffnete Ticket oder den geöffneten Pull Request, markierte Zeilen und angehängte Verweise. Das Dashboard liest deren Inhalt selbst im aktuellen Stand. Ein geöffneter Pull Request geht in dem Stand mit, den die Seite zeigt. Einen Pull Request bekommt die KI als Beschreibung, Kommentare und Diff; die Dateien, die sie liest, zeigen den Stand ohne ihn.
 
 **Diskussion.** Die KI belegt Aussagen mit Seiten der Spezifikation. Das Ergebnis entwirft sie als Notiz; die Person prüft sie und reicht sie als Pull Request für `sys42/spec/inbox/` ein. Seiten ändern sich durch eine Notiz erst mit dem Capture. Läufe für Features, Bugs und Chores ändern Seiten dagegen direkt in ihrem PR ([[DR-006-spezifikation-im-selben-pull-request]]). Braucht die KI eine Entscheidung, darf sie ein Formular zeigen. Ein Klick darin wird zu einer Nachricht der Person und löst sonst nichts aus.
 

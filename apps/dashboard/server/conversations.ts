@@ -14,7 +14,6 @@ import type { Factory } from './factory.ts';
 import type { Models } from './models.ts';
 import { GitWorkspace, checkoutState, git, slug } from './git.ts';
 import type { Submitter } from './github.ts';
-import { describePull } from './pull-requests.ts';
 import type { PullRequests } from './pull-requests.ts';
 import type { Specification } from './spec.ts';
 
@@ -46,7 +45,7 @@ interface Entry {
 }
 
 /** Verweis aus der Oberfläche. Titel ergänzt der Server. */
-export type ContextInput = { kind: 'seite'; id: string; lines: { from: number; to: number } | null } | { kind: 'pull-request'; number: number; lines: DiffLines | null } | { kind: 'ticket'; number: number };
+export type ContextInput = { kind: 'seite'; id: string; lines: { from: number; to: number } | null } | { kind: 'pull-request'; number: number; lines: DiffLines | null; head?: string } | { kind: 'ticket'; number: number };
 
 export interface Said {
   text: string;
@@ -297,7 +296,7 @@ export class Conversations {
         const ticket = tickets.find((entry) => entry.number === ref.number);
         return ticket ? { kind: 'ticket', ticket } : null;
       }
-      if (ref.kind === 'pull-request') return describePull(await pulls.get(ref.number), ref.lines);
+      if (ref.kind === 'pull-request') return pulls.context(ref.number, ref.head, ref.lines);
       const page = await specification.page(ref.id);
       if (!page) return null;
       const text = ref.lines && page.markdown.split('\n').slice(Math.max(0, ref.lines.from - page.firstLine), Math.max(0, ref.lines.to - page.firstLine + 1)).join('\n');

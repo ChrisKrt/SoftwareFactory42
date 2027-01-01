@@ -26,7 +26,8 @@ export interface Rejection {
 /** Worauf sich eine Nachricht bezieht: Seite der Spezifikation oder Pull Request, auf Wunsch mit markierten Zeilen, oder Ticket. */
 export type ContextRef =
   | { kind: 'seite'; id: string; title: string; lines: { from: number; to: number } | null }
-  | { kind: 'pull-request'; number: number; title: string; lines: DiffLines | null }
+  /** `head` ist der Commit, den die Person gerade sieht. Ohne ihn gilt der neueste Stand. */
+  | { kind: 'pull-request'; number: number; title: string; lines: DiffLines | null; head?: string }
   | { kind: 'ticket'; number: number; title: string };
 
 /** Werkzeugaufruf der KI. */

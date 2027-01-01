@@ -150,6 +150,17 @@ test('bespricht einen Pull Request mit Diff und markierten Zeilen, ohne ihn anzu
   expect(prompts[0]).toContain('<markiert>\nsrc/title.js, Zeilen 1:\n+const LIMIT = 80;');
   expect(prompts[0]).toContain('Freigeben, kommentieren und mergen kannst du nicht');
   expect(await created.pulls.get(agent)).toMatchObject({ state: 'offen', reviews: [] });
+
+  // Kommt ein Commit dazu, bespricht der Chat weiter den Stand, den die Seite zeigt.
+  const { head } = await created.pulls.get(agent);
+  await created.pullStore.commit('fix/5-lange-titel', 'nachgeschoben', { 'src/title.js': 'export const neu = 1;\n' });
+  const newest = (await created.pulls.get(agent)).head;
+  await created.conversations.say(id, say('Und jetzt?', { kind: 'pull-request', number: agent, head, lines: { path: 'src/title.js', from: at, to: at } }));
+  await settled(created, id);
+  expect(prompts[1]).toContain(`Stand ${head.slice(0, 8)}`);
+  expect(prompts[1]).toContain(`neueren Stand ${newest.slice(0, 8)}`);
+  expect(prompts[1]).toContain('<markiert>\nsrc/title.js, Zeilen 1:\n+const LIMIT = 80;');
+  expect(prompts[1]).not.toContain('nachgeschoben');
   await expect(created.conversations.say(id, say('x', { kind: 'pull-request', number: 999, lines: null }))).rejects.toThrow('#999 gibt es nicht');
 });
 

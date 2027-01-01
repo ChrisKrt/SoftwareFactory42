@@ -34,12 +34,12 @@ const text = z.string().trim().min(1, 'Die Nachricht fehlt.').max(8000, 'Die Nac
 const line = z.number().int().positive();
 const point = z.object({ side: z.enum(['LEFT', 'RIGHT']), line });
 const diffLines = z.object({ path: z.string().min(1).max(1000), from: point, to: point });
+const head = z.string().regex(/^[0-9a-f]{40}$/, 'Der Stand des Pull Requests fehlt.');
 const contextRef = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('seite'), id: z.string().regex(/^[A-Z]+-\d+$/), lines: z.object({ from: line, to: line }).nullable() }),
-  z.object({ kind: z.literal('pull-request'), number: line, lines: diffLines.nullable() }),
+  z.object({ kind: z.literal('pull-request'), number: line, lines: diffLines.nullable(), head: head.optional() }),
   z.object({ kind: z.literal('ticket'), number: line }),
 ]);
-const head = z.string().regex(/^[0-9a-f]{40}$/, 'Der Stand des Pull Requests fehlt.');
 const remark = z.string().trim().max(60_000);
 const review = z.object({
   event: z.enum(['freigeben', 'änderungen', 'kommentar']), body: remark, head,

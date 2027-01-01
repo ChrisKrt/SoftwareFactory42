@@ -23,6 +23,8 @@ export interface Selection { id: string; from: number; to: number }
 /** Markierte Zeilen im Diff eines Pull Requests. */
 export interface DiffSelection { number: number; lines: DiffLines }
 
+export interface ShownPull { number: number; head: string }
+
 interface Workbench {
   path: string;
   tabs: Tab[];
@@ -36,6 +38,8 @@ interface Workbench {
   select(selection: Selection | null): void;
   diffSelection: DiffSelection | null;
   selectDiff(selection: DiffSelection | null): void;
+  /** Meldet, welchen Commit eines Pull Requests die Seite zeigt. */
+  showPull(shown: ShownPull | null): void;
   /** Was gerade im Editor offen ist, als Kontext für den Chat. */
   focus: ContextInput | null;
 }
@@ -50,6 +54,7 @@ export function WorkbenchProvider({ children }: { children: React.ReactNode }) {
   const [layout, setLayoutState] = useState(() => ({ ...stored<Layout>('factory.layout', { side: 280, chat: 420, sideOpen: true, chatOpen: true }), ...(narrow() ? { sideOpen: false, chatOpen: false } : {}) }));
   const [selection, select] = useState<Selection | null>(null);
   const [diffSelection, selectDiff] = useState<DiffSelection | null>(null);
+  const [shownPull, showPull] = useState<ShownPull | null>(null);
   const tabs = useMemo(() => (list.some((tab) => tab.path === path) ? list : [...list.filter((tab) => !tab.vorschau), { path, vorschau: true }]), [list, path]);
 
   useEffect(() => {
@@ -90,8 +95,8 @@ export function WorkbenchProvider({ children }: { children: React.ReactNode }) {
   const [, page] = /^spezifikation\/([A-Z]+-\d+)$/.exec(path) ?? [];
   const [, ticket] = /^tickets\/(\d+)$/.exec(path) ?? [];
   const pull = Number(/^pull-requests\/(\d+)$/.exec(path)?.[1] ?? 0);
-  const focus: ContextInput | null = pull ? { kind: 'pull-request', number: pull, lines: diffSelection?.number === pull ? diffSelection.lines : null } : page ? { kind: 'seite', id: page, lines: selection?.id === page ? { from: selection.from, to: selection.to } : null } : ticket ? { kind: 'ticket', number: Number(ticket) } : null;
-  return <Context value={{ path, tabs, pin, closeTab, view, show, layout, setLayout, selection, select, diffSelection, selectDiff, focus }}>{children}</Context>;
+  const focus: ContextInput | null = pull ? { kind: 'pull-request', number: pull, lines: diffSelection?.number === pull ? diffSelection.lines : null, ...(shownPull?.number === pull ? { head: shownPull.head } : {}) } : page ? { kind: 'seite', id: page, lines: selection?.id === page ? { from: selection.from, to: selection.to } : null } : ticket ? { kind: 'ticket', number: Number(ticket) } : null;
+  return <Context value={{ path, tabs, pin, closeTab, view, show, layout, setLayout, selection, select, diffSelection, selectDiff, showPull, focus }}>{children}</Context>;
 }
 
 /** Ziehbare Trennlinie, mit Pfeiltasten bedienbar. */

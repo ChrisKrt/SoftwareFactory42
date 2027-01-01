@@ -108,6 +108,12 @@ describe('Review und Merge durch die Person', () => {
     const huge = { ...detail, files: [{ ...detail.files[0]!, path: 'gross.txt', patch: `@@ -0,0 +1 @@\n+${'x'.repeat(200_000)}` }, ...detail.files] };
     expect(describePull(huge, lines)).toMatchObject({ diff: expect.stringMatching(/src\/title\.js[\s\S]*Ohne Diff.*gross\.txt$/) });
   });
+
+  test('sagt der KI, wenn der angezeigte Stand nicht mehr vorliegt, und rät keine Zeilen', async () => {
+    const at = { side: 'RIGHT' as const, line: 1 };
+    const content = await demo.pulls.context(numbers.agent, 'f'.repeat(40), { path: 'src/title.js', from: at, to: at });
+    expect(content).toMatchObject({ marked: null, description: expect.stringMatching(/älteren Stand ffffffff, der hier nicht mehr vorliegt[\s\S]*src\/title\.js, Zeilen 1\./) });
+  });
 });
 
 describe('GitHub', async () => {
