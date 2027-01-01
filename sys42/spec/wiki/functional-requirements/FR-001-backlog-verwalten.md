@@ -41,6 +41,12 @@ Scenario: Inbox zeigt nur offene Tickets ohne Status
   Then sehe ich nur das Ticket ohne Status
   And die Ansichten des Backlogs zeigen es nicht
 
+Scenario: GitHub nimmt ein neues Ticket selbst ins Project auf
+  Given GitHub fügt neue Tickets automatisch dem Project hinzu
+  When ich im Dashboard ein Ticket mit Typ anlege
+  Then steht es genau einmal im Backlog
+  And ich sehe keine Fehlermeldung
+
 Scenario: Ticket aus der Inbox übernehmen
   Given ein Ticket ohne Typ in der Inbox
   When ich einen Typ wähle und es übernehme

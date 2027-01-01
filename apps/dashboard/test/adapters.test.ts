@@ -80,6 +80,45 @@ describe('GitHub', () => {
     ]);
   });
 
+  describe('wenn GitHub ein neues Ticket selbst ins Project aufnimmt', () => {
+    /** Die Automatik greift zwischen dem Lesen des Projects und dem Aufnehmen. `delay`: So oft fehlt der Eintrag danach noch beim Lesen. */
+    function racing(message: string, delay = 0) {
+      const sent: string[] = [];
+      let reads = 0;
+      let added = false;
+      const backlog = new GitHubBacklog(config, async (args, input) => {
+        const path = args.find((arg) => /^(repos|users)\b/.test(arg))!;
+        if (input) {
+          sent.push(`${args[args.indexOf('--method') + 1]} ${path}`);
+          if (!path.endsWith('/items')) return JSON.stringify(issue(5));
+          added = true;
+          throw new Error(message);
+        }
+        if (path.includes('/fields')) return JSON.stringify([fields]);
+        if (path.includes('/items')) return JSON.stringify([added && reads++ >= delay ? [{ id: 80, content_type: 'Issue', content: { number: 5, repository_url: 'https://api.github.com/repos/o/r' }, fields: [] }] : []]);
+        return JSON.stringify([{ name: 'Bug' }]);
+      }, 0);
+      return { backlog, sent };
+    }
+    const exists = 'GitHub: gh: Content already exists in this project (HTTP 422)';
+
+    test.each([0, 2])('setzt den Status am vorhandenen Eintrag, auch wenn er erst nach %i Versuchen erscheint', async (delay) => {
+      const { backlog, sent } = racing(exists, delay);
+      expect(await backlog.create({ type: 'Bug', title: 'x', body: '', parent: null })).toMatchObject({ number: 5, status: 'Backlog' });
+      expect(sent).toEqual(['POST repos/o/r/issues', 'POST users/o/projectsV2/3/items', 'PATCH users/o/projectsV2/3/items/80']);
+    });
+
+    test('legt ein Ticket für die Inbox ohne Fehler an', async () => {
+      const { backlog, sent } = racing(exists);
+      expect(await backlog.create({ type: null, title: 'x', body: '', parent: null })).toMatchObject({ number: 5, status: null });
+      expect(sent).toEqual(['POST repos/o/r/issues', 'POST users/o/projectsV2/3/items']);
+    });
+
+    test('verschweigt andere Fehler nicht', async () => {
+      await expect(racing('GitHub: gh: Forbidden (HTTP 403)').backlog.create({ type: 'Bug', title: 'x', body: '', parent: null })).rejects.toThrow('403');
+    });
+  });
+
   test('setzt den Typ nachträglich als Issue Type oder Label und kommentiert', async () => {
     const { backlog, sent } = fake();
     await backlog.setType(5, 'Bug');

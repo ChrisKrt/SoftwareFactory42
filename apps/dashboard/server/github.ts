@@ -1,5 +1,6 @@
 import { createSign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { setTimeout as wait } from 'node:timers/promises';
 import { ISSUE_TYPES, STATUSES, TASK_TYPE } from '@factory/workflow';
 import type { IssueType, PullRequestPort, Status, Ticket } from '@factory/workflow';
 import type { Backlog, Check, PullRequestStatus } from './backlog.ts';
@@ -53,10 +54,12 @@ export class GitHubBacklog implements Backlog {
   readonly #api: GitHubApi;
   readonly #config: FactoryConfig;
   readonly #repo: string;
+  readonly #retryDelay: number;
   #login: Promise<string> | null = null;
 
-  constructor(config: FactoryConfig, run: Gh = gh) {
+  constructor(config: FactoryConfig, run: Gh = gh, retryDelay = 1000) {
     this.#api = new GitHubApi(run);
+    this.#retryDelay = retryDelay;
     this.#config = config;
     this.#repo = `repos/${config.repository.owner}/${config.repository.name}`;
   }
@@ -196,9 +199,25 @@ export class GitHubBacklog implements Backlog {
     await this.#api.send('POST', `${this.#repo}/issues/${number}/comments`, { body });
   }
 
-  async #addItem(number: number): Promise<number> {
+  /** null: Eine Automatik des Projects war schneller, das Ticket ist schon drin. */
+  async #addItem(number: number): Promise<number | null> {
     const { owner, name } = this.#config.repository;
-    return (await this.#api.send<{ id: number }>('POST', `${this.#project}/items`, { type: 'Issue', owner, repo: name, number })).id;
+    try {
+      return (await this.#api.send<{ id: number }>('POST', `${this.#project}/items`, { type: 'Issue', owner, repo: name, number })).id;
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('already exists in this project')) return null;
+      throw error;
+    }
+  }
+
+  /** Ein eben aufgenommener Eintrag kann in der Liste kurz fehlen. */
+  async #findItem(number: number): Promise<number> {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (attempt) await wait(this.#retryDelay);
+      const item = (await this.#projectView()).items.get(number);
+      if (item) return item.id;
+    }
+    throw new Error(`#${number} ist angelegt, aber im GitHub Project noch nicht zu finden. Lade gleich neu, statt es noch einmal anzulegen.`);
   }
 
   async updateContent(number: number, content: { title: string; body: string }): Promise<void> {
@@ -208,7 +227,7 @@ export class GitHubBacklog implements Backlog {
   async #setField(number: number, pick: (view: ProjectView) => { field: RawField; value: string | null }): Promise<void> {
     const view = await this.#projectView();
     const { field, value } = pick(view);
-    const item = view.items.get(number)?.id ?? await this.#addItem(number);
+    const item = view.items.get(number)?.id ?? await this.#addItem(number) ?? await this.#findItem(number);
     await this.#api.send('PATCH', `${this.#project}/items/${item}`, { fields: [{ id: field.id, value }] });
   }
 
