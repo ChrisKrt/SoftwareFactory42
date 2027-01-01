@@ -24,4 +24,12 @@ resolved: null
 
 **Vorgehen.** Bleibende automatisierte Tests in [[BB-003-lokale-agentenruntime]], vor dem ersten Feature-Lauf und je Anbindung getrennt bewertet. Besteht eine Anbindung nicht, bleibt sie gesperrt. Besteht keine, ist das erste Inkrement blockiert.
 
-**Ergebnis.** Offen. Zwischenstand: Windows Server 2025 in der CI unterstützt die Sandbox des Copilot SDK nicht. Der Nachweis unter Windows braucht deshalb einen Arbeitsplatz mit aktuellem Windows 11 ([[EIF-002-copilot-sdk]]) und steht noch aus.
+**Ergebnis.** Offen. Zwischenstand aus den [CI-Tests](https://github.com/ChrisKrt/SoftwareFactory42/pull/4) mit den echten SDKs und einem lokalen Modellersatz. Geprüft sind Rechte pro Phase, Shell-Bestätigung und Zugriffe außerhalb des Worktrees, auf Umgebung und Netz:
+
+| Umgebung | Copilot SDK 2.0.16 | Claude Agent SDK 0.3.358 |
+| --- | --- | --- |
+| Ubuntu 24.04 | bestanden | bestanden |
+| Windows 11 ARM64 | bestanden | Implementierung verweigert, keine Sandbox |
+| Windows Server 2025 | Implementierung verweigert, keine Sandbox | Implementierung verweigert, keine Sandbox |
+
+Es fehlen Nachweise für Windows 11 auf x64, WSL2, Läufe mit echtem Claude-Modell und den Ablauf mit Planreview und zwölf Reviews.

@@ -37,10 +37,11 @@ Sie erhält denselben Auftrag wie der Cloud-Weg und nutzt nur Werkzeuge, Skills 
 
 - Rechte pro Phase, Prüfung der Dateizugriffe und Shell-Bestätigung durch die Person liegen vor den Anbindungen und gelten für beide gleich. Unbekannte Werkzeuganfragen werden abgelehnt.
 - Die Sandbox des gewählten SDK begrenzt Shell-Befehle zusätzlich. Sie ist keine VM und kein Container. Lesende Phasen haben keine Shell und brauchen sie nicht. Ein Run enthält die Implementierung und startet deshalb nur, wenn die Sandbox verfügbar ist. Das prüft das Dashboard vor dem Start über die Schnittstelle.
+- Testläufe, die die Factory selbst startet, laufen in derselben Sandbox.
 - Ein Run behält seine Anbindung. Fällt sie aus, bricht er sichtbar ab.
 
 ## Open issues
 
-Die Machbarkeit ist für beide Anbindungen ungeprüft: [[ISS-005-machbarkeit-der-lokalen-runtime]].
+Der Nachweis der Machbarkeit ist noch unvollständig: [[ISS-005-machbarkeit-der-lokalen-runtime]].
 
 MCP-Server und Skills des Repositories werden noch nicht geladen. [[FR-003-feature-delegieren]] verlangt sie.

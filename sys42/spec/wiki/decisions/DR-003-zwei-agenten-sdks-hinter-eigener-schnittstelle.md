@@ -63,7 +63,7 @@ Dieselben Tests laufen gegen beide Anbindungen: abgewiesene Schreibversuche je P
 
 ## Pros and Cons of the Options
 
-Stand der Dokumentation und Pakete: 2027-01-01. Nichts davon ist hier praktisch erprobt.
+Stand der Dokumentation und Pakete: 2027-01-01. Ergebnisse aus Tests stehen in [[ISS-005-machbarkeit-der-lokalen-runtime]].
 
 | Kriterium | Copilot SDK 2.0.16 | Claude Agent SDK 0.3.358 |
 | --- | --- | --- |
