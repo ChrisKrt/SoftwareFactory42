@@ -5,11 +5,11 @@ Ein Auftrag, zwei austauschbare SDKs. Aufrufer kennen nur `AgentRuntime` aus [`s
 ```ts
 import { CopilotRuntime, ClaudeRuntime } from "@factory/agent-runtime";
 
-const runtime = new CopilotRuntime({ kind: "anthropic", apiKey });   // Claude über das Copilot SDK
-// const runtime = new CopilotRuntime({ kind: "github", token });    // Modelle aus dem Copilot-Abo
-// const runtime = new ClaudeRuntime({ apiKey });                    // Claude Agent SDK
+const runtime = new CopilotRuntime({ kind: "github", token });          // Voreinstellung: Modelle aus dem Copilot-Abo
+// const runtime = new CopilotRuntime({ kind: "anthropic", apiKey });   // Claude API über das Copilot SDK
+// const runtime = new ClaudeRuntime({ apiKey });                       // Claude API über das Claude Agent SDK
 
-const result = await runtime.run({ phase: "review", worktree, prompt, model: "claude-opus-5-6" });
+const result = await runtime.run({ phase: "review", worktree, prompt, model: "claude-sonnet-5.6" });
 ```
 
 | | Copilot SDK | Claude Agent SDK |
@@ -17,7 +17,8 @@ const result = await runtime.run({ phase: "review", worktree, prompt, model: "cl
 | Planung, Planreview, Review (nur lesend) | Linux, macOS, Windows | Linux, macOS, Windows |
 | Implementierung | Linux, macOS, Windows 11 ab Build 26200 (geprüft auf ARM64); Windows Server 2025 hat keine Sandbox | Linux, macOS, WSL2; unter Windows bricht der Lauf ab |
 
-- `runtime.unavailable(phase)` sagt vor dem Start, ob und warum eine Phase auf diesem Rechner nicht laufen darf. `run` prüft das selbst noch einmal.
+- `runtime.unavailable(phase)` sagt vor dem Start, ob und warum eine Phase auf diesem Rechner nicht laufen darf. `run` prüft das selbst noch einmal. Bei `kind: "github"` prüft `unavailable(phase, model)` auch Anmeldung und Modell.
+- Modellnamen unterscheiden sich: GitHub Copilot schreibt `claude-sonnet-5.6`, die Claude API `claude-sonnet-5-6`.
 - Rechte pro Phase stehen in `src/policy.ts`. Unbekannte Werkzeuge werden abgelehnt, jeder Shell-Befehl braucht `approveShell`.
 - Git- und Agentenkonfiguration (`.git`, `.claude`, `.vscode`, `.mcp.json` und weitere, Liste in `src/policy.ts`) darf kein Agent ändern, denn sie wird später außerhalb der Sandbox ausgewertet. Legt ein Shell-Befehl sie neu an, scheitert der Run.
 - `runSandboxed({ command, worktree })` führt Testläufe der Factory in derselben Sandbox aus, ohne Modell. Ohne wirksame Sandbox läuft nichts.

@@ -44,7 +44,7 @@ Das Konzept sieht für lokale Läufe das Copilot SDK vor, Claude kommt darin nic
 Gewählt: **Option 3**. Beide Anbindungen entstehen im ersten Inkrement.
 
 - Ablauf, Rechte pro Phase und Shell-Bestätigung gehören der Factory. Die Anbindungen übersetzen sie nur in Optionen des jeweiligen SDK.
-- Voreinstellung ist das Copilot SDK mit Claude, weil nur dessen Sandbox nativ unter Windows läuft.
+- Voreinstellung ist das Copilot SDK, weil nur dessen Sandbox nativ unter Windows läuft. Die Modelle kommen vorerst aus dem Copilot-Abo der angemeldeten Person. Die Claude API bleibt über beide SDKs wählbar.
 - Mit dem Claude Agent SDK läuft die Implementierung unter Windows nur in WSL2. Lesende Phasen haben keine Shell und laufen auch nativ.
 - Kein SDK lädt Einstellungsdateien selbst. Die Factory gibt beiden dieselben Projektregeln mit.
 - Die Person wählt die Anbindung vor dem Lauf. Ein laufender Run wechselt sie nicht, auch nicht bei Fehlern.
@@ -55,7 +55,8 @@ Gewählt: **Option 3**. Beide Anbindungen entstehen im ersten Inkrement.
 - Good: Claude ist über beide Wege nutzbar, und kein SDK bestimmt den Ablauf.
 - Good: Scheitert eine Anbindung am Go/No-go, kann die andere weiter genutzt werden.
 - Bad: Zwei Anbindungen müssen getestet und aktuell gehalten werden. Beide SDKs ändern sich schnell, ihre Versionen werden daher fest vorgegeben.
-- Bad: Beide Wege brauchen einen Anthropic-API-Schlüssel, Anthropic rechnet den Verbrauch ab.
+- Good: Die Voreinstellung braucht keinen Anthropic-API-Schlüssel, der Verbrauch läuft über das Copilot-Abo.
+- Bad: Die Claude API, und damit das Claude Agent SDK, braucht einen eigenen Schlüssel. Anthropic rechnet den Verbrauch ab.
 
 ### Confirmation
 
@@ -67,7 +68,7 @@ Stand der Dokumentation und Pakete: 2027-01-01. Ergebnisse aus Tests stehen in [
 
 | Kriterium | Copilot SDK 2.0.16 | Claude Agent SDK 0.3.358 |
 | --- | --- | --- |
-| Modelle | Claude mit eigenem Schlüssel, dazu weitere Anbieter | nur Claude |
+| Modelle | aus dem Copilot-Abo, Claude mit eigenem Schlüssel, weitere Anbieter | nur Claude |
 | Sprachen | TypeScript, Python, Go, .NET, Java, Rust | TypeScript, Python |
 | Sandbox unter Windows | nativ, ab Windows 11 25H2 mit KB5124010 oder 26H1 mit KB5124006 | nur in WSL2 |
 | Umfang der Sandbox | Shell, Suche, lokale MCP-Server | nur Shell-Befehle |

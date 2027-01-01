@@ -17,7 +17,7 @@ const factory = new Factory({
   worktrees: join(homedir(), '.software-factory', 'worktrees'),
   config,
   backlog: new GitHubBacklog(config),
-  runtime: createRuntime(config),
+  runtime: await createRuntime(config),
   submitter: appId && keyFile ? new AppSubmitter(config, { id: appId, keyFile }) : new PersonSubmitter(config),
 });
 const app = await createServer(factory, new Specification(root), join(import.meta.dirname, '../web/dist'));

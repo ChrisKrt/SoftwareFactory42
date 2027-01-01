@@ -13,18 +13,19 @@ npm run demo
 
 ## Echter Betrieb
 
-1. Node ab 22.18, `git` und `gh` installieren. Die Anmeldung braucht das Recht auf Projects: `gh auth refresh -s project`.
+1. Node ab 22.18, `git` und `gh` installieren. Mit dem GitHub-Konto anmelden, das Copilot hat: `gh auth login`. Dann das Recht auf Projects ergänzen: `gh auth refresh -s project`.
 2. In [`factory.config.json`](../../factory.config.json) die Nummer des GitHub Projects eintragen. Es braucht ein Auswahlfeld `Status` mit `Backlog`, `Ready`, `Doing`, `In Review`, `Done` und für Sprints ein Iterationsfeld `Sprint`.
-3. Zugangsdaten als Umgebungsvariablen setzen:
+3. Die KI läuft über GitHub Copilot mit der Anmeldung aus Schritt 1, ein Schlüssel für die Claude API ist nicht nötig. Das Modell steht unter `agent.model`. `claude-sonnet-5.6` gibt es [laut GitHub](https://blog.github.com/changelog/2026-12-21-claude-opus-5-6-and-claude-sonnet-5-6-in-github-copilot/) ab Copilot Pro, `claude-opus-5.6` ab Pro+. Passt Konto oder Modell nicht, nennt das Dashboard die verfügbaren Modelle und startet keinen Run.
+4. Bei Bedarf Umgebungsvariablen setzen:
 
 | Variable | Zweck |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Claude, über das Copilot SDK oder das Claude Agent SDK |
-| `COPILOT_GITHUB_TOKEN` | Ersatzweise Modelle aus dem Copilot-Abo, nur mit `"runtime": "copilot"` |
+| `COPILOT_GITHUB_TOKEN` | Ersetzt die Anmeldung von `gh` für die KI: ein fein abgestuftes Token mit dem Recht „Copilot Requests“, das sonst nichts darf |
+| `ANTHROPIC_API_KEY` | Nur für die Claude API, mit `"runtime": "copilot-anthropic"` (Copilot SDK) oder `"claude"` (Claude Agent SDK). Modelle heißen dort `claude-sonnet-5-6` statt `claude-sonnet-5.6`. |
 | `FACTORY_APP_ID`, `FACTORY_APP_KEY_FILE` | GitHub App, die Branch und Pull Request einreicht. Ohne sie ist die angemeldete Person Autor und kann den PR nicht selbst freigeben. |
 | `PORT` | Standard ist 4242 |
 
-4. `npm start` und <http://localhost:4242> öffnen.
+5. `npm start` und <http://localhost:4242> öffnen.
 
 Ein Run startet nur mit sauberem, aktuellem `main`. Worktrees liegen unter `~/.software-factory/worktrees` und bleiben nach einem Run erhalten.
 
