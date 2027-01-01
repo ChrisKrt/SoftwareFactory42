@@ -35,10 +35,10 @@ superseded-by:
 
 1. Person aktualisiert `main`, wählt Feature und startet den Run; das Dashboard prüft den Checkout und setzt startbereite Arbeit auf `Doing`.
 2. Planungsagent plant; unabhängiger Planreview prüft. Ungeklärte fachliche Entscheidungen gehen an die verantwortliche Person. Die Person kann beim Start nur das Planreview oder die ganze Planung überspringen. Ohne Plan stellt der Implementierungsagent diese Fragen, bevor er Tests schreibt; Schritte 3 bis 6 gelten unverändert.
-3. Implementierungsagent erstellt und startet ausführbare Tests für alle Akzeptanzkriterien vor Produktcode und implementiert auf einem Feature-Branch.
+3. Implementierungsagent erstellt und startet ausführbare Tests für alle Akzeptanzkriterien vor Produktcode, mit eigenen Testdateien je Story. Danach setzt er die Stories nacheinander auf einem Feature-Branch um und meldet je Story Beschreibung und Tasks.
 4. Elf read-only Reviews laufen parallel, Security zuletzt. Nur der Implementierungsagent behebt Findings; danach beginnt eine vollständige neue Runde.
 5. Bei fehlendem Fortschritt oder Tool-Fehler stoppt die Automation und übergibt Befunde. Ein Security-Blocker verhindert den finalen PR.
-6. Nach erfolgreicher Review-Schleife erstellt der Agent den PR. Die Person prüft, gibt frei und führt den manuellen Rebase-and-merge aus; danach schließt sie erledigte Issues und setzt sie auf `Done`.
+6. Nach erfolgreicher Review-Schleife legt die Factory die Tasks als Issues an, und der Agent erstellt den PR mit einem Commit je Story ([[CON-004-commits-auf-main]]). Die Person prüft, gibt frei und führt den manuellen Rebase-and-merge aus; danach schließt sie erledigte Issues und setzt sie auf `Done`.
 
 Dargestellt ist der lokale Weg. Beim späteren Cloud-Weg übernimmt [[BB-002-github-gehostete-agentenruntime]] dieselben Schritte.
 

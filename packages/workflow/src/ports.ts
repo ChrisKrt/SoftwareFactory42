@@ -31,6 +31,11 @@ export interface TestReport {
   output: string;
 }
 
+export interface StackedCommit {
+  message: string;
+  files: { path: string; from: string }[];
+}
+
 /** Arbeitskopie eines Runs: eigener Branch in eigenem Worktree. */
 export interface Workspace {
   readonly path: string;
@@ -44,8 +49,11 @@ export interface Workspace {
   diff(since: string): Promise<string>;
   /** Committet alles Offene und liefert den neuen Stand; ohne Änderungen den bisherigen. */
   commit(message: string): Promise<string>;
-  /** Fasst alle Commits seit `base` zusammen, ohne den Inhalt zu ändern. */
-  squash(base: string, message: string): Promise<void>;
+  /**
+   * Ersetzt alle Commits seit `base` durch diese, ohne den Endstand zu ändern.
+   * Jeder übernimmt auf seinem Vorgänger die genannten Dateien aus dem Stand `from`.
+   */
+  restack(base: string, commits: readonly StackedCommit[]): Promise<void>;
   /** Lesbarer Testbefehl, den die Person vorher bestätigt. */
   readonly testCommand: string;
   runTests(signal: AbortSignal): Promise<TestReport>;

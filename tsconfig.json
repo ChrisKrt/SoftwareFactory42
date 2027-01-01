@@ -17,6 +17,7 @@
   "include": [
     "packages",
     "apps",
+    "scripts",
     "*.config.ts"
   ],
   "exclude": [

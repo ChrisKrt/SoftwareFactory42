@@ -14,11 +14,13 @@ export interface TestMapping {
 }
 
 /** Vitest und Jest stellen im Bericht die Namen der umgebenden Gruppen voran: `Gruppe > Test`. */
+const isTest = (reported: string, name: string) => reported === name || reported.endsWith(` > ${name}`);
+
 export function applyTests(criteria: readonly Criterion[], mapping: readonly TestMapping[], report: TestReport): CriterionState[] {
   return criteria.map((criterion) => {
     const test = mapping.find((entry) => entry.criterion === criterion.id);
     if (!test) return { ...criterion, test: null, status: null };
-    const matches = report.cases.filter((entry) => entry.name === test.name || entry.name.endsWith(` > ${test.name}`));
+    const matches = report.cases.filter((entry) => isTest(entry.name, test.name));
     const status = matches.length === 0 || matches.some((entry) => entry.status === 'übersprungen' || entry.status === 'nicht ausführbar')
       ? 'nicht ausführbar'
       : matches.every((entry) => entry.status === 'bestanden') ? 'bestanden' : 'fehlgeschlagen';
@@ -42,21 +44,31 @@ export function testFirstGate(criteria: readonly CriterionState[], changedFiles:
     if (!isTestFile(criterion.test.file)) reasons.push(`${criterion.id}: „${criterion.test.file}“ ist keine Testdatei.`);
     if (criterion.status === 'nicht ausführbar') reasons.push(`${criterion.id}: Der Test „${criterion.test.name}“ ist nicht ausführbar.`);
   }
+  // Jede Story wird ein eigener Commit und bringt ihre Tests mit.
+  for (const story of new Set(criteria.map((criterion) => criterion.story))) {
+    const files = new Set(criteria.flatMap((criterion) => (criterion.story === story && criterion.test ? [criterion.test.file] : [])));
+    if (files.size && ![...files].some((file) => changedFiles.includes(file))) reasons.push(`Story #${story} hat keine neue oder geänderte Testdatei.`);
+    for (const file of files) {
+      const other = criteria.find((criterion) => criterion.story < story && criterion.test?.file === file);
+      if (other) reasons.push(`„${file}“ enthält Tests der Stories #${other.story} und #${story}. Jede Story braucht eigene Testdateien.`);
+    }
+  }
   for (const file of changedFiles) {
     if (!isTestFile(file)) reasons.push(`Produktcode vor den Tests geändert: ${file}`);
   }
   return reasons;
 }
 
-/** Vor Review und PR müssen alle Tests laufen und bestehen. */
-export function testsGreenGate(criteria: readonly CriterionState[], report: TestReport): string[] {
+/** Vor Review und PR müssen alle Tests laufen und bestehen. `pending`: Kriterien von Stories, die erst danach an der Reihe sind. */
+export function testsGreenGate(criteria: readonly CriterionState[], report: TestReport, pending: readonly CriterionState[] = []): string[] {
   const reasons = criteria
     .filter((criterion) => criterion.status !== 'bestanden')
     .map((criterion) => `${criterion.id}: ${criterion.status ?? 'ohne Test'}`);
   for (const entry of report.cases) {
+    if (pending.some((criterion) => criterion.test && isTest(entry.name, criterion.test.name))) continue;
     if (entry.status === 'fehlgeschlagen' || entry.status === 'nicht ausführbar') reasons.push(`Test „${entry.name}“: ${entry.status}`);
   }
-  if (report.exitCode !== 0 && reasons.length === 0) reasons.push(`Testbefehl endete mit Code ${report.exitCode}.`);
+  if (report.exitCode !== 0 && reasons.length === 0 && pending.every((criterion) => criterion.status === 'bestanden')) reasons.push(`Testbefehl endete mit Code ${report.exitCode}.`);
   return reasons;
 }
 

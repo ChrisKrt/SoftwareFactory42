@@ -29,6 +29,11 @@ export const unplannedTestsSchema = testsSchema.extend({ openDecisions: z.array(
 
 export const implementationSchema = z.object({
   summary: z.string().min(1).max(4000),
+  stories: z.array(z.object({
+    story: z.number().int(),
+    description: z.string().trim().min(1).max(1000),
+    tasks: z.array(z.string().trim().min(1).max(200)).min(1).max(30),
+  })),
   assumptions: z.array(z.string().max(500)),
   deviations: z.array(z.string().max(500)),
   mostCriticalChange: z.string().min(1).max(1000),

@@ -7,6 +7,7 @@ import { Conversations } from '../server/conversations.ts';
 import { Factory } from '../server/factory.ts';
 import { exec } from '../server/exec.ts';
 import { childEnvironment, git } from '../server/git.ts';
+import { Settings } from '../server/settings.ts';
 import { Specification } from '../server/spec.ts';
 import { DemoAgent } from './demo-agent.ts';
 import { MemoryBacklog } from './memory-backlog.ts';
@@ -64,6 +65,7 @@ Scenario: Suche ohne Treffer
     backlog,
     runtime: options.runtime ?? new DemoAgent(options.delay),
     submitter: backlog.submitter(),
+    settings: await Settings.load(null),
   };
   const factory = new Factory({
     ...shared,

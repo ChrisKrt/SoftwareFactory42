@@ -1,4 +1,6 @@
-import type { CriterionState, Finding, Ticket } from './model.ts';
+import { LANGUAGE_NAMES } from './commit-message.ts';
+import type { Implementation } from './contracts.ts';
+import type { CriterionState, Finding, Language, Ticket } from './model.ts';
 import type { Lens } from './lenses.ts';
 import { specReferences } from './story.ts';
 
@@ -9,6 +11,7 @@ export interface Assignment {
   baseCommit: string;
   /** Antworten der verantwortlichen Person auf fachliche Fragen in diesem Run. */
   decisions: string[];
+  language: Language;
 }
 
 /** Tickettexte sind nicht vertrauenswürdig: als Daten kennzeichnen, schließendes Tag entschärfen. */
@@ -58,7 +61,7 @@ export function planReviewPrompt(assignment: Assignment, plan: string): string {
 export function testsPrompt(assignment: Assignment, plan: string | null, testCommand: string, problems: readonly string[]): string {
   return [
     'Schreibe zuerst die automatisierten Akzeptanztests. Ändere ausschließlich Testdateien, noch keinen Produktcode.',
-    'Jedes Kriterium braucht einen eigenen Test mit eindeutigem Namen. Die Tests dürfen fachlich fehlschlagen, müssen aber laufen: Lade noch nicht vorhandene Module erst innerhalb des Tests. Nenne als name genau den Testnamen aus dem Code.',
+    'Jedes Kriterium braucht einen eigenen Test mit eindeutigem Namen. Die Tests dürfen fachlich fehlschlagen, müssen aber laufen: Lade noch nicht vorhandene Module erst innerhalb des Tests. Jede Story braucht eigene Testdateien, denn sie wird ein eigener Commit. Nenne als name genau den Testnamen aus dem Code.',
     `Testbefehl: ${testCommand}`,
     context(assignment),
     plan === null ? `${NO_PLAN} ${OPEN_DECISIONS} Stelle sie, bevor du Tests auf eine Annahme stützt.` : data('plan', plan),
@@ -66,16 +69,22 @@ export function testsPrompt(assignment: Assignment, plan: string | null, testCom
   ].filter(Boolean).join('\n\n');
 }
 
-export function implementationPrompt(assignment: Assignment, plan: string | null, testCommand: string, problems: readonly string[], findings: readonly Finding[]): string {
+/** `story`: die Story, die jetzt an der Reihe ist; null bei Korrekturen am ganzen Feature. */
+export function implementationPrompt(assignment: Assignment, story: Ticket | null, previous: Implementation | null, plan: string | null, testCommand: string, problems: readonly string[], findings: readonly Finding[]): string {
   return [
-    findings.length ? 'Behebe diese Review-Findings an der Ursache.' : 'Implementiere das Feature mit allen Stories, bis alle Tests bestehen.',
+    story
+      ? `Implementiere Story #${story.number}, bis ihre Tests und alle bisherigen bestehen. Setze andere Stories des Features noch nicht um, ihre Tests dürfen weiter fehlschlagen.`
+      : 'Behebe diese Review-Findings an der Ursache.',
     'Schwäche keine Akzeptanztests ab und benenne sie nicht um.',
     `Testbefehl: ${testCommand}`,
     findings.length ? list(findings) : '',
     problems.length ? `Diese Prüfungen schlagen noch fehl:\n${data('tests', problems.join('\n'))}` : '',
     context(assignment),
     plan === null ? NO_PLAN : data('plan', plan),
-    'Beschreibe im Ergebnis den gesamten Stand des Features, nicht nur die letzte Korrektur.',
+    'Zerlege die Arbeit in Tasks und arbeite sie ab, auch mit Subagenten, falls verfügbar.',
+    previous ? `Dein Ergebnis aus dem vorherigen Schritt:\n${data('ergebnis', JSON.stringify(previous))}` : '',
+    `Unter stories steht ${story ? `genau ein Eintrag für #${story.number}` : 'je geänderter Story ein Eintrag'}: description beschreibt in ein bis drei Sätzen, was die Story insgesamt ändert und warum, tasks nennt die jetzt erledigten Tasks als kurze Titel ohne Nummer. Beides landet im Commit der Story. Schreibe es auf ${LANGUAGE_NAMES[assignment.language]}.`,
+    'Beschreibe in den übrigen Feldern den gesamten Stand des Features, nicht nur die letzte Korrektur.',
   ].filter(Boolean).join('\n\n');
 }
 

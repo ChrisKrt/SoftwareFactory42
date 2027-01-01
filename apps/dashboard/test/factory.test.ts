@@ -1,9 +1,10 @@
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import type { AgentRuntime, HumanAnswer, HumanRequest, RunState } from '@factory/workflow';
-import { createDemo } from '../demo/create-demo.ts';
-import { childEnvironment, git, slug } from '../server/git.ts';
+import { DEMO_CONFIG, createDemo } from '../demo/create-demo.ts';
+import { GitWorkspace, childEnvironment, git, slug } from '../server/git.ts';
+import { Settings } from '../server/settings.ts';
 
 const open: Awaited<ReturnType<typeof createDemo>>[] = [];
 async function demo(options: Partial<Parameters<typeof createDemo>[0]> = {}) {
@@ -49,16 +50,23 @@ test('läuft vom Backlog bis zum Pull Request und schließt nach dem Merge ab', 
   expect(state.rounds).toHaveLength(2);
   expect(state.criteria.map((entry) => entry.status)).toEqual(['bestanden', 'bestanden', 'bestanden']);
 
-  // Auf origin liegt genau ein Commit mit dem geprüften Inhalt, main ist unberührt.
-  expect(await git(origin, ['--git-dir', origin, 'log', '--format=%s', `main..${started.branch}`])).toBe('feat(#1): Stories suchen und filtern');
+  // Auf origin liegt je Story ein Commit, zusammen mit dem geprüften Inhalt, main ist unberührt.
+  const log = (format: string, ...rest: string[]) => git(origin, ['--git-dir', origin, 'log', '--reverse', `--format=${format}`, ...rest, `main..${started.branch}`]);
+  expect((await log('%B%x00')).split('\0').map((message) => message.trim()).filter(Boolean)).toEqual([
+    'feat(#2): Stories nach Text durchsuchen\n\nStories lassen sich über ihren Titel finden.\n\ntask(#7): Suche nach Titel ergänzen\ntask(#8): Sucheingabe nicht als Muster auswerten',
+    'feat(#3): Stories nach Sprint filtern\n\nDie Liste lässt sich auf einen Sprint eingrenzen, damit die aktuelle Arbeit sichtbar ist.\n\ntask(#9): Filter nach Sprint ergänzen',
+  ]);
+  expect((await log('', '--name-only')).split('\n').filter(Boolean)).toEqual(['src/filter.js', 'test/search.test.js', 'src/filter.js', 'test/sprint.test.js']);
   expect(await git(origin, ['--git-dir', origin, 'show', `${started.branch}:src/filter.js`])).not.toContain('RegExp');
   expect(await git(origin, ['--git-dir', origin, 'rev-parse', 'main'])).toBe(started.baseCommit);
   expect(await git(root, ['status', '--porcelain'])).toBe('');
   await expect.poll(() => [1, 2, 3].map((number) => backlog.tickets.get(number)!.status)).toEqual(['In Review', 'In Review', 'In Review']);
+  await expect.poll(() => [...backlog.tasks.values()].map(({ parent, status }) => [parent, status])).toEqual([[2, 'In Review'], [2, 'In Review'], [3, 'In Review']]);
 
   await expect(factory.completeFeature(1)).rejects.toThrow('noch nicht gemergt');
   backlog.pulls[0]!.state = 'gemergt';
   expect(await factory.completeFeature(1)).toEqual({ closed: [2, 3], remaining: [4] });
+  expect([...backlog.tasks.values()].every(({ open, status }) => !open && status === 'Done')).toBe(true);
   await factory.markObsolete(4, false);
   expect(await factory.completeFeature(1)).toEqual({ closed: [1], remaining: [] });
 });
@@ -151,4 +159,39 @@ test('gibt Tests keine Zugangsdaten mit und startet keine Git-Hooks', async () =
 
 test('bildet Branchnamen aus Titeln', () => {
   expect(slug('[Feature] Größere Übersicht: Änderungen & mehr!')).toBe('groessere-uebersicht-aenderungen-mehr');
+});
+
+test('ordnet Dateien den Commits zu, auch gelöschte und durch Ordner ersetzte', async () => {
+  const { root, folder } = await demo();
+  const write = (path: string, text: string) => writeFile(join(workspace.path, path), text);
+  await writeFile(join(root, 'alt'), 'alt');
+  await git(root, ['add', '--all']);
+  await git(root, ['commit', '-qm', 'Basis']);
+  const base = await git(root, ['rev-parse', 'HEAD']);
+  const workspace = await GitWorkspace.create({ root, worktrees: join(folder, 'w'), branch: 'feature/x', commit: base, config: DEMO_CONFIG, credentials: async () => ({}) });
+  await write('gemeinsam', '1');
+  const first = await workspace.commit('wip');
+  await write('gemeinsam', '2');
+  await rm(join(workspace.path, 'alt'));
+  await mkdir(join(workspace.path, 'alt'));
+  await write('alt/größe.txt', 'neu');
+  const head = await workspace.commit('wip');
+  const second = ['gemeinsam', 'alt', 'alt/größe.txt'].map((path) => ({ path, from: head }));
+  await expect(workspace.restack(base, [{ message: 'a', files: [{ path: 'gemeinsam', from: first }] }])).rejects.toThrow('weicht vom geprüften ab');
+  await expect(workspace.restack(base, [{ message: 'a', files: [] }])).rejects.toThrow('Ohne eigene Änderung');
+  expect(await workspace.head()).toBe(head);
+
+  await workspace.restack(base, [{ message: 'a\n\nText', files: [{ path: 'gemeinsam', from: first }] }, { message: 'b', files: second }]);
+  expect(await git(workspace.path, ['log', '--format=%s', `${base}..HEAD`])).toBe('b\na');
+  expect(await git(workspace.path, ['show', 'HEAD~1:gemeinsam'])).toBe('1');
+  expect(await git(workspace.path, ['ls-tree', '-r', '--name-only', 'HEAD'])).toBe('alt/größe.txt\ngemeinsam\npackage.json');
+  expect(await git(workspace.path, ['status', '--porcelain'])).toBe('');
+});
+
+test('merkt sich die Sprache auf dem Rechner', async () => {
+  const file = join((await demo()).folder, 'neu', 'settings.json');
+  const settings = await Settings.load(file);
+  expect(settings.language).toBe('de');
+  await settings.setLanguage('en');
+  expect((await Settings.load(file)).language).toBe('en');
 });

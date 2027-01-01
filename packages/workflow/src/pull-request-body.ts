@@ -1,3 +1,4 @@
+import { plainTitle } from './commit-message.ts';
 import type { Implementation } from './contracts.ts';
 import { LENSES } from './lenses.ts';
 import type { PlanningMode, RunState } from './model.ts';
@@ -14,7 +15,7 @@ function bullets(items: readonly string[], empty: string): string {
 }
 
 export function pullRequestTitle(state: RunState): string {
-  return `feat(#${state.feature.number}): ${state.feature.title.replace(/^\[Feature\]\s*/i, '')}`;
+  return `feat(#${state.feature.number}): ${plainTitle(state.feature.title)}`;
 }
 
 const PLANNING: Record<PlanningMode, string> = {
@@ -34,7 +35,7 @@ export function pullRequestBody(state: RunState, result: Implementation, assignm
 ${line(result.summary)}
 
 - Feature: #${state.feature.number}
-${state.stories.map((story) => `- Story: #${story.number}`).join('\n')}
+${state.stories.map((story) => [`- Story: #${story.number}`, ...story.tasks.map((task) => `  - Task: #${task.number} ${line(task.title)}`)].join('\n')).join('\n')}
 - systems42: ${refs.join(', ') || 'keine Verknüpfung'}
 - Gestartet und verantwortet von: ${state.startedBy}
 - Planung: ${PLANNING[state.planning]}

@@ -45,7 +45,10 @@ Beim Start eines Features wählst du unter „Planung“, ob der Run mit Plan un
 - Schlägt beim Start ein Statuswechsel fehl, nimmt das Dashboard die vorherigen zurück und verwirft den Worktree.
 - Die Inhaltssperre steht als Label `inhalt-gesperrt` am Issue, damit sie ein Zurücksetzen auf `Ready` überlebt.
 - Nach dem Öffnen des PR setzt das Dashboard Feature und Stories auf `In Review`, mit der Anmeldung der Person.
-- Arbeits- und Fixup-Commits werden vor dem Push zu einem `feat(#…)`-Commit zusammengefasst, weil der Merge per Rebase erfolgt.
+- Vor dem Push ersetzt das Dashboard die Arbeitscommits durch einen Commit je Story (`feat(#…)`, siehe CON-004). Eine Datei, die mehrere Stories ändern, erreicht ihren Endstand mit der letzten davon. Dort landen auch Korrekturen aus dem Review. Geprüft ist nur der Stand nach dem letzten Commit.
+- Tasks werden erst kurz vor dem PR als Sub-Issues angelegt und mit „Erledigte Tickets schließen“ geschlossen. Ein Fehler danach lässt sie offen unter ihrer Story stehen.
+- Eine eingereichte Notiz bekommt ein eigenes Chore samt Task, damit auch ihr Commit ein Ticket hat.
+- Die Sprache der Oberfläche liegt in `~/.software-factory/settings.json`. Ihr folgen Commits, Refinement und Diskussion. Notizen für die Spezifikation bleiben deutsch.
 - Bei einer nicht autorisierten Änderung arbeitet der Run mit dem Story-Stand vom Start weiter und zeigt eine Warnung.
 - Während eines Refinements startet das zugehörige Feature nicht, und je Feature gibt es nur ein Refinement zur selben Zeit.
 
