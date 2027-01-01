@@ -2,6 +2,8 @@ import { createContext, memo, use, useEffect, useId, useState } from 'react';
 import type { Element, Root as HtmlRoot } from 'hast';
 import type { Blockquote, PhrasingContent, Root } from 'mdast';
 import ReactMarkdown, { type Components } from 'react-markdown';
+import rehypeRaw from 'rehype-raw';
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
 import { SKIP, visit } from 'unist-util-visit';
 import { t } from './i18n.ts';
@@ -26,6 +28,27 @@ function wikiLinks() {
     return [SKIP, index + parts.length];
   });
 }
+
+/** `#12` wird ein Verweis auf Ticket oder Pull Request. */
+function numberLinks() {
+  return (tree: Root) => visit(tree, 'text', (node, index, parent) => {
+    if (!parent || index === undefined || parent.type === 'link' || !/#\d/.test(node.value)) return undefined;
+    const parts = node.value.split(/((?<![\w&/])#\d+\b)/).filter(Boolean).map((value): PhrasingContent => (/^#\d+$/.test(value) ? { type: 'link', url: `#/nummer/${value.slice(1)}`, children: [{ type: 'text', value }] } : { type: 'text', value }));
+    parent.children.splice(index, 1, ...parts);
+    return [SKIP, index + parts.length];
+  });
+}
+
+/** Führt zu Ticket oder Pull Request im Dashboard, sonst zu GitHub. */
+export function TicketLink({ number }: { number: number }) {
+  const { overview, pulls } = useShared();
+  if (overview?.tickets.some((ticket) => ticket.number === number)) return <a href={`#/tickets/${number}`}>#{number}</a>;
+  if (pulls?.some((pull) => pull.number === number)) return <a href={`#/pull-requests/${number}`}>#{number}</a>;
+  return overview && !overview.demo ? <a href={`https://github.com/${overview.repository}/issues/${number}`} target="_blank" rel="noreferrer">#{number}</a> : <span>#{number}</span>;
+}
+
+/** Texte aus GitHub enthalten HTML, etwa für Bilder und aufklappbare Teile. Erlaubt ist, was auch GitHub erlaubt. */
+const schema = { ...defaultSchema, attributes: { ...defaultSchema.attributes, div: [...(defaultSchema.attributes?.div ?? []), ['className', 'callout'] as [string, string], 'dataKind'], p: [['className', 'callout-title'] as [string, string]] } };
 
 const CALLOUTS: Record<string, string> = {
   note: t('Hinweis', 'Note'), info: 'Info', tip: t('Tipp', 'Tip'), important: t('Wichtig', 'Important'), warning: t('Warnung', 'Warning'), caution: t('Vorsicht', 'Caution'), danger: t('Gefahr', 'Danger'),
@@ -79,14 +102,14 @@ const components: Components = {
     return <div {...lines} className="block">{language === 'mermaid' ? <Diagram source={source} /> : <Code source={source} language={language} />}</div>;
   },
   table: ({ node: _node, ...rest }) => <div className="table" tabIndex={0} role="group" aria-label={t('Tabelle', 'Table')}><table {...rest} /></div>,
-  a: ({ node: _node, href, children, ...rest }) => (href?.startsWith('#/spezifikation/') ? <PageReference id={href.split('/')[2]!}>{children}</PageReference> : href?.startsWith('#') ? <a href={href} {...rest}>{children}</a> : <a href={href} target="_blank" rel="noreferrer" {...rest}>{children}</a>),
+  a: ({ node: _node, href, children, ...rest }) => (href?.startsWith('#/nummer/') ? <TicketLink number={Number(href.split('/')[2])} /> : href?.startsWith('#/spezifikation/') ? <PageReference id={href.split('/')[2]!}>{children}</PageReference> : href?.startsWith('#') ? <a href={href} {...rest}>{children}</a> : <a href={href} target="_blank" rel="noreferrer" {...rest}>{children}</a>),
 };
 
-export const Markdown = memo(function Markdown({ text, firstLine = null, unfinished = false }: { text: string; firstLine?: number | null; unfinished?: boolean }) {
+export const Markdown = memo(function Markdown({ text, firstLine = null, unfinished = false, github = false }: { text: string; firstLine?: number | null; unfinished?: boolean; github?: boolean }) {
   return (
     <Unfinished value={unfinished}>
       <div className="prose">
-        <ReactMarkdown remarkPlugins={[remarkGfm, wikiLinks, callouts]} rehypePlugins={firstLine === null ? [] : [[lineNumbers, { firstLine }]]} components={components}>{text}</ReactMarkdown>
+        <ReactMarkdown remarkPlugins={github ? [remarkGfm, numberLinks, callouts] : [remarkGfm, wikiLinks, callouts]} rehypePlugins={github ? [rehypeRaw, [rehypeSanitize, schema]] : firstLine === null ? [] : [[lineNumbers, { firstLine }]]} components={components}>{text}</ReactMarkdown>
       </div>
     </Unfinished>
   );

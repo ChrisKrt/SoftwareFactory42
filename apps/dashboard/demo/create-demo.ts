@@ -7,10 +7,12 @@ import { Conversations } from '../server/conversations.ts';
 import { Factory } from '../server/factory.ts';
 import { exec } from '../server/exec.ts';
 import { childEnvironment, git } from '../server/git.ts';
+import { PullRequests } from '../server/pull-requests.ts';
 import { Settings } from '../server/settings.ts';
 import { Specification } from '../server/spec.ts';
 import { DemoAgent } from './demo-agent.ts';
 import { MemoryBacklog } from './memory-backlog.ts';
+import { MemoryPullRequests } from './memory-pull-requests.ts';
 import { storyBody } from './story-body.ts';
 
 export const DEMO_CONFIG: FactoryConfig = {
@@ -79,6 +81,8 @@ Scenario: Suche ohne Treffer
   });
   // Diskutiert wird die echte Spezifikation der Factory.
   const specification = new Specification(join(import.meta.dirname, '../../..'));
-  const openConversations = () => new Conversations({ ...shared, storage: join(folder, 'conversations'), factory, specification });
-  return { factory, conversations: openConversations(), openConversations, specification, backlog, folder, root, origin };
+  const pullStore = new MemoryPullRequests(backlog, origin);
+  const pulls = new PullRequests(pullStore, () => backlog.login());
+  const openConversations = () => new Conversations({ ...shared, pulls, storage: join(folder, 'conversations'), factory, specification });
+  return { factory, conversations: openConversations(), openConversations, pulls, pullStore, specification, backlog, folder, root, origin };
 }

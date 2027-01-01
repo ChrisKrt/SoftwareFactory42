@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from './i18n.ts';
 import { useShared } from './api.ts';
+import { pullIcon } from './pull-requests.tsx';
 import { Icon, TYPE_ICON, plainTitle } from './ui.tsx';
 import { open } from './workbench.tsx';
 
-/** Schnellzugriff wie in VS Code: Seiten, Tickets und Läufe nach Namen öffnen. */
+/** Schnellzugriff wie in VS Code: Seiten, Tickets, Pull Requests und Läufe nach Namen öffnen. */
 export function QuickOpen({ onClose }: { onClose(): void }) {
-  const { pages, overview, runs } = useShared();
+  const { pages, overview, runs, pulls } = useShared();
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -15,6 +16,7 @@ export function QuickOpen({ onClose }: { onClose(): void }) {
   const entries = [
     { path: 'backlog', icon: 'project', label: 'Board', detail: 'Backlog' },
     ...(overview?.tickets ?? []).map((ticket) => ({ path: `tickets/${ticket.number}`, icon: TYPE_ICON[ticket.type ?? ''] ?? 'issues', label: `#${ticket.number} ${plainTitle(ticket.title)}`, detail: ticket.type ?? 'Ticket' })),
+    ...(pulls ?? []).map((pull) => ({ path: `pull-requests/${pull.number}`, icon: pullIcon(pull), label: `PR #${pull.number} ${pull.title}`, detail: 'Pull Request' })),
     ...(pages ?? []).map((page) => ({ path: `spezifikation/${page.id}`, icon: 'markdown', label: `${page.id} ${page.title}`, detail: t('Spezifikation', 'Specification') })),
     ...(runs ?? []).map((run) => ({ path: `laeufe/${run.id}`, icon: 'play', label: `#${run.feature.number} ${plainTitle(run.feature.title)}`, detail: 'Run' })),
   ].filter((entry) => words.every((word) => `${entry.label} ${entry.detail}`.toLowerCase().includes(word))).slice(0, 12);
@@ -22,7 +24,7 @@ export function QuickOpen({ onClose }: { onClose(): void }) {
   const go = (index: number) => { const entry = entries[index]; if (entry) { open(entry.path); dialog.current!.close(); } };
   return (
     <dialog ref={dialog} className="quick" aria-label={t('Schnell öffnen', 'Quick open')} onClose={onClose} onClick={(event) => { if (event.target === dialog.current) dialog.current.close(); }}>
-      <input autoFocus role="combobox" aria-expanded aria-controls="schnell-liste" aria-activedescendant={entries.length ? `schnell-${chosen}` : undefined} aria-label={t('Seite, Ticket oder Run suchen', 'Search for a page, ticket or run')} placeholder={t('Seite, Ticket oder Run suchen', 'Search for a page, ticket or run')} value={query}
+      <input autoFocus role="combobox" aria-expanded aria-controls="schnell-liste" aria-activedescendant={entries.length ? `schnell-${chosen}` : undefined} aria-label={t('Seite, Ticket, Pull Request oder Run suchen', 'Search for a page, ticket, pull request or run')} placeholder={t('Seite, Ticket, Pull Request oder Run suchen', 'Search for a page, ticket, pull request or run')} value={query}
         onChange={(event) => { setQuery(event.target.value); setCursor(0); }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') { event.preventDefault(); go(chosen); }

@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./lenses": "./src/lenses.ts",
     "./model": "./src/model.ts",
+    "./patch": "./src/patch.ts",
     "./refinement": "./src/refinement.ts"
   },
   "scripts": {

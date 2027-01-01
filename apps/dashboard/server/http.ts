@@ -9,6 +9,7 @@ import type { LiveRun } from './agui.ts';
 import type { Conversations } from './conversations.ts';
 import { RuleError } from './factory.ts';
 import type { Factory } from './factory.ts';
+import type { PullRequests } from './pull-requests.ts';
 import type { Specification } from './spec.ts';
 
 const title = z.string().trim().min(1, 'Der Titel fehlt.').max(256);
@@ -31,10 +32,19 @@ const answer = z.union([
 ]);
 const text = z.string().trim().min(1, 'Die Nachricht fehlt.').max(8000, 'Die Nachricht ist zu lang.');
 const line = z.number().int().positive();
+const point = z.object({ side: z.enum(['LEFT', 'RIGHT']), line });
+const diffLines = z.object({ path: z.string().min(1).max(1000), from: point, to: point });
 const contextRef = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('seite'), id: z.string().regex(/^[A-Z]+-\d+$/), lines: z.object({ from: line, to: line }).nullable() }),
+  z.object({ kind: z.literal('pull-request'), number: line, lines: diffLines.nullable() }),
   z.object({ kind: z.literal('ticket'), number: line }),
 ]);
+const head = z.string().regex(/^[0-9a-f]{40}$/, 'Der Stand des Pull Requests fehlt.');
+const remark = z.string().trim().max(60_000);
+const review = z.object({
+  event: z.enum(['freigeben', 'änderungen', 'kommentar']), body: remark, head,
+  comments: z.array(z.object({ lines: diffLines, body: remark.min(1, 'Der Kommentar fehlt.') })).max(100),
+});
 /** Was die Factory aus einer AG-UI-Anfrage nutzt. Den Verlauf führt der Server, daher zählt nur die letzte Nachricht. */
 const runInput = z.object({
   threadId: z.uuid('Ungültige Gesprächs-ID.'),
@@ -53,7 +63,7 @@ const TYPES: Record<string, string> = {
 const LOOPBACK = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/;
 
 /** Nur für Loopback gedacht: `listen` immer mit 127.0.0.1 aufrufen. */
-export async function createServer(factory: Factory, specification: Specification, webRoot: string, conversations: Conversations): Promise<FastifyInstance> {
+export async function createServer(factory: Factory, specification: Specification, webRoot: string, conversations: Conversations, pulls: PullRequests): Promise<FastifyInstance> {
   const app = Fastify({ bodyLimit: 256 * 1024, forceCloseConnections: true });
 
   // Loopback allein schützt nicht vor fremden Webseiten im selben Browser:
@@ -64,8 +74,9 @@ export async function createServer(factory: Factory, specification: Specificatio
     const foreign = !LOOPBACK.test(host) || (origin !== undefined && origin !== `http://${host}`);
     const writing = request.method !== 'GET' && request.method !== 'HEAD';
     if (foreign || (writing && request.headers['x-factory'] !== '1')) return reply.code(403).send({ error: 'Anfrage von außerhalb des Dashboards abgelehnt.' });
+    // Bilder aus GitHub: Screenshots in Pull Requests liegen dort.
     reply.headers({
-      'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      'content-security-policy': "default-src 'self'; img-src 'self' data: https://github.com https://*.githubusercontent.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'no-referrer',
     });
@@ -100,6 +111,23 @@ export async function createServer(factory: Factory, specification: Specificatio
   app.post<WithNumber>('/api/features/:number/start', (request) => factory.startFeature(number.parse(request.params.number), start.parse(request.body ?? {}).planning));
   app.post<WithNumber>('/api/features/:number/complete', (request) => factory.completeFeature(number.parse(request.params.number)));
   app.get<WithNumber>('/api/features/:number/pull-request', async (request) => ({ pullRequest: await factory.pullRequest(number.parse(request.params.number)) }));
+
+  // Review und Merge löst nur die Person über die Oberfläche aus. Die KI hat keinen Weg hierher.
+  app.get('/api/pull-requests', () => pulls.list());
+  app.get<WithNumber>('/api/pull-requests/:number', (request) => pulls.get(number.parse(request.params.number)));
+  app.post<WithNumber>('/api/pull-requests/:number/reviews', async (request) => {
+    await pulls.review(number.parse(request.params.number), review.parse(request.body));
+    return {};
+  });
+  app.post<{ Params: { number: string; comment: string } }>('/api/pull-requests/:number/comments/:comment/replies', async (request) => {
+    await pulls.reply(number.parse(request.params.number), number.parse(request.params.comment), z.object({ body: remark.min(1, 'Die Antwort fehlt.') }).parse(request.body).body);
+    return {};
+  });
+  app.post<WithNumber>('/api/pull-requests/:number/merge', async (request) => {
+    const input = z.object({ head, exception: z.boolean() }).parse(request.body);
+    await pulls.merge(number.parse(request.params.number), input.head, input.exception);
+    return {};
+  });
 
   app.post<{ Params: { id: string } }>('/api/runs/:id/cancel', async (request) => {
     await factory.cancel(request.params.id);

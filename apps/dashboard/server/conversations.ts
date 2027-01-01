@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 import {
   Conversation, ConversationError, checkChange, commitMessage, commitSubject, discussionPrompt, familyOf, jsonSchema, notePrompt, noteSchema, refinementProblem, refinementPrompt, refinementSchema, refinementScope,
 } from '@factory/workflow';
-import type { AgentPhase, AgentRuntime, Answer, ContextContent, ContextRef, ConversationMessage, ConversationState, ConversationTopic, Note, ProposedChange, PullRequestRef, Rejection, Ticket, TicketChange } from '@factory/workflow';
+import type { AgentPhase, AgentRuntime, Answer, ContextContent, ContextRef, ConversationMessage, ConversationState, ConversationTopic, DiffLines, Note, ProposedChange, PullRequestRef, Rejection, Ticket, TicketChange } from '@factory/workflow';
 import type { z } from 'zod';
 import { LiveRun, splitSurfaces } from './agui.ts';
 import type { Backlog } from './backlog.ts';
@@ -13,6 +13,8 @@ import type { FactoryConfig } from './config.ts';
 import type { Factory } from './factory.ts';
 import { GitWorkspace, checkoutState, git, slug } from './git.ts';
 import type { Submitter } from './github.ts';
+import { describePull } from './pull-requests.ts';
+import type { PullRequests } from './pull-requests.ts';
 import type { Specification } from './spec.ts';
 
 export interface ConversationsOptions {
@@ -26,6 +28,7 @@ export interface ConversationsOptions {
   submitter: Submitter;
   factory: Factory;
   specification: Specification;
+  pulls: PullRequests;
 }
 
 interface Entry {
@@ -42,7 +45,7 @@ interface Entry {
 }
 
 /** Verweis aus der Oberfläche. Titel ergänzt der Server. */
-export type ContextInput = { kind: 'seite'; id: string; lines: { from: number; to: number } | null } | { kind: 'ticket'; number: number };
+export type ContextInput = { kind: 'seite'; id: string; lines: { from: number; to: number } | null } | { kind: 'pull-request'; number: number; lines: DiffLines | null } | { kind: 'ticket'; number: number };
 
 export interface Said {
   text: string;
@@ -271,18 +274,21 @@ export class Conversations {
   // Kontext
 
   async #refs(context: readonly ContextInput[]): Promise<ContextRef[]> {
-    const { specification, backlog } = this.#options;
-    const tickets = context.some((entry) => entry.kind === 'ticket') ? await backlog.list() : [];
+    const { specification, backlog, pulls } = this.#options;
+    const [tickets, requests] = await Promise.all([context.some((entry) => entry.kind === 'ticket') ? backlog.list() : [], context.some((entry) => entry.kind === 'pull-request') ? pulls.list() : []]);
     return Promise.all(context.map(async (entry): Promise<ContextRef> => {
-      const found = entry.kind === 'seite' ? await specification.page(entry.id) : tickets.find((ticket) => ticket.number === entry.number);
-      if (!found) throw new ConversationError(entry.kind === 'seite' ? `Die Seite ${entry.id} gibt es nicht.` : `Ticket #${entry.number} gibt es nicht.`);
+      // Ältere Pull Requests fehlen in der Liste.
+      const found = entry.kind === 'seite' ? await specification.page(entry.id)
+        : entry.kind === 'pull-request' ? requests.find((pull) => pull.number === entry.number) ?? await pulls.get(entry.number)
+          : tickets.find((ticket) => ticket.number === entry.number);
+      if (!found) throw new ConversationError(entry.kind === 'seite' ? `Die Seite ${entry.id} gibt es nicht.` : `Ticket #${(entry as { number: number }).number} gibt es nicht.`);
       return { ...entry, title: found.title };
     }));
   }
 
   /** Was zur letzten Nachricht der Person gehört, im aktuellen Stand. Inzwischen Gelöschtes fällt weg. */
   async #context(messages: readonly ConversationMessage[]): Promise<ContextContent[]> {
-    const { specification, backlog } = this.#options;
+    const { specification, backlog, pulls } = this.#options;
     const refs = messages.findLast((entry) => entry.from === 'person')?.context ?? [];
     const tickets = refs.some((ref) => ref.kind === 'ticket') ? await backlog.list() : [];
     const contents = await Promise.all(refs.map(async (ref): Promise<ContextContent | null> => {
@@ -290,6 +296,7 @@ export class Conversations {
         const ticket = tickets.find((entry) => entry.number === ref.number);
         return ticket ? { kind: 'ticket', ticket } : null;
       }
+      if (ref.kind === 'pull-request') return describePull(await pulls.get(ref.number), ref.lines);
       const page = await specification.page(ref.id);
       if (!page) return null;
       const text = ref.lines && page.markdown.split('\n').slice(Math.max(0, ref.lines.from - page.firstLine), Math.max(0, ref.lines.to - page.firstLine + 1)).join('\n');

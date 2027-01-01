@@ -35,7 +35,7 @@ Links stehen Backlog, Kapitel der Spezifikation und Läufe, in der Mitte das ge�
 
 | Taste | Wirkung |
 | --- | --- |
-| `Strg P` | Seite, Ticket oder Run nach Namen öffnen |
+| `Strg P` | Seite, Ticket, Pull Request oder Run nach Namen öffnen |
 | `Strg B` | Seitenleiste ein- oder ausblenden |
 | `Strg Alt B` | Chat ein- oder ausblenden |
 
@@ -43,7 +43,7 @@ Markdown zeigt Mermaid-Diagramme, Hinweisboxen, Tabellen, eingefärbten Code und
 
 ## Chat
 
-- **Kontext:** Die offene Seite oder das offene Ticket gehört automatisch zur Nachricht, markierte Zeilen ebenso. Der Knopf mit dem Auge schließt sie aus. Mit `#` hängst du weitere Seiten und Tickets an.
+- **Kontext:** Die offene Seite, das offene Ticket oder der offene Pull Request gehört automatisch zur Nachricht, markierte Zeilen ebenso. Der Knopf mit dem Auge schließt sie aus. Mit `#` hängst du weitere Seiten, Tickets und Pull Requests an.
 - **Befehle:** `/neu`, `/notiz` und `/refine`, auf Englisch `/new`, `/note` und `/refine`.
 - **Antworten** erscheinen, während sie entstehen, samt den Dateien, die die KI dafür liest. Hat die KI eine Auswahl für dich, zeigt sie ein Formular. Ein Klick darin schickt nur eine Nachricht.
 
@@ -59,6 +59,17 @@ Die KI liest in beiden Fällen nur eine saubere Kopie des aktuellen Commits und 
 ## Plan und Planreview überspringen
 
 Beim Start eines Features wählst du unter „Planung“, ob der Run mit Plan und Planreview, nur mit Plan oder ganz ohne Planung läuft. Die Voreinstellung steht als `planning` in `factory.config.json`: `mit-review`, `ohne-review` oder `ohne`. Ohne Plan leitet der Implementierungsagent das Vorgehen selbst ab und stellt fachliche Fragen, bevor er die Tests schreibt. Test first Gate, alle zwölf Reviews, Sandbox und deine Freigabe bleiben in jedem Fall.
+
+## Pull Requests
+
+Der Bereich zeigt alle offenen und die zuletzt erledigten Pull Requests mit Beschreibung, Checks, Kommentaren und Änderungen.
+
+- **Zeilen markieren:** Text ziehen oder Zeilennummern anklicken, mit Umschalt mehrere. Mit der Tastatur gehen die Pfeiltasten, mit Umschalt erweitern sie. Die Markierung geht in den Chat und lässt sich kommentieren.
+- **Review:** Kommentare zu Zeilen sind zuerst nur vorgemerkt, auch über ein Neuladen hinweg. Auf GitHub erscheinen sie gemeinsam, wenn du unter „Review“ freigibst, Änderungen verlangst oder nur kommentierst.
+- **Merge:** immer per Rebase und erst nach einer Bestätigung. Fehlt etwas, steht der Grund da. Eigene Pull Requests lässt GitHub dich nicht freigeben, sie lassen sich nur als gekennzeichnete Ausnahme mergen ([CON-002](../../sys42/spec/wiki/constraints/CON-002-geschutzte-integration.md)). Pflicht-Checks umgeht auch die Ausnahme nicht.
+- **Neue Commits:** Kommen welche dazu, während du liest, bleibt der alte Stand stehen, bis du den neuen ansiehst. So gibst du nichts frei, was du nicht gesehen hast.
+
+Review und Merge laufen mit deiner Anmeldung bei `gh`. Die KI im Chat sieht Beschreibung, Kommentare und bis zu 150.000 Zeichen Diff, kann aber weder freigeben noch mergen. Ohne GitHub App tragen auch Pull Requests des Agenten deinen Namen und gelten hier als deine eigenen.
 
 ## Harness, Git und Pipelines
 
@@ -84,6 +95,7 @@ Drei Bereiche zeigen das Repository selbst. Alle lesen nur den letzten Commit, k
 
 - Meldungen des Servers, etwa Regelverstöße, fehlende Angaben und der Verlauf eines Runs, sind auch in der englischen Oberfläche deutsch. Die Überschriften der Ticketvorlagen bleiben deutsch, weil die Prüfung auf „Ready“ sie erwartet.
 - Die Auswahl des Modells im Chat. Es gilt `agent.model`.
+- In Pull Requests: Threads als erledigt markieren, Kommentare ändern oder löschen, Pull Requests schließen und der Vergleich einzelner Commits. Das geht auf GitHub.
 - Skills und MCP-Server aus dem Repository, siehe Agentenruntime.
 - Eigenständige Läufe für Bugs und Chores, Delegation an die Cloud.
 - Die formale Prüfung der Gates. Sie stehen dafür als reine Funktionen in [`gates.ts`](../../packages/workflow/src/gates.ts).

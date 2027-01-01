@@ -1,4 +1,5 @@
 import type { IssueType, PullRequestRef } from './model.ts';
+import type { DiffLines } from './patch.ts';
 
 export interface Question {
   question: string;
@@ -22,9 +23,10 @@ export interface Rejection {
   reason: string;
 }
 
-/** Worauf sich eine Nachricht bezieht: Seite der Spezifikation, auf Wunsch mit markierten Zeilen der Datei, oder Ticket. */
+/** Worauf sich eine Nachricht bezieht: Seite der Spezifikation oder Pull Request, auf Wunsch mit markierten Zeilen, oder Ticket. */
 export type ContextRef =
   | { kind: 'seite'; id: string; title: string; lines: { from: number; to: number } | null }
+  | { kind: 'pull-request'; number: number; title: string; lines: DiffLines | null }
   | { kind: 'ticket'; number: number; title: string };
 
 /** Werkzeugaufruf der KI. */

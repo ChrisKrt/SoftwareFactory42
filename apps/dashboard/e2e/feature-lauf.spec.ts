@@ -38,7 +38,7 @@ test('führt ein Feature vom Backlog bis zum Pull Request', async ({ page }) => 
 
   const pull = page.getByRole('region', { name: 'Pull Request' });
   await expect(pull.getByRole('link', { name: /feat\(#1\): Stories suchen und filtern/ })).toBeVisible();
-  await expect(pull.getByText('Rebase and merge')).toBeVisible();
+  await expect(pull.getByText('freizugeben und zu mergen')).toBeVisible();
   await expect(pull.getByRole('button')).toHaveCount(0);
   await accessible(page);
 

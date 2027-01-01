@@ -1,8 +1,9 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react';
+import type { DiffLines } from '@factory/workflow/patch';
 import type { ContextInput } from '../../server/conversations.ts';
 
 /** Hauptbereiche in der Aktivitätsleiste, zugleich erster Teil des Pfads. Ein neuer Bereich braucht hier den Namen und in app.tsx einen Eintrag in AREAS. */
-const AREAS = ['backlog', 'spezifikation', 'laeufe', 'git', 'pipelines', 'harness'] as const;
+const AREAS = ['backlog', 'spezifikation', 'laeufe', 'pull-requests', 'git', 'pipelines', 'harness'] as const;
 export type Area = (typeof AREAS)[number];
 /** `vorschau` wird vom nächsten geöffneten Dokument ersetzt, wie in VS Code. */
 export interface Tab { path: string; vorschau: boolean }
@@ -19,6 +20,9 @@ export const open = (path: string) => { window.location.hash = `#/${path}`; };
 /** Markierte Zeilen einer Seite. Bleibt stehen, wenn der Fokus in den Chat wechselt. */
 export interface Selection { id: string; from: number; to: number }
 
+/** Markierte Zeilen im Diff eines Pull Requests. */
+export interface DiffSelection { number: number; lines: DiffLines }
+
 interface Workbench {
   path: string;
   tabs: Tab[];
@@ -30,6 +34,8 @@ interface Workbench {
   setLayout(change: Partial<Layout>): void;
   selection: Selection | null;
   select(selection: Selection | null): void;
+  diffSelection: DiffSelection | null;
+  selectDiff(selection: DiffSelection | null): void;
   /** Was gerade im Editor offen ist, als Kontext für den Chat. */
   focus: ContextInput | null;
 }
@@ -43,6 +49,7 @@ export function WorkbenchProvider({ children }: { children: React.ReactNode }) {
   const [view, setView] = useState<Area>(() => areaOf(readPath()));
   const [layout, setLayoutState] = useState(() => ({ ...stored<Layout>('factory.layout', { side: 280, chat: 420, sideOpen: true, chatOpen: true }), ...(narrow() ? { sideOpen: false, chatOpen: false } : {}) }));
   const [selection, select] = useState<Selection | null>(null);
+  const [diffSelection, selectDiff] = useState<DiffSelection | null>(null);
   const tabs = useMemo(() => (list.some((tab) => tab.path === path) ? list : [...list.filter((tab) => !tab.vorschau), { path, vorschau: true }]), [list, path]);
 
   useEffect(() => {
@@ -82,8 +89,9 @@ export function WorkbenchProvider({ children }: { children: React.ReactNode }) {
 
   const [, page] = /^spezifikation\/([A-Z]+-\d+)$/.exec(path) ?? [];
   const [, ticket] = /^tickets\/(\d+)$/.exec(path) ?? [];
-  const focus: ContextInput | null = page ? { kind: 'seite', id: page, lines: selection?.id === page ? { from: selection.from, to: selection.to } : null } : ticket ? { kind: 'ticket', number: Number(ticket) } : null;
-  return <Context value={{ path, tabs, pin, closeTab, view, show, layout, setLayout, selection, select, focus }}>{children}</Context>;
+  const pull = Number(/^pull-requests\/(\d+)$/.exec(path)?.[1] ?? 0);
+  const focus: ContextInput | null = pull ? { kind: 'pull-request', number: pull, lines: diffSelection?.number === pull ? diffSelection.lines : null } : page ? { kind: 'seite', id: page, lines: selection?.id === page ? { from: selection.from, to: selection.to } : null } : ticket ? { kind: 'ticket', number: Number(ticket) } : null;
+  return <Context value={{ path, tabs, pin, closeTab, view, show, layout, setLayout, selection, select, diffSelection, selectDiff, focus }}>{children}</Context>;
 }
 
 /** Ziehbare Trennlinie, mit Pfeiltasten bedienbar. */
