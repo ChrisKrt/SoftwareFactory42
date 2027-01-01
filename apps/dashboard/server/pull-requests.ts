@@ -134,8 +134,8 @@ export function decide(pull: PullData, login: string): Pick<PullDetail, 'own' | 
 const MAX_DIFF = 150_000;
 const STATES: Record<PullReview['state'], string> = { freigabe: 'Freigabe', änderungen: 'Änderungen verlangt', kommentar: 'Kommentar', verworfen: 'verworfen' };
 
-/** Was die KI im Chat über einen Pull Request erfährt. */
-export function describePull(pull: PullDetail, lines: DiffLines | null): ContextContent {
+/** Was die KI im Chat über einen Pull Request erfährt. `note` ordnet den Stand ein, wenn es nicht der neueste oder nicht der angezeigte ist. */
+export function describePull(pull: PullDetail, lines: DiffLines | null, note: string | null = null): ContextContent {
   const place = (thread: PullThread) => `${thread.path}${thread.lines ? `, Zeilen ${linesLabel(thread.lines)}` : ' (Stelle inzwischen geändert)'}`;
   let marked: { label: string; text: string } | null = null;
   const file = lines && pull.files.find((entry) => entry.path === lines.path);
@@ -160,6 +160,7 @@ export function describePull(pull: PullDetail, lines: DiffLines | null): Context
     kind: 'pull-request', number: pull.number, marked,
     description: [
       `#${pull.number} ${pull.title} (${pull.state}), ${pull.author}, Branch ${pull.branch} nach ${pull.base}, Stand ${pull.head.slice(0, 8)}`,
+      ...(note ? [note] : []),
       `Commits:\n${pull.commits.map((commit) => `- ${commit.hash.slice(0, 8)} ${commit.subject}`).join('\n')}`,
       `Checks: ${pull.checks.map((check) => `${check.name} ${check.state}${check.required ? ' (Pflicht)' : ''}`).join(', ') || 'keine'}`,
       `Beschreibung:\n${pull.body || 'keine'}`,
@@ -171,10 +172,15 @@ export function describePull(pull: PullDetail, lines: DiffLines | null): Context
   };
 }
 
+/** So viele gelesene Stände bleiben im Speicher. */
+const MAX_SEEN = 20;
+
 /** Review und Merge durch die Person. Prüft die Regeln gegen den frischen Stand, nicht gegen den, den der Browser zeigt. */
 export class PullRequests {
   readonly #store: PullRequestStore;
   readonly #login: () => Promise<string>;
+  /** Zuletzt ausgelieferte Stände je Commit, der älteste zuerst. GitHub liefert Checks und Diff nur zum neuesten. */
+  readonly #seen = new Map<string, PullDetail>();
 
   constructor(store: PullRequestStore, login: () => Promise<string>) {
     this.#store = store;
@@ -187,7 +193,30 @@ export class PullRequests {
 
   async get(number: number): Promise<PullDetail> {
     const [pull, login] = await Promise.all([this.#store.get(number), this.#login()]);
-    return { ...pull, ...decide(pull, login) };
+    const detail = { ...pull, ...decide(pull, login) };
+    this.#keep(detail);
+    return detail;
+  }
+
+  #keep(pull: PullDetail): void {
+    const key = `${pull.number}@${pull.head}`;
+    this.#seen.delete(key);
+    this.#seen.set(key, pull);
+    if (this.#seen.size > MAX_SEEN) this.#seen.delete(this.#seen.keys().next().value!);
+  }
+
+  /** Für den Chat derselbe Stand, den die Seite zeigt, auch wenn inzwischen Commits dazukamen. */
+  async context(number: number, head: string | undefined, lines: DiffLines | null): Promise<ContextContent> {
+    const current = await this.get(number);
+    if (!head || head === current.head) return describePull(current, lines);
+    const newest = current.head.slice(0, 8);
+    const shown = this.#seen.get(`${number}@${head}`);
+    if (shown) {
+      this.#keep(shown);
+      return describePull(shown, lines, `Die Person sieht genau diesen Stand. Inzwischen gibt es den neueren Stand ${newest}, den sie noch nicht geöffnet hat.`);
+    }
+    // Nach einem Neustart fehlt der alte Stand. Die markierten Zeilen könnten im neuen woanders stehen.
+    return describePull(current, null, `Die Person sieht noch den älteren Stand ${head.slice(0, 8)}, der hier nicht mehr vorliegt. Alle Angaben gelten für den neueren Stand ${newest}.${lines ? ` Markiert hatte sie im älteren Stand ${lines.path}, Zeilen ${linesLabel(lines)}.` : ''}`);
   }
 
   async #current(number: number, head: string): Promise<PullDetail> {

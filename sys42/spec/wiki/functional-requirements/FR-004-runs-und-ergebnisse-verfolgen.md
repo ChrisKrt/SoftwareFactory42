@@ -34,6 +34,16 @@ Pull Requests zeigt das Dashboard mit Beschreibung, Änderungen, Checks und Komm
 
 Bei wiederholten unveränderten Findings, fehlendem Fortschritt oder Agent-/Tool-Fehler stoppt die Automation und übergibt Branch und Befunde sichtbar an die verantwortliche Person. Nicht blockierende offene Findings benötigen eine begründete menschliche Akzeptanz.
 
+## Acceptance criteria
+
+```gherkin
+Scenario: Chat und Seite meinen denselben Stand eines Pull Requests
+  Given ein geöffneter Pull Request, zu dem inzwischen ein neuer Commit kam
+  When ich eine Frage dazu stelle, ohne den neuen Stand zu öffnen
+  Then bekommt die KI Diff, Checks und markierte Zeilen des angezeigten Stands
+  And sie erfährt, dass es einen neueren gibt
+```
+
 ## Hierarchy
 
 - **Parent:** see `parent:`.
