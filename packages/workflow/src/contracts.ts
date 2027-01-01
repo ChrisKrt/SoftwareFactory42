@@ -24,6 +24,9 @@ export const testsSchema = z.object({
   tests: z.array(z.object({ criterion: z.string(), file: z.string(), name: z.string().min(1) })),
 });
 
+/** Ohne Planung stellt der Implementierungsagent die fachlichen Fragen, bevor Produktcode entsteht. */
+export const unplannedTestsSchema = testsSchema.extend({ openDecisions: z.array(z.string().min(1)) });
+
 export const implementationSchema = z.object({
   summary: z.string().min(1).max(4000),
   assumptions: z.array(z.string().max(500)),

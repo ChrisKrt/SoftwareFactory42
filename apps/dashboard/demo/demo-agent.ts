@@ -78,7 +78,7 @@ export class DemoAgent implements AgentRuntime {
           { criterion: '#2-AK1', file: 'test/filter.test.js', name: 'zeigt nur Stories mit dem Suchwort' },
           { criterion: '#2-AK2', file: 'test/filter.test.js', name: 'zeigt ohne Treffer eine leere Liste' },
           { criterion: '#3-AK1', file: 'test/filter.test.js', name: 'zeigt nur Stories des gewählten Sprints' },
-        ] };
+        ], openDecisions: [] };
       case 'implementierung': {
         const fixing = task.prompt.includes('Behebe diese Review-Findings');
         if (!fixing) await task.confirmShell('node --check src/filter.js');

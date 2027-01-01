@@ -1,6 +1,6 @@
 import type { Implementation } from './contracts.ts';
 import { LENSES } from './lenses.ts';
-import type { RunState } from './model.ts';
+import type { PlanningMode, RunState } from './model.ts';
 import { specReferences } from './story.ts';
 import type { Assignment } from './prompts.ts';
 
@@ -16,6 +16,10 @@ function bullets(items: readonly string[], empty: string): string {
 export function pullRequestTitle(state: RunState): string {
   return `feat(#${state.feature.number}): ${state.feature.title.replace(/^\[Feature\]\s*/i, '')}`;
 }
+
+const PLANNING: Record<PlanningMode, string> = {
+  'mit-review': 'mit Plan und Planreview', 'ohne-review': 'mit Plan, Planreview übersprungen', ohne: 'Plan und Planreview übersprungen',
+};
 
 /** Inhalte nach Abschnitt 9 des Konzepts. Verweise statt „Closes“, denn Issues schließt die Person. */
 export function pullRequestBody(state: RunState, result: Implementation, assignment: Assignment, changedTests: readonly string[]): string {
@@ -33,6 +37,7 @@ ${line(result.summary)}
 ${state.stories.map((story) => `- Story: #${story.number}`).join('\n')}
 - systems42: ${refs.join(', ') || 'keine Verknüpfung'}
 - Gestartet und verantwortet von: ${state.startedBy}
+- Planung: ${PLANNING[state.planning]}
 
 ## Risiko
 

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { PLANNING_MODES } from '@factory/workflow';
 import { z } from 'zod';
 
 const command = z.array(z.string().min(1)).min(1);
@@ -20,6 +21,8 @@ const configSchema = z.object({
    * mit der Claude API. Zugangsdaten stehen nie hier (runtime.ts).
    */
   agent: z.object({ runtime: z.enum(['copilot', 'copilot-anthropic', 'claude']), model: z.string().min(1) }),
+  /** Voreinstellung beim Start eines Features: `mit-review`, `ohne-review` (nur Plan) oder `ohne` (weder Plan noch Planreview). */
+  planning: z.enum(PLANNING_MODES).default('mit-review'),
   /** Läuft einmal je Worktree, bevor Agenten starten. */
   setupCommand: command.nullable(),
   /** Eine Zeile für die Shell. Läuft in der Sandbox und muss einen JUnit-Bericht nach `{report}` schreiben. */

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { FeatureRun, LOCK_LABEL, OBSOLETE_LABEL, isContentLocked, mayEditLockedContent, permissionsFor, readiness } from '@factory/workflow';
-import type { AgentRuntime, HumanAnswer, IssueType, RunState, Status, Ticket, TicketPermissions } from '@factory/workflow';
+import type { AgentRuntime, HumanAnswer, IssueType, PlanningMode, RunState, Status, Ticket, TicketPermissions } from '@factory/workflow';
 import type { Backlog, PullRequestStatus } from './backlog.ts';
 import type { FactoryConfig } from './config.ts';
 import { GitWorkspace, checkoutState, slug } from './git.ts';
@@ -26,6 +26,8 @@ export interface Overview {
   checkout: CheckoutState;
   notices: string[];
   sprints: string[];
+  /** Voreinstellung beim Start eines Features. */
+  planning: PlanningMode;
   tickets: TicketView[];
 }
 
@@ -87,6 +89,7 @@ export class Factory {
       checkout,
       notices,
       sprints,
+      planning: config.planning,
       tickets: tickets.map((ticket) => ({
         ...ticket,
         permissions: permissionsFor(ticket, login, config.roles),
@@ -165,11 +168,11 @@ export class Factory {
 
   // Feature-Lauf
 
-  async startFeature(number: number): Promise<RunState> {
+  async startFeature(number: number, planning: PlanningMode = this.#options.config.planning): Promise<RunState> {
     if (this.#starting.has(number)) throw new RuleError('Das Feature wird gerade gestartet.');
     this.#starting.add(number);
     try {
-      return await this.#dispatch(number);
+      return await this.#dispatch(number, planning);
     } finally {
       this.#starting.delete(number);
     }
@@ -185,7 +188,7 @@ export class Factory {
     return this.#starting.has(number) || this.#activeFor(number) !== undefined;
   }
 
-  async #dispatch(number: number): Promise<RunState> {
+  async #dispatch(number: number, planning: PlanningMode): Promise<RunState> {
     const blocked = this.#startGuard(number);
     if (blocked) throw new RuleError(blocked);
     const { backlog, config, runtime, submitter, root, worktrees } = this.#options;
@@ -222,6 +225,7 @@ export class Factory {
         stories,
         startedBy: login,
         baseCommit: checkout.commit,
+        planning,
         workspace,
         runtime,
         pullRequests: submitter,
