@@ -1,6 +1,16 @@
 import type { Criterion, Ticket } from './model.ts';
 import { scenariosIn } from './spec-changes.ts';
 
+/** Überschrift aus .github/ISSUE_TEMPLATE/bug.yml. */
+export const VIOLATED_HEADING = 'Verletzt: User Story oder Qualitätsanforderung';
+
+/** Worauf ein Bug verweisen kann. */
+export interface Violable {
+  stories: ReadonlySet<number>;
+  /** IDs der Seiten `QR-*` in der Spezifikation. */
+  qualities: ReadonlySet<string>;
+}
+
 /** Überschriften aus .github/ISSUE_TEMPLATE/user-story.yml. */
 const HEADINGS = {
   persona: 'Persona / Rolle',
@@ -57,6 +67,24 @@ export function readiness(ticket: Pick<Ticket, 'number' | 'body'>): string[] {
     if (!has(/^(When|Wenn)\s/im) || !has(/^(Then|Dann)\s/im)) missing.push(`${criterion.id} braucht When und Then`);
   }
   return missing;
+}
+
+/** Ein Bug verletzt eine User Story oder eine Qualitätsanforderung, sonst fehlt der Maßstab für die Korrektur (CC-002). */
+function bugReadiness(ticket: Pick<Ticket, 'body'>, { stories, qualities }: Violable): string[] {
+  const text = sections(ticket.body).get(VIOLATED_HEADING) ?? '';
+  const numbers = [...new Set([...text.matchAll(/(?:#|\/issues\/)(\d+)\b/g)].map((match) => Number(match[1])))];
+  const ids = [...new Set(text.match(/\bQR-\d{3}\b/g) ?? [])];
+  if (!numbers.length && !ids.length) return [`Abschnitt „${VIOLATED_HEADING}“ nennt weder eine User Story (#Nummer) noch eine Qualitätsanforderung (QR-…)`];
+  return [
+    ...numbers.filter((number) => !stories.has(number)).map((number) => `#${number} ist keine User Story`),
+    ...ids.filter((id) => !qualities.has(id)).map((id) => `${id} gibt es in der Spezifikation nicht`),
+  ];
+}
+
+/** Was einem Ticket zu `Ready` fehlt. Features und Chores haben keine Vorgaben. */
+export function missingFor(ticket: Pick<Ticket, 'number' | 'body' | 'type'>, violable: Violable): string[] {
+  if (ticket.type === 'User Story') return readiness(ticket);
+  return ticket.type === 'Bug' ? bugReadiness(ticket, violable) : [];
 }
 
 /** Verknüpfte IDs der Spezifikation wie `FR-003` oder `QR-001`. */

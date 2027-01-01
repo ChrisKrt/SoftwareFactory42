@@ -63,6 +63,7 @@ Der Server spricht [AG-UI](https://docs.ag-ui.com) unter `POST /api/agui`, Formu
 ## Refinement und Diskussion
 
 - **Refinement** startest du im Ticket mit „Mit KI refinen …“. Die KI fragt nach, was fehlt, und ändert das Ticket. An einem Feature umfasst der Auftrag auch seine Stories. Neue Stories und Chores entstehen nur unter diesem Feature. Den Status änderst nur du.
+- **Bugs** erreichen `Ready` erst, wenn sie unter „Verletzt: User Story oder Qualitätsanforderung“ eine vorhandene User Story (`#48`) oder Qualitätsanforderung (`QR-001`) nennen. Beim Refinement bekommt die KI dafür die Liste aller User Stories.
 - **Diskussion** ist jeder andere Chat. Das Ergebnis entwirft die KI auf Wunsch als Notiz, du prüfst sie und legst sie als Ticket in die Inbox.
 
 Die KI liest in beiden Fällen nur eine saubere Kopie des aktuellen Commits und hat keinen Zugriff auf GitHub. Ihre Vorschläge prüft und schreibt das Dashboard: nur Tickets des Auftrags, nur vor `Doing`, nie über eine zwischenzeitliche Änderung hinweg.
@@ -87,7 +88,7 @@ Review und Merge laufen mit deiner Anmeldung bei `gh`. Die KI im Chat sieht Besc
 Der Feature-Lauf füllt [`feature.md`](../../.github/PULL_REQUEST_TEMPLATE/feature.md) aus, bei englischer Oberfläche `feature.en.md`. Überschriften, Reihenfolge und eigener Text lassen sich dort ändern, die Platzhalter `factory:…` müssen bleiben. Fehlt einer, startet kein Run. `bug.md` und `chore.md` füllst du von Hand, solange es für Bugs und Chores keine Läufe gibt.
 
 - **Kriterien** stehen im Wortlaut der Stories darin.
-- **Spezifikation:** Der Agent ändert betroffene Seiten im selben PR, vor Tests und Code ([DR-006](../../sys42/spec/wiki/decisions/DR-006-spezifikation-im-selben-pull-request.md)). Geänderte und entfernte Szenarien findet die Factory durch Vergleich und stellt sie voran. Änderungen an Fließtext nennt sie nur als geänderte Seite.
+- **Spezifikation:** Der Agent ändert betroffene Seiten im selben PR, vor Tests und Code ([DR-006](../../sys42/spec/wiki/decisions/DR-006-spezifikation-im-selben-pull-request.md)). Akzeptanzkriterien gehören nicht dazu, sie stehen nur in User Stories. Fehlt dort eines, fragt der Agent dich, und du trägst es nach dem Run in der Story nach. Geänderte und entfernte Qualitätsszenarien findet die Factory durch Vergleich und stellt sie voran. Änderungen an Fließtext nennt sie nur als geänderte Seite.
 - **Screenshots** nimmt `screenshotCommand` aus `factory.config.json` nach jeder Umsetzung in der Sandbox auf, hier [`scripts/screenshots.ts`](../../scripts/screenshots.ts) gegen die Demo. Die Bilder liegen auf dem Branch `pr-screenshots` und sind so öffentlich wie das Repository. Löschst du den Branch, fehlen sie in allen PRs. Scheitert die Aufnahme zweimal, öffnet der PR ohne Bild und nennt den Grund.
 - Die Sandbox sieht den Benutzerordner nicht. Deshalb lädt `setupCommand` vor dem ersten Agenten den Browser von Playwright in den Worktree. Misslingt das, läuft der Run ohne Bilder weiter.
 - In der Aufnahme kann ein Feature-Lauf der Demo nichts pushen. Den Zustand nach dem Öffnen des PR zeigt sie deshalb nicht.

@@ -47,6 +47,7 @@ export function planPrompt(assignment: Assignment, previous: string | null, find
     previous ? `Überarbeite diesen Plan:\n${data('plan', previous)}` : '',
     findings.length ? `Bearbeite diese Findings des Planreviews:\n${list(findings)}` : '',
     OPEN_DECISIONS,
+    MISSING_CRITERION,
   ].filter(Boolean).join('\n\n');
 }
 
@@ -58,7 +59,9 @@ export function planReviewPrompt(assignment: Assignment, plan: string): string {
   ].join('\n\n');
 }
 
-const SPECIFICATION_FIRST = `Reihenfolge: erst das Kriterium, dann der Test, dann der Code. Lies sys42/custom/conventions.md, falls vorhanden, und prüfe vor den Tests, was den verknüpften Seiten unter sys42/spec/wiki/ für dieses Feature fehlt: Gherkin-Kriterien, Business-Invarianten, Begriffe. Ergänze es dort direkt, Kriterien als Szenario in einem gherkin-Block unter „## Acceptance criteria“. Ein Kriterium, das schon in einer Story steht, wiederholst du nicht. Jedes neue oder geänderte Kriterium in sys42 braucht ebenfalls einen Test. Ändere oder entferne ein bestehendes Kriterium nur, wenn Ticket oder Entscheidungen der Person das verlangen. Lass status unverändert, setze updated auf heute, neue Seiten haben status: draft und stehen in sys42/spec/index.md. Andere Dateien unter sys42/ sind tabu.`;
+const MISSING_CRITERION = 'Akzeptanzkriterien stehen nur in User Stories auf GitHub, nie auf Seiten der Spezifikation. Fehlt einer Story ein Kriterium, stelle es unter openDecisions zur Entscheidung, mit Nummer der Story und dem vollständigen Scenario im Wortlaut.';
+
+const SPECIFICATION_FIRST = `Reihenfolge: erst das Kriterium, dann der Test, dann der Code. Lies sys42/custom/conventions.md, falls vorhanden, und prüfe vor den Tests, was den verknüpften Seiten unter sys42/spec/wiki/ für dieses Feature fehlt: Business-Invarianten, Begriffe und auf Seiten QR-* messbare Qualitätsszenarien. Ergänze es dort direkt. Ein Qualitätsszenario beginnt mit der Zeile „**Scenario (Q42 quality scenario).** Titel“, darunter je ein Punkt für Source, Stimulus, Environment, Response und Measure. Akzeptanzkriterien stehen nur in User Stories auf GitHub, schreibe sie nie in die Spezifikation. Ein Kriterium, dem die Person unter den Entscheidungen zugestimmt hat, gilt wie eines der Story und braucht einen Test. Jedes neue oder geänderte Qualitätsszenario braucht ebenfalls einen Test. Ändere oder entferne ein bestehendes Szenario nur, wenn Ticket oder Entscheidungen der Person das verlangen. Lass status unverändert, setze updated auf heute, neue Seiten haben status: draft und stehen in sys42/spec/index.md. Andere Dateien unter sys42/ sind tabu.`;
 
 export function testsPrompt(assignment: Assignment, plan: string | null, testCommand: string, problems: readonly string[]): string {
   return [
@@ -67,7 +70,7 @@ export function testsPrompt(assignment: Assignment, plan: string | null, testCom
     'Jedes Kriterium braucht einen eigenen Test mit eindeutigem Namen. Die Tests dürfen fachlich fehlschlagen, müssen aber laufen: Lade noch nicht vorhandene Module erst innerhalb des Tests. Jede Story braucht eigene Testdateien, denn sie wird ein eigener Commit. Nenne als name genau den Testnamen aus dem Code.',
     `Testbefehl: ${testCommand}`,
     context(assignment),
-    plan === null ? `${NO_PLAN} ${OPEN_DECISIONS} Stelle sie, bevor du Tests auf eine Annahme stützt.` : data('plan', plan),
+    plan === null ? `${NO_PLAN} ${OPEN_DECISIONS} ${MISSING_CRITERION} Stelle sie, bevor du Tests auf eine Annahme stützt.` : data('plan', plan),
     problems.length ? `Der letzte Versuch bestand das Test first Gate nicht:\n${data('gate', problems.join('\n'))}` : '',
   ].filter(Boolean).join('\n\n');
 }
@@ -87,7 +90,7 @@ export function implementationPrompt(assignment: Assignment, story: Ticket | nul
     'Zerlege die Arbeit in Tasks und arbeite sie ab, auch mit Subagenten, falls verfügbar.',
     previous ? `Dein Ergebnis aus dem vorherigen Schritt:\n${data('ergebnis', JSON.stringify(previous))}` : '',
     `Unter stories steht ${story ? `genau ein Eintrag für #${story.number}` : 'je geänderter Story ein Eintrag'}: description beschreibt in ein bis drei Sätzen, was die Story insgesamt ändert und warum, tasks nennt die jetzt erledigten Tasks als kurze Titel ohne Nummer. Beides landet im Commit der Story. Schreibe es auf ${LANGUAGE_NAMES[assignment.language]}.`,
-    'Zeigt sich beim Umsetzen eine weitere Lücke in sys42/spec/wiki/, schließe sie dort, samt Test.',
+    'Zeigt sich beim Umsetzen eine weitere Lücke in sys42/spec/wiki/, schließe sie dort, samt Test. Akzeptanzkriterien gehören nicht dorthin.',
     `Aus den übrigen Feldern entsteht die Beschreibung des Pull Requests. Beschreibe darin den gesamten Stand des Features, nicht nur die letzte Korrektur, auf ${LANGUAGE_NAMES[assignment.language]}. Erfinde nichts: Trifft ein Punkt nicht zu, bleibt seine Liste leer.`,
     [
       '- startSteps: Schritte, mit denen eine Person die Anwendung startet und die Kriterien von Hand nachvollzieht.',
@@ -96,7 +99,7 @@ export function implementationPrompt(assignment: Assignment, story: Ticket | nul
       '- technicalChecks: was Tests nicht abdecken und eine Person technisch noch prüfen muss, mit dem Weg dorthin.',
       '- assumptions: jede Annahme, die nicht in Tickets, Spezifikation oder Entscheidungen steht.',
       '- specChanges: je geänderter Seite unter sys42/ der Grund.',
-      '- openSpecGaps: Lücken in sys42, die du nicht ohne Entscheidung der Person schließen kannst.',
+      '- openSpecGaps: Lücken in sys42, die du nicht ohne Entscheidung der Person schließen kannst. Dazu jedes Kriterium, das in einer Story fehlt oder dem die Person in diesem Run zugestimmt hat, mit Nummer der Story, damit sie es dort nachträgt.',
     ].join('\n'),
   ].filter(Boolean).join('\n\n');
 }

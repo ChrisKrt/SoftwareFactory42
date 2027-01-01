@@ -13,7 +13,7 @@ import { Models } from '../server/models.ts';
 import { Providers } from '../server/providers.ts';
 import { Settings } from '../server/settings.ts';
 import { Specification } from '../server/spec.ts';
-import { DEMO_SPEC, DemoAgent } from './demo-agent.ts';
+import { DEMO_REQUIREMENT, DEMO_SPEC, DemoAgent } from './demo-agent.ts';
 import { MemoryBacklog } from './memory-backlog.ts';
 import { MemoryPullRequests } from './memory-pull-requests.ts';
 import { storyBody } from './story-body.ts';
@@ -52,8 +52,10 @@ export async function createDemo(options: { delay: number; sandboxed?: boolean; 
   await writeFile(join(root, 'package.json'), '{ "name": "demo", "type": "module", "private": true }\n');
   const templates = '.github/PULL_REQUEST_TEMPLATE';
   await cp(join(import.meta.dirname, '../../..', templates), join(root, templates), { recursive: true });
-  await mkdir(join(root, dirname(DEMO_SPEC.path)), { recursive: true });
-  await writeFile(join(root, DEMO_SPEC.path), DEMO_SPEC.before);
+  for (const [path, text] of [[DEMO_REQUIREMENT.path, DEMO_REQUIREMENT.text], [DEMO_SPEC.path, DEMO_SPEC.before]] as const) {
+    await mkdir(join(root, dirname(path)), { recursive: true });
+    await writeFile(join(root, path), text);
+  }
   await git(root, ['add', '--all']);
   await git(root, ['commit', '--quiet', '-m', 'chore: Demo anlegen']);
   if (options.sandboxed) {
@@ -84,7 +86,7 @@ Scenario: Suche ohne Treffer
   When ich "Sprint 1" wähle
   Then sehe ich nur Stories aus Sprint 1`) });
   backlog.add({ type: 'User Story', title: '[Story] Suche speichern', parent: 1, body: '### User Story\n\nAls entwickelnde Person möchte ich eine Suche speichern.' });
-  backlog.add({ type: 'Bug', title: 'Lange Titel laufen aus der Karte', status: 'Ready', sprint: 'Sprint 2' });
+  backlog.add({ type: 'Bug', title: 'Lange Titel laufen aus der Karte', status: 'Ready', sprint: 'Sprint 2', body: '### Beobachtetes Verhalten\n\nEin Titel mit 200 Zeichen läuft über den Rand.\n\n### Verletzt: User Story oder Qualitätsanforderung\n\n- #2' });
   backlog.add({ type: 'Chore', title: 'Abhängigkeiten aktualisieren', status: 'Done', open: false });
   backlog.add({ type: null, status: null, title: 'Soll die Suche auch Kommentare finden?', body: 'Kam im Review auf. FR-001 legt den Umfang der Suche nicht fest.' });
 

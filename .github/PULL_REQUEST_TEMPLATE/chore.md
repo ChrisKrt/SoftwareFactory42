@@ -33,7 +33,7 @@ Was stand nicht in Ticket oder Spezifikation und wurde angenommen?
 ## Anpassungen an der Spezifikation
 
 <!-- factory:sys42
-Geänderte Seiten in diesem PR mit Grund: fehlende Gherkin-Kriterien, fehlende Business-Invarianten, Begriffe. Geänderte oder entfernte bestehende Kriterien zuerst, mit vorher und nachher. Danach, was offen bleibt.
+Geänderte Seiten in diesem PR mit Grund: fehlende Qualitätsszenarien, fehlende Business-Invarianten, Begriffe. Geänderte oder entfernte bestehende Szenarien zuerst, mit vorher und nachher. Danach, was offen bleibt.
 -->
 
 ## Nachweise

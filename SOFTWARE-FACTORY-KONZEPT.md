@@ -104,7 +104,8 @@ Entscheidungen zur Umsetzung liegen bei der verantwortlichen entwickelnden Perso
 ### Bug und Chore
 
 - Bugs und Chores werden grundsätzlich nicht wie User Stories zu Features gruppiert; vorbereitende Chores können einem Feature zugeordnet sein.
-- Ein Bug braucht ein neues Akzeptanzkriterium, außer ein bestehendes schlug fehl.
+- Ein Bug verweist auf die verletzte User Story, die verletzte Qualitätsanforderung (`QR-*`) oder beides. Ohne gültigen Verweis wird er nicht `Ready`.
+- Schlug kein bestehendes Kriterium fehl, kommt ein neues hinzu: ein Akzeptanzkriterium an der User Story oder ein messbares Qualitätsszenario an der Qualitätsanforderung. Features haben keine eigenen Akzeptanzkriterien.
 - Ein Chore ändert keine fachliche Logik.
 - Bugs und Chores können eigenständig bearbeitet werden.
 
@@ -220,8 +221,8 @@ Der finale PR wird vom Agenten erst nach Abschluss der internen Review-Schleife 
 - Screenshots mit Erklärung, was sich geändert hat.
 - Was technisch noch zu prüfen ist.
 - Annahmen, die der KI-Agent getroffen hat.
-- Anpassungen an der Spezifikation im selben PR, etwa fehlende Kriterien und Business-Invarianten. Geänderte bestehende Kriterien stehen hervorgehoben voran.
-- Bei Bugs das fehlgeschlagene oder das neue Akzeptanzkriterium.
+- Anpassungen an der Spezifikation im selben PR, etwa fehlende Qualitätsszenarien und Business-Invarianten. Geänderte bestehende Szenarien stehen hervorgehoben voran.
+- Bei Bugs die verletzte User Story oder Qualitätsanforderung und das fehlgeschlagene oder neue Kriterium.
 - Hinweise auf fehlgeschlagene Akzeptanztests oder Abweichungen von den Akzeptanzkriterien.
 - **Most critical change:** wichtigste bzw. kritischste Änderung.
 - Einschätzung des **Blast Radius**: betroffene Bereiche und mögliche Auswirkungen.

@@ -47,6 +47,28 @@ test('führt ein Feature vom Backlog bis zum Pull Request', async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
+test('lässt einen Bug erst mit Zuordnung auf „Ready“', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Neues Ticket' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Typ').selectOption('Bug');
+  await dialog.getByLabel('Titel').fill('Filter vergisst Sprint');
+  await dialog.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  await page.getByRole('main').getByRole('region', { name: 'Backlog' }).getByRole('link', { name: /Filter vergisst Sprint/ }).click();
+  const status = page.getByRole('main').getByRole('combobox', { name: 'Status' });
+  await expect(page.getByText(/nennt weder eine User Story/)).toBeVisible();
+  await expect(status).toBeDisabled();
+  await page.getByRole('button', { name: 'Bearbeiten' }).click();
+  await page.getByLabel('Beschreibung').fill('### Verletzt: User Story oder Qualitätsanforderung\n\n- #3');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByText(/nennt weder eine User Story/)).toBeHidden();
+  await status.selectOption('Ready');
+  await expect(status).toHaveValue('Ready');
+  // Andere Tests zählen die Tickets auf „Ready“.
+  await status.selectOption('Backlog');
+  await expect(status).toHaveValue('Backlog');
+});
+
 test('legt Tickets an, zeigt fehlendes Refinement und die anderen Ansichten', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Neues Ticket' }).click();

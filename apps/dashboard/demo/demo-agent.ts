@@ -47,34 +47,56 @@ const SAFE = `export function search(stories, text) {
 }
 `;
 
-const spec = (limit: string, extra = '') => `---
+const quality = (limit: string, extra = '') => `---
+id: QR-001
+type: quality-requirement
+title: Schnelle Suche
+status: draft
+---
+
+# Schnelle Suche
+
+**Scenario (Q42 quality scenario).** Treffer erscheinen sofort
+
+- **Source.** entwickelnde Person
+- **Stimulus.** sucht nach einem Text
+- **Environment.** Backlog mit 1000 Stories
+- **Response.** die passenden Stories erscheinen
+- **Measure.** ${limit}
+${extra}`;
+
+/** Die Seite der Spezifikation, die der Lauf anpasst: ein geändertes und ein neues Qualitätsszenario. */
+export const DEMO_SPEC = {
+  path: 'sys42/spec/wiki/quality-requirements/QR-001-schnelle-suche.md',
+  before: quality('nach höchstens zwei Sekunden'),
+  after: quality('nach höchstens einer Sekunde', `
+**Scenario (Q42 quality scenario).** Eingaben können die Suche nicht lahmlegen
+
+- **Source.** beliebige Person
+- **Stimulus.** sucht nach Sonderzeichen wie (a+)+$
+- **Environment.** Backlog mit 1000 Stories
+- **Response.** der Text wird wörtlich gesucht
+- **Measure.** nach höchstens einer Sekunde
+`),
+};
+
+/** Anforderung, auf die Tickets und Chat der Demo verweisen. Feature-Seiten haben keine Akzeptanzkriterien. */
+export const DEMO_REQUIREMENT = {
+  path: 'sys42/spec/wiki/functional-requirements/FR-001-backlog-verwalten.md',
+  text: `---
 id: FR-001
+type: functional-requirement
 title: Backlog verwalten
 status: draft
+level: feature
 ---
 
 # Backlog verwalten
 
-## Acceptance criteria
+## Requirement
 
-\`\`\`gherkin
-Scenario: Treffer sind begrenzt
-  Given ein Backlog mit vielen Stories
-  When ich suche
-  Then ${limit}
-${extra}\`\`\`
-`;
-
-/** Die Seite der Spezifikation, die der Lauf anpasst: ein geändertes und ein neues Kriterium. */
-export const DEMO_SPEC = {
-  path: 'sys42/spec/wiki/functional-requirements/FR-001-backlog-verwalten.md',
-  before: spec('sehe ich höchstens zehn Treffer'),
-  after: spec('sehe ich alle Treffer', `
-Scenario: Suche achtet nicht auf Großschreibung
-  Given die Story "Run verfolgen"
-  When ich nach "run" suche
-  Then sehe ich "Run verfolgen"
-`),
+Das Dashboard zeigt alle Stories des Backlogs. Nutzende durchsuchen sie nach Text und filtern sie nach Sprint.
+`,
 };
 
 const CHOICE = {
@@ -186,7 +208,7 @@ export class DemoAgent implements AgentRuntime {
           screenshots: [],
           noScreenshotsReason: 'Die Änderung betrifft nur ein Modul ohne Oberfläche.',
           technicalChecks: ['Verhalten bei mehreren tausend Stories messen.'],
-          specChanges: [{ page: 'FR-001', reason: 'Die Stories verlangen alle Treffer, und die Regel zur Großschreibung fehlte.' }],
+          specChanges: [{ page: 'QR-001', reason: 'Die Person will Treffer nach einer Sekunde, und der Schutz vor teuren Eingaben fehlte.' }],
           openSpecGaps: ['Ob die Suche auch Beschreibungen umfasst, ist nicht festgelegt.'],
           mostCriticalChange: 'src/filter.js: Die Suche verarbeitet freie Eingaben.',
           blastRadius: 'Nur die Liste der Stories.',

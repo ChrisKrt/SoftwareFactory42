@@ -4,7 +4,7 @@ type: crosscutting-concept
 title: Ticketlebenszyklus
 status: draft
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 sources: ["[[SRC-001-software-factory-konzept]]"]
 related: []
 tags: [crosscutting-concept]
@@ -31,3 +31,5 @@ Project-Status: `Backlog`, `Ready`, `Doing`, `In Review`, `Done`. `Ready` verlan
 `Obsolete` ist kein eigener Project-Status: Issue schließen, `obsolete` kennzeichnen und bei Bedarf als neue Story kopieren. Änderungen außerhalb des Dashboards werden erkannt und protokolliert; nicht autorisierte Änderungen werden markiert, nicht still zurückgesetzt.
 
 Jede Story beschreibt möglichst eine UI-Interaktion und enthält Persona, Gherkin-Akzeptanzkriterien, genau zwei Abuse Stories und ein Threat Model. Konkrete Kriterien bleiben in GitHub.
+
+Ein Bug nennt die verletzte User Story, die verletzte Qualitätsanforderung (`QR-*`) oder beides. Ohne gültigen Verweis erreicht er `Ready` nicht. In der Inbox ist die Angabe freiwillig.

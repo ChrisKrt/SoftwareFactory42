@@ -6,18 +6,18 @@
 Was war falsch, was war die Ursache, was ist jetzt anders? Bug und Tasks mit Nummer nennen.
 -->
 
-## Akzeptanzkriterium
+## Verletzt und Kriterium
 
 <!-- factory:kriterium
-Genau eines von beiden:
-- Ein bestehendes Kriterium schlug fehl: im Wortlaut, mit Fundstelle (Story oder Seite der Spezifikation).
-- Kein Kriterium deckte den Fehler ab: das neue Gherkin-Kriterium. Es steht auch in der Spezifikation und hat einen Test, der vor der Korrektur fehlschlug.
+Verletzte User Story (#Nummer), Qualitätsanforderung (QR-…) oder beides. Dazu genau eines:
+- Ein bestehendes Kriterium schlug fehl: im Wortlaut.
+- Kein Kriterium deckte den Fehler ab: das neue. Es steht als Akzeptanzkriterium in der User Story oder als Qualitätsszenario auf der Seite QR-* und hat einen Test, der vor der Korrektur fehlschlug.
 -->
 
 ## Schritte zum Nachvollziehen
 
 <!-- factory:schritte
-Wie startet man die Anwendung, wie zeigte sich der Fehler vorher, und woran sieht man, dass er behoben ist? Im Wortlaut des Akzeptanzkriteriums.
+Wie startet man die Anwendung, wie zeigte sich der Fehler vorher, und woran sieht man, dass er behoben ist? Im Wortlaut des Kriteriums.
 -->
 
 ## Screenshots
@@ -47,7 +47,7 @@ Was stand nicht in Ticket oder Spezifikation und wurde angenommen?
 ## Anpassungen an der Spezifikation
 
 <!-- factory:sys42
-Geänderte Seiten in diesem PR mit Grund: fehlende Gherkin-Kriterien, fehlende Business-Invarianten, Begriffe. Geänderte oder entfernte bestehende Kriterien zuerst, mit vorher und nachher. Danach, was offen bleibt.
+Geänderte Seiten in diesem PR mit Grund: fehlende Qualitätsszenarien, fehlende Business-Invarianten, Begriffe. Geänderte oder entfernte bestehende Szenarien zuerst, mit vorher und nachher. Danach, was offen bleibt.
 -->
 
 ## Nachweise

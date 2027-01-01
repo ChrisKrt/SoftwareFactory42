@@ -24,6 +24,15 @@ export interface SpecHit extends SpecEntry {
 
 const FOLDER = join('sys42', 'spec', 'wiki');
 
+/** IDs aller Qualitätsanforderungen. Ohne Spezifikation gibt es keine. */
+export async function qualityIds(root: string): Promise<Set<string>> {
+  const files = await readdir(join(root, FOLDER, 'quality-requirements')).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  return new Set(files.flatMap((file) => /^(QR-\d{3})\b.*\.md$/.exec(file)?.[1] ?? []));
+}
+
 /** Liest die Markdown-Dateien bei jeder Anfrage neu: Das Repository bleibt die Quelle. */
 export class Specification {
   readonly #root: string;

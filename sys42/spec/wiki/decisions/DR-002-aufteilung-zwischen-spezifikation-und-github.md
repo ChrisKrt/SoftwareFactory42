@@ -37,8 +37,8 @@ Anforderungen und Tickets haben verschiedene Lebenszyklen. Wo wird was geführt,
 Gewählt: **Option 2**, weil Tickets das Repository nicht füllen sollen und mit Commits verknüpfbar sein müssen.
 
 - Epics und Features: Inhalt, Priorität und Release führt die Spezifikation; das Feature-Issue führt den Status und verlinkt die `FR-ID`.
-- User Stories, Bugs und Chores: nur GitHub Issues, keine Draft-Items.
-- Quality Requirements und Constraints: nur Spezifikation.
+- User Stories, Bugs und Chores: nur GitHub Issues, keine Draft-Items. Akzeptanzkriterien stehen nur in User Stories.
+- Quality Requirements und Constraints: nur Spezifikation. Bugs verweisen auf die verletzte User Story oder Quality Requirement.
 - Offene Fragen und Ideen: nur GitHub Issues, zuerst in der Inbox ([[DR-007-inbox-als-tickets-ohne-status]]).
 
 ### Consequences

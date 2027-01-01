@@ -34,28 +34,10 @@ Pull Requests zeigt das Dashboard mit Beschreibung, Änderungen, Checks und Komm
 
 Bei wiederholten unveränderten Findings, fehlendem Fortschritt oder Agent-/Tool-Fehler stoppt die Automation und übergibt Branch und Befunde sichtbar an die verantwortliche Person. Nicht blockierende offene Findings benötigen eine begründete menschliche Akzeptanz.
 
-## Acceptance criteria
-
-```gherkin
-Scenario: Chat und Seite meinen denselben Stand eines Pull Requests
-  Given ein geöffneter Pull Request, zu dem inzwischen ein neuer Commit kam
-  When ich eine Frage dazu stelle, ohne den neuen Stand zu öffnen
-  Then bekommt die KI Diff, Checks und markierte Zeilen des angezeigten Stands
-  And sie erfährt, dass es einen neueren gibt
-```
-
-```gherkin
-Scenario: Pull Request im schmalen Fenster prüfen
-  Given ein 1024 Pixel breites Fenster mit offener Seitenleiste und offenem Chat
-  When ich die Änderungen eines Pull Requests öffne
-  Then ist der Review-Knopf ganz zu sehen
-  And der Diff bleibt mindestens 280 Pixel breit
-```
-
 ## Hierarchy
 
 - **Parent:** see `parent:`.
-- Konkrete Sichten werden als GitHub User Stories spezifiziert.
+- Konkrete Sichten und ihre Akzeptanzkriterien stehen in GitHub User Stories. Zu Pull Requests: [Ticket #48](https://github.com/ChrisKrt/SoftwareFactory42/issues/48).
 
 > [!note] Open points
 > Verfügbarkeit und Aufbewahrung einzelner Run-Ereignisse sind zu klären: [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76).
