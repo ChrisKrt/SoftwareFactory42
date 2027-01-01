@@ -3,7 +3,7 @@
 ## Beschreibung
 
 <!-- factory:beschreibung
-Was ändert sich und warum? Chore und Tasks mit Nummer nennen. Ein Chore ändert keine fachliche Logik.
+Was ändert sich und warum? Den Chore und jede Task mit „Closes #Nummer“ nennen, damit GitHub sie beim Merge schließt. Ein Chore ändert keine fachliche Logik.
 -->
 
 ## Schritte zum Nachvollziehen

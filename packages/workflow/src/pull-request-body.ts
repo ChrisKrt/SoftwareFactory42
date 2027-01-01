@@ -78,7 +78,7 @@ export interface PullRequestInput {
   screenshots: { urls: ReadonlyMap<string, string>; problem: string | null };
 }
 
-/** Füllt die Vorlage des Repositories. Was nicht zutrifft, steht ausdrücklich da. Verweise statt „Closes“, denn Issues schließt die Person. */
+/** Füllt die Vorlage des Repositories. Was nicht zutrifft, steht ausdrücklich da. GitHub schließt Stories und Tasks beim Merge. Das Feature schließt das Dashboard, sobald keine Story mehr offen ist. */
 export function pullRequestBody({ state, result, assignment, template, changedTests, specChanges, screenshots }: PullRequestInput): string {
   const t = TEXTS[assignment.language];
   const refs = [...new Set([assignment.feature, ...assignment.stories].flatMap((ticket) => specReferences(ticket.body)))];
@@ -92,7 +92,7 @@ export function pullRequestBody({ state, result, assignment, template, changedTe
     beschreibung: `${line(result.summary)}
 
 - Feature: #${state.feature.number}
-${state.stories.map((story) => [`- Story: #${story.number}`, ...story.tasks.map((task) => `  - Task: #${task.number} ${line(task.title)}`)].join('\n')).join('\n')}
+${state.stories.map((story) => [`- Story: Closes #${story.number}`, ...story.tasks.map((task) => `  - Task: Closes #${task.number} ${line(task.title)}`)].join('\n')).join('\n')}
 - ${t.spec}: ${refs.join(', ') || t.noRefs}
 - ${t.startedBy}: ${state.startedBy}
 - ${t.plan}: ${t.planning[state.planning]}`,

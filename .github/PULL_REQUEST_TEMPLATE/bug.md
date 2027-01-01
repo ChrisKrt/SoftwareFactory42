@@ -3,7 +3,7 @@
 ## Beschreibung
 
 <!-- factory:beschreibung
-Was war falsch, was war die Ursache, was ist jetzt anders? Bug und Tasks mit Nummer nennen.
+Was war falsch, was war die Ursache, was ist jetzt anders? Den Bug und jede Task mit „Closes #Nummer“ nennen, damit GitHub sie beim Merge schließt.
 -->
 
 ## Verletzt und Kriterium

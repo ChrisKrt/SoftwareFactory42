@@ -54,7 +54,7 @@ export function RunList() {
 }
 
 export function RunPage({ id }: { id: string }) {
-  const { runs, reload } = useShared();
+  const { runs } = useShared();
   const { busy, error, perform } = useAction();
   const [asking, setAsking] = useState(false);
   const run = runs?.find((entry) => entry.id === id);
@@ -89,7 +89,7 @@ export function RunPage({ id }: { id: string }) {
           <p className="small">{t('Der Branch', 'The branch')} <code>{run.branch}</code> {t('liegt unter', 'is checked out at')} <code>{run.worktree}</code>. {t('Ein Neustart beginnt mit einem neuen Branch auf dem aktuellen main.', 'A restart begins with a new branch on the current main.')}</p>
         </section>
       )}
-      {run.pullRequest && <PullRequestPanel feature={run.feature.number} onCompleted={reload} />}
+      {run.pullRequest && <PullRequestPanel feature={run.feature.number} />}
 
       <div className="columns">
         <section className="panel">

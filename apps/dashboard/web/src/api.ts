@@ -79,7 +79,6 @@ export const api = {
   rejectTicket: (number: number, reason: string) => request<object>('POST', `/tickets/${number}/reject`, { reason }),
   obsolete: (number: number, copy: boolean) => request<{ replacement: Ticket | null }>('POST', `/tickets/${number}/obsolete`, { copy }),
   startFeature: (number: number, planning: PlanningMode) => request<RunState>('POST', `/features/${number}/start`, { planning }),
-  completeFeature: (number: number) => request<{ closed: number[]; remaining: number[] }>('POST', `/features/${number}/complete`),
   pullRequest: (number: number) => request<{ pullRequest: PullRequestStatus | null }>('GET', `/features/${number}/pull-request`),
   cancelRun: (id: string) => request<object>('POST', `/runs/${id}/cancel`),
   answer: (run: string, id: string, answer: HumanAnswer) => request<object>('POST', `/runs/${run}/answers/${id}`, answer),
@@ -164,7 +163,9 @@ export function useSharedState(): Shared {
     void reload();
     const onFocus = () => void reload();
     window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    // Merges und Änderungen auf GitHub meldet niemand, deshalb fragt das Dashboard nach.
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') void reload(); }, 45_000);
+    return () => { window.removeEventListener('focus', onFocus); clearInterval(timer); };
   }, [reload]);
 
   useEffect(() => {

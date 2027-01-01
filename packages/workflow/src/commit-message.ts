@@ -56,6 +56,12 @@ export function parseCommit(message: string): { commit: TicketCommit | null; tas
   return { commit, tasks, problems };
 }
 
+/** Issues, die GitHub beim Merge dieses PR schließt. Kommentare und Code zählen dort nicht. */
+export function closedBy(body: string): Set<number> {
+  const text = body.replace(/<!--[\s\S]*?(?:-->|$)/g, '').replace(/^ *(`{3,}|~{3,})[\s\S]*?(?:^ *\1|$(?![\s\S]))/gm, '').replace(/`[^`\n]*`/g, '');
+  return new Set([...text.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)\b/gi)].map(([, number]) => Number(number)));
+}
+
 /** Passt der Commit zu seinem Ticket? */
 export function ticketProblems(commit: TicketCommit, ticket: { title: string; type: string | null }): string[] {
   const problems: string[] = [];

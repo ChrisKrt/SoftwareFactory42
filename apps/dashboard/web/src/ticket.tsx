@@ -199,7 +199,7 @@ function FeaturePanel({ ticket, running }: { ticket: TicketView; running: string
         </>
       )}
       {error && <p className="error" role="alert">{error}</p>}
-      {(ticket.status === 'In Review' || ticket.status === 'Doing') && !running && <PullRequestPanel feature={ticket.number} onCompleted={reload} />}
+      {(ticket.status === 'In Review' || ticket.status === 'Doing') && !running && <PullRequestPanel feature={ticket.number} />}
     </section>
   );
 }

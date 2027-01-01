@@ -8,10 +8,9 @@ const CHECKS = { läuft: t('läuft', 'running'), bestanden: t('bestanden', 'pass
 const STATES: Record<string, string> = { offen: t('offen', 'open'), gemergt: t('gemergt', 'merged'), geschlossen: t('geschlossen', 'closed') };
 
 /** Stand des PR zum Run. Review und Merge liegen im Bereich Pull Requests. */
-export function PullRequestPanel({ feature, onCompleted }: { feature: number; onCompleted(): Promise<void> }) {
+export function PullRequestPanel({ feature }: { feature: number }) {
   const [pull, setPull] = useState<PullRequestStatus | null | undefined>(undefined);
-  const [result, setResult] = useState<string | null>(null);
-  const { busy, error, perform } = useAction();
+  const { error, perform } = useAction();
   const load = useCallback(() => perform(async () => setPull((await api.pullRequest(feature)).pullRequest)), [feature, perform]);
   useEffect(() => {
     void load();
@@ -35,13 +34,7 @@ export function PullRequestPanel({ feature, onCompleted }: { feature: number; on
             {pull.changesRequestedBy.length > 0 && <><dt>{t('Änderungen verlangt', 'Changes requested')}</dt><dd>{pull.changesRequestedBy.join(', ')}</dd></>}
           </dl>
           {pull.state === 'offen' && <p className="small">{t('Öffne ihn, um die Änderungen zu prüfen, freizugeben und zu mergen.', 'Open it to review the changes, approve and merge.')}</p>}
-          {pull.state === 'gemergt' && !result && <button type="button" className="primary" disabled={busy} onClick={() => void perform(async () => {
-            const { closed, remaining } = await api.completeFeature(feature);
-            const list = (numbers: number[]) => numbers.map((number) => `#${number}`).join(', ');
-            setResult(`${t('Geschlossen:', 'Closed:')} ${list(closed) || t('nichts', 'nothing')}.${remaining.length ? ` ${t('Das Feature bleibt offen wegen', 'The feature stays open because of')} ${list(remaining)}.` : ''}`);
-            await onCompleted();
-          })}>{t('Erledigte Tickets schließen', 'Close completed tickets')}</button>}
-          {result && <p role="status">{result}</p>}
+          {pull.state === 'gemergt' && <p className="small">{t('Der Merge hat die verlinkten Stories und Tasks geschlossen. Das Feature folgt von selbst, sobald keine Story mehr offen ist.', 'The merge closed the linked stories and tasks. The feature follows by itself once no story is open.')}</p>}
         </>
       )}
       {error && <p className="error" role="alert">{error}</p>}

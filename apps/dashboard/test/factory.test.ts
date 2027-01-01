@@ -39,7 +39,7 @@ const agree = (request: HumanRequest): HumanAnswer => request.kind === 'shell' ?
 const blocked: AgentRuntime = { name: 'wartet', unavailable: async () => undefined, run: (task) => new Promise((_resolve, reject) => task.signal.addEventListener('abort', () => reject(task.signal.reason))) };
 
 test('läuft vom Backlog bis zum Pull Request und schließt nach dem Merge ab', async () => {
-  const created = await demo();
+  const created = await demo({ watchInterval: 50 });
   const { factory, backlog, origin, root } = created;
   const done = finish(created, agree);
   const started = await factory.startFeature(1);
@@ -64,12 +64,25 @@ test('läuft vom Backlog bis zum Pull Request und schließt nach dem Merge ab', 
   await expect.poll(() => [1, 2, 3].map((number) => backlog.tickets.get(number)!.status)).toEqual(['In Review', 'In Review', 'In Review']);
   await expect.poll(() => [...backlog.tasks.values()].map(({ parent, status }) => [parent, status])).toEqual([[2, 'In Review'], [2, 'In Review'], [3, 'In Review']]);
 
-  await expect(factory.completeFeature(1)).rejects.toThrow('noch nicht gemergt');
-  backlog.pulls[0]!.state = 'gemergt';
-  expect(await factory.completeFeature(1)).toEqual({ closed: [2, 3], remaining: [4] });
+  // Der Merge schließt die verlinkten Stories und Tasks. Story 4 war nicht im Umfang, deshalb bleibt das Feature offen.
+  backlog.merge(backlog.pulls[0]!.number);
+  expect([2, 3].map((number) => backlog.tickets.get(number))).toMatchObject([{ open: false, status: 'Done' }, { open: false, status: 'Done' }]);
   expect([...backlog.tasks.values()].every(({ open, status }) => !open && status === 'Done')).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(backlog.tickets.get(1)).toMatchObject({ open: true, status: 'In Review' });
   await factory.markObsolete(4, false);
-  expect(await factory.completeFeature(1)).toEqual({ closed: [1], remaining: [] });
+  await expect.poll(() => backlog.tickets.get(1)).toMatchObject({ open: false, status: 'Done' });
+});
+
+test('lässt ein Feature ohne gemergten Pull Request offen', async () => {
+  const { backlog } = await demo({ watchInterval: 20 });
+  for (const number of [2, 3, 4]) await backlog.close(number, 'completed');
+  await backlog.setStatus(1, 'In Review');
+  const { number } = await backlog.createPull({ branch: 'feature/1-x', title: 'x', body: '' });
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(backlog.tickets.get(1)).toMatchObject({ open: true, status: 'In Review' });
+  backlog.merge(number);
+  await expect.poll(() => backlog.tickets.get(1)).toMatchObject({ open: false, status: 'Done' });
 });
 
 test('nimmt den Umfang der Planung aus der Konfiguration, die Wahl beim Start geht vor', async () => {

@@ -138,7 +138,6 @@ describe('GitHub', () => {
       { path: 'POST repos/o/r/issues', body: { title: 'Suche bauen', body: '', type: 'Task' } },
       { path: 'POST repos/o/r/issues/2/sub_issues', body: { sub_issue_id: 500 } },
     ]);
-    expect(await backlog.openTasks(2)).toEqual([7]);
     expect((await backlog.list()).map(({ number }) => number)).toEqual([1, 2]);
   });
 

@@ -3,7 +3,7 @@
 ## Description
 
 <!-- factory:beschreibung
-What changes, and why? Name the chore and its tasks by number. A chore does not change business logic.
+What changes, and why? Name the chore and every task as "Closes #number", so that GitHub closes them on merge. A chore does not change business logic.
 -->
 
 ## Steps to reproduce by hand

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { FeatureRun, LENSES, templatePath } from '../src/index.ts';
+import { FeatureRun, LENSES, closedBy, templatePath } from '../src/index.ts';
 import type { AgentTask, HumanAnswer, Language, PlanningMode, Screenshots, StackedCommit, TestReport, Ticket, Workspace } from '../src/index.ts';
 
 const story: Ticket = {
@@ -116,7 +116,8 @@ describe('Feature-Lauf', () => {
     }]);
     expect(pulls[0]!.title).toBe('feat(#1): Suche');
     for (const part of ['#2-AK1', 'Most critical change', 'Blast Radius', 'Risk Score', 'FR-001', 'petra', ...LENSES.map((lens) => lens.title)]) expect(pulls[0]!.body).toContain(part);
-    expect(pulls[0]!.body).not.toMatch(/closes|@team/i);
+    expect([...closedBy(pulls[0]!.body)]).toEqual([2, 101]);
+    expect(pulls[0]!.body).not.toMatch(/@team/i);
   });
 
   const pictured = { ...implementation, screenshots: [{ name: 'suche', title: 'Suche', explanation: 'Vorher kein Feld, jetzt ein Suchfeld.' }] };
@@ -139,6 +140,7 @@ describe('Feature-Lauf', () => {
     expect(section(body, 'Technisch')).toMatch(/Last messen[\s\S]*Design und Komplexität: Altcode/);
     expect(section(body, 'Annahmen')).toContain('- Nur Titel &lt;!-- factory:sys42 -->');
     expect(body).not.toMatch(/<!--|closes #/);
+    expect([...closedBy(body)]).toEqual([2, 101]);
   });
 
   test.each(['de', 'en'] as const)('sagt auf %s ausdrücklich, was nicht zutrifft', async (language) => {

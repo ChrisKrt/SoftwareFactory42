@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { commitMessage, parseCommit, plainTitle, taskProblems, ticketProblems } from '../src/index.ts';
+import { closedBy, commitMessage, parseCommit, plainTitle, taskProblems, ticketProblems } from '../src/index.ts';
 
 const commit = { type: 'feat' as const, ticket: 12, title: '[Story] Stories durchsuchen', description: 'Findet\nStories.', tasks: [{ number: 13, title: 'Suche bauen' }, { number: 14, title: 'Tests ergänzen' }] };
 
@@ -34,6 +34,12 @@ test('vergleicht Commit und Tasks mit ihren Issues', () => {
   const task = { number: 13, title: 'a' };
   expect(taskProblems(task, 12, { title: 'a', type: 'Task', parent: 12 })).toEqual([]);
   expect(taskProblems(task, 12, { title: 'b', type: null, parent: 1 })).toHaveLength(3);
+});
+
+test('erkennt Tickets, die der Merge schließt', () => {
+  expect([...closedBy('- Story: Closes #2\r\n  - Task: closes #3 Titel\nFixes: #4')]).toEqual([2, 3, 4]);
+  expect([...closedBy('- Story: #2\n<!-- Closes #3 -->\n```\nCloses #4\n```\n`Closes #5` encloses #6')]).toEqual([]);
+  expect([...closedBy('```gherkin\nCloses #4\n```\nCloses #7')]).toEqual([7]);
 });
 
 test('entfernt nur das Präfix der Formulare', () => {

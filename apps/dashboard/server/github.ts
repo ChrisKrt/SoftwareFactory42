@@ -172,11 +172,6 @@ export class GitHubBacklog implements Backlog {
     return (await this.#createIssue({ type: TASK_TYPE, title, body: '', parent })).number;
   }
 
-  async openTasks(parent: number): Promise<number[]> {
-    const issues = await this.#api.all<RawIssue>(`${this.#repo}/issues/${parent}/sub_issues`);
-    return issues.filter((issue) => issue.state === 'open' && isTask(issue)).map((issue) => issue.number);
-  }
-
   async create(input: { type: IssueType | null; title: string; body: string; parent: number | null }): Promise<Ticket> {
     const issue = await this.#createIssue(input);
     const status = this.#config.project.number === null || input.type === null ? null : 'Backlog';

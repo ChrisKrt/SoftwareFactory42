@@ -71,6 +71,7 @@ export class Factory {
   readonly #starting = new Set<number>();
   readonly #listeners = new Set<(state: RunState) => void>();
   readonly #timer: NodeJS.Timeout;
+  #closing: Promise<void> | null = null;
   #startGuard: (feature: number) => string | null = () => null;
   readonly #availability = new WeakMap<AgentRuntime, Promise<string | undefined>>();
 
@@ -349,8 +350,22 @@ export class Factory {
   }
 
   async #watch(): Promise<void> {
+    // GitHub nicht erreichbar: Der nächste Durchgang versucht es wieder.
+    this.#closing ??= this.#closeFeatures().catch(() => {}).finally(() => { this.#closing = null; });
     for (const active of this.#runs.values()) {
       if (active.run.active) await this.#checkContent(active).catch((error) => active.run.note(`Story-Änderungen ließen sich nicht prüfen: ${message(error)}`, 'warnung'));
+    }
+  }
+
+  /** Stories und Tasks schließt GitHub beim Merge. Das Feature folgt, sobald keine Story mehr offen ist, auch nach einem Merge auf GitHub. */
+  async #closeFeatures(): Promise<void> {
+    const { backlog } = this.#options;
+    const open = (await backlog.list()).filter((entry) => entry.open);
+    for (const { number, type, status } of open) {
+      if (type !== 'Feature' || status !== 'In Review' || open.some((entry) => entry.parent === number)) continue;
+      if ((await this.pullRequest(number))?.state !== 'gemergt') continue;
+      await backlog.setStatus(number, 'Done');
+      await backlog.close(number, 'completed');
     }
   }
 
@@ -377,28 +392,6 @@ export class Factory {
 
   async pullRequest(feature: number): Promise<PullRequestStatus | null> {
     return this.#options.backlog.pullRequest(`feature/${feature}-`);
-  }
-
-  /** Nach dem Merge von Hand: erledigte Stories und, wenn nichts offen bleibt, das Feature schließen. */
-  async completeFeature(number: number): Promise<{ closed: number[]; remaining: number[] }> {
-    const { backlog } = this.#options;
-    if ((await this.pullRequest(number))?.state !== 'gemergt') throw new RuleError('Der Pull Request ist noch nicht gemergt.');
-    const tickets = await backlog.list();
-    const feature = tickets.find((entry) => entry.number === number && entry.type === 'Feature' && entry.open);
-    if (!feature) throw new RuleError(`#${number} ist kein offenes Feature.`);
-    const open = tickets.filter((entry) => entry.parent === number && entry.open);
-    const done = open.filter((entry) => entry.status === 'In Review');
-    const remaining = open.filter((entry) => entry.status !== 'In Review').map((entry) => entry.number);
-    const closing = remaining.length ? done : [...done, feature];
-    for (const ticket of closing) {
-      for (const task of await backlog.openTasks(ticket.number)) {
-        await backlog.setStatus(task, 'Done');
-        await backlog.close(task, 'completed');
-      }
-      await backlog.setStatus(ticket.number, 'Done');
-      await backlog.close(ticket.number, 'completed');
-    }
-    return { closed: closing.map((entry) => entry.number), remaining };
   }
 
   // Runs

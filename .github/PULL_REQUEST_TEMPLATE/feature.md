@@ -3,7 +3,7 @@
 ## Beschreibung
 
 <!-- factory:beschreibung
-Was ändert sich und warum? Feature, Stories und Tasks mit Nummer nennen.
+Was ändert sich und warum? Feature mit Nummer nennen, jede Story und jede Task mit „Closes #Nummer“, damit GitHub sie beim Merge schließt.
 -->
 
 ## Schritte zum Nachvollziehen

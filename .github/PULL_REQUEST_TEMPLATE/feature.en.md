@@ -3,7 +3,7 @@
 ## Description
 
 <!-- factory:beschreibung
-What changes, and why? Name the feature, stories and tasks by number.
+What changes, and why? Name the feature by number, and every story and task as "Closes #number", so that GitHub closes them on merge.
 -->
 
 ## Steps to reproduce by hand

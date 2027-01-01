@@ -13,6 +13,7 @@ jobs:
     permissions:
       contents: read
       issues: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,8 +22,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/check-commits.ts origin/main "$HEAD"
+      - run: node scripts/check-commits.ts origin/main "$HEAD" "$PULL"
         env:
+          PULL: ${{ github.event.pull_request.number }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           GITHUB_TOKEN: ${{ github.token }}
   test:
