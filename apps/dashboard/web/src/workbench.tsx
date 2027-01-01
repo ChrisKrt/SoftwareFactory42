@@ -9,7 +9,7 @@ export type Area = (typeof AREAS)[number];
 export interface Tab { path: string; vorschau: boolean }
 interface Layout { side: number; chat: number; sideOpen: boolean; chatOpen: boolean }
 
-const narrow = () => window.innerWidth < 900;
+const narrow = () => window.innerWidth <= 1000;
 function stored<T>(key: string, fallback: T): T {
   try { return { ...fallback, ...(JSON.parse(localStorage.getItem(key) ?? '{}') as T) }; } catch { return fallback; }
 }
