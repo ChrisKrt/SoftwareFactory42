@@ -1,8 +1,10 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
 import { CopilotClient, RuntimeConnection, ToolSet } from "@microsoft/copilot-sdk";
-import type { CopilotSession, PermissionRequest } from "@microsoft/copilot-sdk";
+import type { CopilotSession, PermissionRequest, SandboxConfig } from "@microsoft/copilot-sdk";
 import type { AgentResult, AgentRuntime, AgentTask, Phase } from "./contract.ts";
 import { isolate, message, projectInstructions } from "./isolation.ts";
-import { Gate, mayChange, type Action } from "./policy.ts";
+import { Gate, mayChange, protectedPaths, type Action } from "./policy.ts";
 
 export type CopilotAuth =
   /** Claude direkt über die Anthropic API, ohne Copilot-Abo. */
@@ -21,19 +23,57 @@ const CHANGE_TOOLS = [
 const NO_TIMEOUT = 2 ** 31 - 1;
 
 export function toAction(request: PermissionRequest): Action {
+  // Jede Bitte, die Sandbox zu verlassen oder zu lockern, wird abgelehnt.
+  const loosens =
+    ("requestSandboxBypass" in request && request.requestSandboxBypass === true) ||
+    ("requestSandboxPermissive" in request && request.requestSandboxPermissive === true) ||
+    ("sandboxPathGrant" in request && request.sandboxPathGrant !== undefined);
+  if (request.kind === "shell") return { kind: "shell", command: request.fullCommandText, bypassSandbox: loosens };
+  if (loosens) return { kind: "other", name: `${request.kind} ohne Sandbox` };
   switch (request.kind) {
     case "read":
-      return { kind: "read", paths: request.resolvedPath ? [request.path, request.resolvedPath] : [request.path] };
-    case "write":
-      return request.requestSandboxBypass ? { kind: "other", name: "write ohne Sandbox" } : { kind: "write", paths: [request.fileName] };
-    case "shell":
-      return { kind: "shell", command: request.fullCommandText, bypassSandbox: request.requestSandboxBypass };
+      return { kind: "read", paths: defined([request.path, request.resolvedPath]) };
+    case "write": {
+      const edited = (request.fileEdits ?? []).flatMap((edit) => [edit.before?.path, edit.after?.path]);
+      return { kind: "write", paths: defined([request.fileName, request.resolvedPath, ...edited]) };
+    }
     default:
       return { kind: "other", name: request.kind };
   }
 }
 
-async function sandboxProblem(client: CopilotClient): Promise<string | undefined> {
+function defined(paths: (string | undefined)[]): string[] {
+  return [...new Set(paths.filter((file) => file !== undefined))];
+}
+
+/**
+ * Bei einem Git-Worktree liegt das Repository außerhalb. Unter Windows sperrt die Sandbox es ganz,
+ * ohne Leserecht scheitern dort selbst "git status" und "git diff".
+ */
+function repositoryDirectory(worktree: string): string[] {
+  const link = path.join(worktree, ".git");
+  if (!existsSync(link) || statSync(link).isDirectory()) return [];
+  const target = /^gitdir: (.+)$/m.exec(readFileSync(link, "utf8"))?.[1]?.trim();
+  if (target === undefined) return [];
+  const directory = path.resolve(worktree, target);
+  const common = path.join(directory, "commondir");
+  return [existsSync(common) ? path.resolve(directory, readFileSync(common, "utf8").trim()) : directory];
+}
+
+/** Schreiben nur im Worktree, kein Netz, kein Ausweg. */
+export function sandboxFor(worktree: string): SandboxConfig {
+  return {
+    enabled: true,
+    allowBypass: false,
+    userPolicy: {
+      filesystem: { readonlyPaths: [...protectedPaths(worktree), ...repositoryDirectory(worktree)] },
+      network: { allowOutbound: false, allowLocalNetwork: false },
+    },
+  };
+}
+
+/** Grund, warum die Sandbox auf diesem Rechner nicht läuft, sonst undefined. */
+export async function sandboxProblem(client: CopilotClient): Promise<string | undefined> {
   const { supported, reason, capabilities } = await client.rpc.sandbox.getHostSupport();
   if (!supported) return `Die Sandbox ist nicht verfügbar: ${reason ?? "kein Grund genannt"}`;
   const shell = capabilities.find((capability) => capability.name === "shell");
@@ -69,8 +109,7 @@ export class CopilotRuntime implements AgentRuntime {
 
   async run(task: AgentTask): Promise<AgentResult> {
     const gate = new Gate(task);
-    const result = (status: AgentResult["status"], text: string, error?: string): AgentResult =>
-      ({ status, text, denials: gate.denials, ...(error === undefined ? {} : { error }) });
+    const result = gate.result.bind(gate);
     if (task.signal?.aborted) return result("aborted", "");
 
     const isolation = isolate();
@@ -106,7 +145,7 @@ export class CopilotRuntime implements AgentRuntime {
         instructions: { skipCustomInstructions: true },
         ...(content ? { systemMessage: { mode: "append" as const, content } } : {}),
         permissions: {
-          sandbox: { enabled: true, allowBypass: false, userPolicy: { network: { allowOutbound: false, allowLocalNetwork: false } } },
+          sandbox: sandboxFor(task.worktree),
           onRequest: async (request) => {
             const reason = await gate.check(toAction(request), "toolCallId" in request ? request.toolCallId : undefined);
             return reason === undefined ? { kind: "approve-once" } : { kind: "reject", feedback: reason };
