@@ -27,7 +27,7 @@ Führt auf dem Arbeitsplatz Planung, Implementierung und Reviews im Hintergrund 
 
 ## Interfaces
 
-Der Baustein bietet eine eigene, SDK-neutrale Schnittstelle (`AgentRuntime`): Phase, Worktree, Auftrag, Modell und ein Rückruf für Shell-Freigaben hinein, Ergebnis und abgelehnte Aktionen heraus. Dahinter liegen zwei Anbindungen: [[EIF-002-copilot-sdk]] mit Claude als Voreinstellung und [[EIF-003-claude-agent-sdk]]. Kein anderer Baustein ruft ein SDK direkt auf.
+Der Baustein bietet eine eigene, SDK-neutrale Schnittstelle (`AgentRuntime`): Phase, Worktree, Auftrag, Modell und ein Rückruf für Shell-Freigaben hinein, Ergebnis und abgelehnte Aktionen heraus. Dahinter liegen zwei Anbindungen: [[EIF-002-copilot-sdk]] mit dem Copilot-Abo als Voreinstellung und [[EIF-003-claude-agent-sdk]]. Kein anderer Baustein ruft ein SDK direkt auf.
 
 Beide Anbindungen erhalten dieselben Projektregeln: Der Baustein liest `AGENTS.md` aus dem Worktree und gibt sie weiter. Einstellungsdateien des Repositories lädt kein SDK selbst.
 

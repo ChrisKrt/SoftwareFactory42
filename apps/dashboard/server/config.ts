@@ -15,8 +15,11 @@ const configSchema = z.object({
     sprintField: z.string().default('Sprint'),
   }),
   roles: z.object({ productOwners: z.array(z.string()), architectureLeads: z.array(z.string()) }),
-  /** Womit Agenten laufen. Schlüssel stehen nie hier, sondern in der Umgebung (runtime.ts). */
-  agent: z.object({ runtime: z.enum(['copilot', 'claude']), model: z.string().min(1) }),
+  /**
+   * Womit Agenten laufen: `copilot` mit dem Copilot-Abo der angemeldeten Person, `copilot-anthropic` und `claude`
+   * mit der Claude API. Zugangsdaten stehen nie hier (runtime.ts).
+   */
+  agent: z.object({ runtime: z.enum(['copilot', 'copilot-anthropic', 'claude']), model: z.string().min(1) }),
   /** Läuft einmal je Worktree, bevor Agenten starten. */
   setupCommand: command.nullable(),
   /** Eine Zeile für die Shell. Läuft in der Sandbox und muss einen JUnit-Bericht nach `{report}` schreiben. */

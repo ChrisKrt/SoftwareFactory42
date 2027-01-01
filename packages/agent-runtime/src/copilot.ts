@@ -80,6 +80,15 @@ export async function sandboxProblem(client: CopilotClient): Promise<string | un
   return shell?.supported === false ? `Die Sandbox kann keine Shell ausführen: ${shell.reason ?? "kein Grund genannt"}` : undefined;
 }
 
+/** Grund, warum das Konto nicht arbeiten kann, sonst undefined. Fragt GitHub, verbraucht aber kein Kontingent. */
+export async function accountProblem(client: Pick<CopilotClient, "getAuthStatus" | "listModels">, model?: string): Promise<string | undefined> {
+  const { isAuthenticated, statusMessage } = await client.getAuthStatus();
+  if (!isAuthenticated) return `GitHub Copilot nimmt die Anmeldung nicht an: ${statusMessage ?? "kein Grund genannt"}`;
+  const usable = (await client.listModels()).filter((entry) => entry.policy?.state !== "disabled").map((entry) => entry.id);
+  if (model === undefined || usable.includes(model)) return undefined;
+  return `Das Modell ${model} ist für dieses Copilot-Konto nicht verfügbar. Verfügbar: ${usable.join(", ") || "keines"}`;
+}
+
 export class CopilotRuntime implements AgentRuntime {
   readonly id = "copilot";
   readonly #auth: CopilotAuth;
@@ -88,17 +97,19 @@ export class CopilotRuntime implements AgentRuntime {
     this.#auth = auth;
   }
 
-  async unavailable(phase: Phase): Promise<string | undefined> {
-    if (!mayChange(phase)) return undefined;
+  async unavailable(phase: Phase, model?: string): Promise<string | undefined> {
+    const auth = this.#auth;
+    if (!mayChange(phase) && auth.kind !== "github") return undefined;
     const isolation = isolate();
     const client = new CopilotClient({
       mode: "empty",
       runtime: RuntimeConnection.forSpawnedStdio({ baseDirectory: isolation.home, workingDirectory: isolation.home, env: isolation.env }),
-      github: { useLoggedInUser: false },
+      github: { useLoggedInUser: false, ...(auth.kind === "github" ? { token: auth.token } : {}) },
     });
     try {
       await client.start();
-      return await sandboxProblem(client);
+      const problem = mayChange(phase) ? await sandboxProblem(client) : undefined;
+      return problem ?? (auth.kind === "github" ? await accountProblem(client, model) : undefined);
     } catch (error) {
       return message(error);
     } finally {

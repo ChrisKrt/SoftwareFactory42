@@ -113,9 +113,17 @@ describe('Agentenruntime', () => {
     await expect(sdk({ status: 'failed', error: 'kaputt', denials: [{ action: 'write', target: '/etc', reason: 'außerhalb' }] }).run(task)).rejects.toThrow('R: kaputt Abgelehnt: write /etc: außerhalb');
   });
 
-  test('nennt fehlende Schlüssel, statt die Runtime zu wechseln', () => {
-    expect(createRuntime(config, {})).toContain('ANTHROPIC_API_KEY');
-    expect(createRuntime({ ...config, agent: { runtime: 'claude', model: 'm' } }, { COPILOT_GITHUB_TOKEN: 'x' })).toContain('ANTHROPIC_API_KEY');
+  test('läuft über die Anmeldung bei gh, ohne Schlüssel für die Claude API', async () => {
+    const copilot = { ...config, agent: { runtime: 'copilot', model: 'm' } } as const;
+    expect(await createRuntime(copilot, {}, async () => 'gho_x')).toMatchObject({ name: 'Copilot SDK mit m' });
+    expect(await createRuntime(copilot, { COPILOT_GITHUB_TOKEN: 'x' }, async () => { throw new Error('nicht gefragt'); })).toMatchObject({ name: 'Copilot SDK mit m' });
+  });
+
+  test('nennt fehlende Zugangsdaten, statt die Runtime zu wechseln', async () => {
+    const create = (runtime: FactoryConfig['agent']['runtime'], env: NodeJS.ProcessEnv) => createRuntime({ ...config, agent: { runtime, model: 'm' } }, env, async () => undefined);
+    expect(await create('copilot', { ANTHROPIC_API_KEY: 'x' })).toContain('gh auth login');
+    expect(await create('copilot-anthropic', { COPILOT_GITHUB_TOKEN: 'x' })).toContain('ANTHROPIC_API_KEY');
+    expect(await create('claude', { COPILOT_GITHUB_TOKEN: 'x' })).toContain('ANTHROPIC_API_KEY');
   });
 });
 

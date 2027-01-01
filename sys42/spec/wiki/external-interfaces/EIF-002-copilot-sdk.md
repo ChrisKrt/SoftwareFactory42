@@ -24,9 +24,9 @@ flows:
 
 **Zweck.** KI-Unterstützung für Spezifikationsdiskussion und Refinement sowie lokale Ausführung von Planung, Implementierung und Reviews in einer Sandbox (`permissions.sandbox`).
 
-**Datenflüsse.** [[BB-003-lokale-agentenruntime]] übergibt Aufgabe und Kontext und entscheidet über jede Werkzeuganfrage. Mit Claude als Modell gehen Prompts und gelesene Inhalte an die Anthropic API. Die GitHub-gehostete Runtime ist der spätere Cloud-Weg.
+**Datenflüsse.** [[BB-003-lokale-agentenruntime]] übergibt Aufgabe und Kontext und entscheidet über jede Werkzeuganfrage. Prompts und gelesene Inhalte gehen an GitHub Copilot, auch wenn das Modell Claude ist. Nur mit eigenem Anthropic-Schlüssel gehen sie direkt an die Anthropic API. Die GitHub-gehostete Runtime ist der spätere Cloud-Weg.
 
-**Modell und Anmeldung.** Claude über den Anbietertyp `anthropic` mit eigenem API-Schlüssel aus der Umgebung, nie aus dem Repository. Die Copilot-Inferenz ist dabei abgeschaltet (`github.capi.enabled: false`).
+**Modell und Anmeldung.** Voreinstellung sind Modelle aus dem Copilot-Abo der angemeldeten Person, mit dem Token ihrer Anmeldung bei `gh`. Vor einem Run wird geprüft, ob das Konto das gewählte Modell nutzen darf. Wahlweise läuft Claude über den Anbietertyp `anthropic` mit eigenem API-Schlüssel, dann ohne Copilot-Inferenz (`github.capi.enabled: false`). Zugangsdaten kommen nie aus dem Repository und erreichen keine Shell-Befehle.
 
 **Vorgaben.** Paket `@microsoft/copilot-sdk` ab Version 2, falls die Factory TypeScript nutzt. Persönliche Konfiguration wird nicht geladen, und Befehle außerhalb der Sandbox sind verboten (`allowBypass: false`). Unter Windows braucht die Sandbox Windows 11 25H2 mit KB5124010 oder 26H1 mit KB5124006, jeweils oder neuer.
 

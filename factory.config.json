@@ -2,7 +2,7 @@
   "repository": { "owner": "ChrisKrt", "name": "SoftwareFactory42" },
   "project": { "owner": "ChrisKrt", "ownerType": "user", "number": null },
   "roles": { "productOwners": ["ChrisKrt"], "architectureLeads": ["ChrisKrt"] },
-  "agent": { "runtime": "copilot", "model": "claude-opus-5-6" },
+  "agent": { "runtime": "copilot", "model": "claude-sonnet-5.6" },
   "setupCommand": ["npm", "ci", "--ignore-scripts"],
   "testCommand": "node node_modules/vitest/vitest.mjs run --reporter=junit --outputFile={report}",
   "testFilePattern": "(^|/)(test|e2e)/|\\.test\\.[cm]?[jt]sx?$"
