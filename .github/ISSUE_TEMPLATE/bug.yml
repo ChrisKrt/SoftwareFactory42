@@ -1,0 +1,66 @@
+name: Bug
+description: Dokumentiert eine Abweichung vom erwarteten Verhalten
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Nach dem Erstellen: Issue Type auf `Bug` setzen und dem Factory-Project hinzufügen.
+        Verwende Begriffe aus dem systems42-Domänenbegriffsverzeichnis. Akzeptanzkriterien müssen vor Produktcode automatisiert testbar sein.
+
+  - type: textarea
+    id: observed
+    attributes:
+      label: Beobachtetes Verhalten
+      description: Was ist tatsächlich passiert?
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Erwartetes Verhalten
+      description: Was hätte stattdessen passieren sollen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduktionsschritte
+      description: Gib die Schritte und notwendige Eingaben an.
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Umgebung / Version
+      description: Betroffene Version, Browser oder relevante Konfiguration.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Fix-Akzeptanzkriterien
+      description: Formuliere überprüfbare Kriterien, einschließlich einer Regressionserwartung.
+      placeholder: |
+        Scenario: ...
+          Given ...
+          When ...
+          Then ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: systems42_refs
+    attributes:
+      label: Verknüpfte systems42-Anforderungen (optional)
+      description: IDs oder Links zu relevanten Anforderungen.
+    validations:
+      required: false

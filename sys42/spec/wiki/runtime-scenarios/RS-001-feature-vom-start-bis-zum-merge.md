@@ -1,0 +1,45 @@
+---
+id: RS-001
+type: runtime-scenario
+title: Feature vom Start bis zum Merge
+status: draft
+created: 2026-12-31
+updated: 2027-01-01
+sources: ["[[SRC-001-software-factory-konzept]]"]
+related: []
+tags: [runtime-scenario]
+steps:
+  - from: "[[STK-001-verantwortliche-entwickelnde-person]]"
+    to: "[[BB-001-factory-dashboard]]"
+    message: Feature auswählen und starten
+  - from: "[[BB-001-factory-dashboard]]"
+    to: "[[BB-003-lokale-agentenruntime]]"
+    message: Geprüften Kontext und Auftrag übergeben
+  - from: "[[BB-003-lokale-agentenruntime]]"
+    to: "[[BB-001-factory-dashboard]]"
+    message: Phasen und Ergebnis anzeigen
+  - from: "[[STK-001-verantwortliche-entwickelnde-person]]"
+    to: "[[BB-001-factory-dashboard]]"
+    message: Ergebnis prüfen und manuell integrieren
+realizes: ["[[FR-003-feature-delegieren]]", "[[FR-004-runs-und-ergebnisse-verfolgen]]"]
+decisions: []
+state: target
+superseded-by:
+---
+
+# Feature vom Start bis zum Merge
+
+> follows [[arc42]] (section 6)
+
+## Notes
+
+1. Person aktualisiert `main`, wählt Feature und startet den Run; das Dashboard prüft den Checkout und setzt startbereite Arbeit auf `Doing`.
+2. Planungsagent plant; unabhängiger Planreview prüft. Ungeklärte fachliche Entscheidungen gehen an die verantwortliche Person.
+3. Implementierungsagent erstellt und startet ausführbare Tests für alle Akzeptanzkriterien vor Produktcode und implementiert auf einem Feature-Branch.
+4. Elf read-only Reviews laufen parallel, Security zuletzt. Nur der Implementierungsagent behebt Findings; danach beginnt eine vollständige neue Runde.
+5. Bei fehlendem Fortschritt oder Tool-Fehler stoppt die Automation und übergibt Befunde. Ein Security-Blocker verhindert den finalen PR.
+6. Nach erfolgreicher Review-Schleife erstellt der Agent den PR. Die Person prüft, gibt frei und führt den manuellen Rebase-and-merge aus; danach schließt sie erledigte Issues und setzt sie auf `Done`.
+
+Dargestellt ist der lokale Weg. Beim späteren Cloud-Weg übernimmt [[BB-002-github-gehostete-agentenruntime]] dieselben Schritte.
+
+Der Ablauf ist Zielbild, kein Machbarkeitsnachweis: [[ISS-005-machbarkeit-der-lokalen-runtime]], [[ISS-001-machbarkeit-der-github-runtime]].

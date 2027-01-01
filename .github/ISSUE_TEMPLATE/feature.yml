@@ -1,0 +1,38 @@
+name: Feature
+description: Parent-Issue zur Gruppierung zusammengehöriger User Stories
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ein Feature gruppiert User Stories. Der umsetzbare Scope und die Akzeptanzkriterien gehören in die Child-Issues, nicht in ein separates Feature-Spec-Dokument.
+
+        Nach dem Erstellen: Issue Type auf `Feature` setzen, dem Factory-Project hinzufügen und die Child-Stories als Sub-issues verknüpfen.
+
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Gemeinsamer Nutzen
+      description: Welchen nutzbaren Wert liefern die zugehörigen Stories erst gemeinsam?
+      placeholder: Beschreibe das Ergebnis, nicht die einzelnen Story-Akzeptanzkriterien.
+    validations:
+      required: true
+
+  - type: textarea
+    id: systems42_refs
+    attributes:
+      label: Verknüpfte systems42-Anforderungen
+      description: IDs oder Links zu relevanten Anforderungen. Wenn keine zutreffen, schreibe warum.
+      placeholder: |
+        - REQ-...
+    validations:
+      required: true
+
+  - type: textarea
+    id: mockup
+    attributes:
+      label: Mockup oder Design-Referenz (optional)
+      description: Füge bei Bedarf einen GitHub-Anhang oder einen stabilen externen Link ein. Keine großen Mockup-Dateien ins Repository committen.
+      placeholder: Link oder kurze Erläuterung
+    validations:
+      required: false

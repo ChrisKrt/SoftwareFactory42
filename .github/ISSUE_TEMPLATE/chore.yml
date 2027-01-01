@@ -1,0 +1,44 @@
+name: Chore
+description: Technische oder organisatorische Arbeit ohne Änderung fachlicher Logik
+title: "[Chore] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Nach dem Erstellen: Issue Type auf `Chore` setzen und dem Factory-Project hinzufügen.
+        Ein Chore ändert keine fachliche Logik. Falls der Scope fachliches Verhalten ändert, verwende Feature oder Bug.
+
+  - type: textarea
+    id: purpose
+    attributes:
+      label: Zweck
+      description: Welches technische oder organisatorische Problem wird gelöst?
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Umfang und Abgrenzung
+      description: Was wird geändert und was ausdrücklich nicht?
+    validations:
+      required: true
+
+  - type: textarea
+    id: verification
+    attributes:
+      label: Automatisierte Verifikation / Akzeptanzkriterien
+      description: Beschreibe ausführbare Checks und erwartete Ergebnisse. Kriterien müssen vor der Umsetzung automatisiert testbar sein.
+      placeholder: |
+        - Check/Command:
+        - Erwartetes Ergebnis:
+    validations:
+      required: true
+
+  - type: textarea
+    id: systems42_refs
+    attributes:
+      label: Verknüpfte systems42-Anforderungen (optional)
+      description: IDs oder Links zu relevanten Anforderungen.
+    validations:
+      required: false

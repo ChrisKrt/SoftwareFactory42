@@ -1,0 +1,26 @@
+---
+id: CTX-001
+type: context
+title: Systemkontext Factory Dashboard
+status: draft
+created: 2026-12-31
+updated: 2027-01-01
+sources: ["[[SRC-001-software-factory-konzept]]"]
+related: []
+tags: [context]
+kind: business
+diagram: generated
+---
+
+# Systemkontext Factory Dashboard
+
+**Im Scope.** Eigenständiges lokales Dashboard für die tägliche Arbeit an genau einem Factory-GitHub-Project: Backlog, systems42, Refinement, Delegation und Ergebnisübersicht.
+
+**Außerhalb.** GitHub-Organisationsverwaltung und Project-Schema, eigene fachliche Backlog-Datenbank, automatische Merges und eine allgemeine Multi-Tenant-Plattform. Plugin-Architektur und Microfrontends sind keine Factory-Anforderung.
+
+**Schnittstellen.** [[EIF-001-github]] für Project, Issues, Repository, Runs und PRs; [[EIF-002-copilot-sdk]] für lokale KI-Unterstützung. systems42 liegt als Markdown im lokalen Repository; Agenten lesen die Quellen lokal (erster Weg) oder in der Cloud (später).
+
+**Nutzende.** [[STK-001-verantwortliche-entwickelnde-person]].
+
+> [!note] Open points
+> GitHub-Fähigkeiten und Runtime sind zu prüfen: [[ISS-001-machbarkeit-der-github-runtime]], [[ISS-003-github-konfiguration]].

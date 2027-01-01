@@ -1,0 +1,22 @@
+---
+id: QR-001
+type: quality-requirement
+title: Sicherheit und Rechte
+status: draft
+created: 2026-12-31
+updated: 2026-12-31
+sources: ["[[SRC-001-software-factory-konzept]]"]
+related: []
+tags: [quality-requirement]
+dimensions: [secure]
+priority: must
+testable: false
+---
+
+# Sicherheit und Rechte
+
+**Szenario.** Ein Agent arbeitet in Planung, Implementierung oder Review. Issue- und Project-Schreibzugriffe müssen in diesen Phasen technisch verhindert werden; Review-Agenten arbeiten read-only. Fehlende Durchsetzung blockiert das MVP.
+
+**Prüfung.** Pro Phase nachweisen, dass ein unautorisierter Schreibversuch abgewiesen wird; die konkrete Testumgebung ist noch zu bestimmen. Gilt für [[FR-003-feature-delegieren]] und [[CC-003-agentensicherheit-und-nachvollziehbarkeit]].
+
+**Offen.** Weitere messbare Sicherheitsziele: [[ISS-004-messbare-qualitatsziele]]; Runtime-Fähigkeiten: [[ISS-001-machbarkeit-der-github-runtime]].

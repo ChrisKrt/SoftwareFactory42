@@ -1,0 +1,39 @@
+---
+id: FR-002
+type: functional-requirement
+title: Spezifikation nutzen
+status: draft
+created: 2026-12-31
+updated: 2026-12-31
+sources: ["[[SRC-001-software-factory-konzept]]"]
+related: []
+tags: [functional-requirement]
+stereotype: prose
+level: feature
+parent: []
+implemented-by: ["[[BB-001-factory-dashboard]]"]
+priority: Must
+lane: backbone
+order:
+goal: ["[[GOAL-001-vision-software-factory]]"]
+delivery:
+delivery-checked:
+---
+
+# Spezifikation nutzen
+
+## Rationale
+
+Das Team benötigt eine gemeinsame und zugängliche Wissensgrundlage.
+
+## Requirement
+
+Das Dashboard zeigt und durchsucht systems42-Markdown und ermöglicht die Diskussion mit KI über das Copilot SDK. Systemweite Anforderungen, Architektur und Glossar liegen im Repository; Story-Scope und Akzeptanzkriterien bleiben in GitHub Issues.
+
+## Hierarchy
+
+- **Parent:** see `parent:`.
+- Konkrete Interaktionen werden als GitHub User Stories spezifiziert.
+
+> [!note] Open points
+> Einzelheiten der Suche und SDK-Integration sind noch zu spezifizieren.

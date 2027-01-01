@@ -1,0 +1,102 @@
+name: User Story
+description: Rollenbezogenes Child-Issue mit Akzeptanzkriterien und Threat Model
+title: "[Story] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Nach dem Erstellen: Issue Type auf `User Story` setzen, dem Factory-Project hinzufügen und mit dem Parent-Feature verknüpfen.
+
+        Story-Inhalte sind bis `Doing` bearbeitbar. Danach dürfen nur Product Owner oder Architecture Lead sie ändern; eine solche Änderung invalidiert einen laufenden Agenten-Run.
+
+        Verwende die Begriffe aus dem systems42-Domänenbegriffsverzeichnis. Vor Produktcode müssen alle Akzeptanzkriterien durch ausführbare Tests abgedeckt sein.
+
+  - type: input
+    id: persona
+    attributes:
+      label: Persona / Rolle
+      description: Welche Nutzerrolle führt die Interaktion aus?
+      placeholder: z. B. Factory-Entwickler
+    validations:
+      required: true
+
+  - type: textarea
+    id: user_story
+    attributes:
+      label: User Story
+      description: Formuliere den gewünschten Wert aus Sicht der Persona.
+      placeholder: |
+        Als <Persona>
+        möchte ich <Fähigkeit oder Interaktion>
+        damit <Nutzen>
+    validations:
+      required: true
+
+  - type: textarea
+    id: systems42_refs
+    attributes:
+      label: Verknüpfte systems42-Anforderungen
+      description: IDs oder Links zu relevanten Anforderungen. Wenn keine zutreffen, schreibe warum.
+      placeholder: |
+        - REQ-...
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Akzeptanzkriterien (Gherkin)
+      description: Schreibe jedes Kriterium als überprüfbares Szenario. Alle Kriterien müssen automatisiert testbar sein.
+      placeholder: |
+        Scenario: ...
+          Given ...
+          When ...
+          Then ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: abuse_story_1
+    attributes:
+      label: Abuse Story 1
+      description: Erstes konkretes Missbrauchsszenario.
+      placeholder: |
+        Als <Angreifer/Akteur> möchte ich <Missbrauch> erreichen, damit <Auswirkung>.
+    validations:
+      required: true
+
+  - type: textarea
+    id: abuse_story_2
+    attributes:
+      label: Abuse Story 2
+      description: Zweites konkretes Missbrauchsszenario; genau zwei Abuse Stories pro Story.
+      placeholder: |
+        Als <Angreifer/Akteur> möchte ich <Missbrauch> erreichen, damit <Auswirkung>.
+    validations:
+      required: true
+
+  - type: textarea
+    id: threat_model
+    attributes:
+      label: Threat Model
+      description: Nenne Akteure, Schutzgüter, Vertrauensgrenzen, relevante Threats und geplante Maßnahmen.
+      placeholder: |
+        Akteure:
+        Schutzgüter:
+        Vertrauensgrenzen:
+        Threats und Maßnahmen:
+    validations:
+      required: true
+
+  - type: textarea
+    id: security_acceptance
+    attributes:
+      label: Sicherheitsakzeptanzkriterien (optional)
+      description: Ergänzende überprüfbare Sicherheitsbedingungen.
+      placeholder: |
+        Scenario: ...
+          Given ...
+          When ...
+          Then ...
+    validations:
+      required: false
