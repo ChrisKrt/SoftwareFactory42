@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { HttpAgent } from '@ag-ui/client';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, expect, test } from 'vitest';
@@ -53,17 +55,34 @@ test('nimmt beim Start nur einen bekannten Umfang der Planung an', async () => {
   expect([wrong.statusCode, wrong.json().error]).toEqual([400, 'Diesen Umfang der Planung gibt es nicht.']);
   expect(backlog.tickets.get(1)!.status).toBe('Ready');
 });
+const run = (content: string, rest: object = {}) => ({ threadId: randomUUID(), runId: randomUUID(), state: null, tools: [], context: [], forwardedProps: {}, messages: [{ id: '1', role: 'user', content }], ...rest });
 
 test('führt Gespräche über die API und prüft Eingaben', async () => {
   const post = (url: string, payload?: object) => app.inject({ method: 'POST', url, headers, ...(payload ? { payload } : {}) });
-  expect((await post('/api/conversations', { kind: 'diskussion', page: '../x', text: 'x' })).statusCode).toBe(400);
-  expect((await post('/api/conversations', { kind: 'refinement', ticket: 4, text: ' ' })).statusCode).toBe(400);
-  expect((await post('/api/conversations', { kind: 'refinement', ticket: 6, text: 'x' })).json().error).toBe('#6 ist geschlossen.');
-  const started = await post('/api/conversations', { kind: 'diskussion', page: null, text: 'Frage' });
-  const { id } = started.json();
-  await expect.poll(() => conversations.list()[0]!.status).toBe('bereit');
-  expect((await post(`/api/conversations/${id}/messages`, { text: 'Weiter' })).statusCode).toBe(200);
-  expect((await post(`/api/conversations/${id}/end`)).statusCode).toBe(200);
-  expect((await post(`/api/conversations/${id}/messages`, { text: 'Weiter' })).statusCode).toBe(409);
-  expect((await post(`/api/conversations/${id}/loeschen`)).statusCode).toBe(400);
+  const context = (value: unknown) => ({ context: [{ description: 'x', value: JSON.stringify(value) }] });
+  expect((await post('/api/agui', run('x', context({ kind: 'seite', id: '../x', lines: null })))).statusCode).toBe(400);
+  expect((await post('/api/agui', run('x', { context: [{ description: 'x', value: '{' }] }))).statusCode).toBe(400);
+  expect((await post('/api/agui', run('x', { threadId: '../x' }))).statusCode).toBe(400);
+  expect((await post('/api/agui', run(' ', { forwardedProps: { refine: 4 } }))).statusCode).toBe(400);
+  expect((await post('/api/agui', run('x', { forwardedProps: { refine: 6 } }))).json().error).toBe('#6 ist geschlossen.');
+  const input = run('Frage', context({ kind: 'seite', id: 'FR-001', lines: null }));
+  const answered = await post('/api/agui', input);
+  expect(answered.headers['content-type']).toContain('text/event-stream');
+  expect(answered.body).toContain('"RUN_FINISHED"');
+  expect((await app.inject({ url: `/api/agui/${input.threadId}`, headers })).statusCode).toBe(204);
+  expect((await post('/api/agui', { ...input, runId: randomUUID() })).statusCode).toBe(200);
+  expect(conversations.list()[0]!.messages).toHaveLength(4);
+  expect((await post(`/api/conversations/${input.threadId}/end`)).statusCode).toBe(200);
+  expect((await post('/api/agui', input)).statusCode).toBe(409);
+  expect((await post(`/api/conversations/${input.threadId}/loeschen`)).statusCode).toBe(400);
+});
+
+test('spricht AG-UI so, dass der offizielle Client die Antwort samt Formular versteht', async () => {
+  const address = await app.listen({ host: '127.0.0.1', port: 0 });
+  const agent = new HttpAgent({ url: `${address}/api/agui`, headers: { 'x-factory': '1' }, threadId: randomUUID(), initialMessages: [{ id: '1', role: 'user', content: 'Was durchsucht die Suche?' }] });
+  const { newMessages } = await agent.runAgent({});
+  expect(newMessages.find((entry) => entry.role === 'assistant' && entry.content)?.content).toContain('FR-001');
+  expect(newMessages.filter((entry) => entry.role === 'tool').length).toBeGreaterThan(0);
+  expect(newMessages.find((entry) => entry.role === 'activity')).toMatchObject({ activityType: 'a2ui-surface', content: { a2ui_operations: [{ version: '1.0' }] } });
+  expect(agent.state).toMatchObject({ id: agent.threadId, status: 'bereit' });
 });

@@ -13,9 +13,9 @@ test('führt ein Feature vom Backlog bis zum Pull Request', async ({ page }) => 
   page.on('console', (entry) => entry.type() === 'error' && errors.push(entry.text()));
 
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'Ready' }).getByRole('button')).toHaveCount(4);
+  await expect(page.getByRole('region', { name: 'Ready' }).getByRole('link')).toHaveCount(4);
   await accessible(page);
-  await page.getByRole('button', { name: /Stories suchen und filtern/ }).click();
+  await page.getByRole('main').getByRole('link', { name: /Feature #1 Stories suchen und filtern/ }).click();
   await expect(page.getByLabel('Planung')).toHaveValue('mit-review');
   await page.getByLabel('Planung').selectOption('Ohne Plan und Planreview');
   await accessible(page);
@@ -42,30 +42,30 @@ test('führt ein Feature vom Backlog bis zum Pull Request', async ({ page }) => 
   await expect(pull.getByRole('button')).toHaveCount(0);
   await accessible(page);
 
-  await page.getByRole('link', { name: 'Backlog' }).click();
-  await expect(page.getByRole('region', { name: 'In Review' }).getByRole('button')).toHaveCount(3);
+  await page.goto('/#/backlog');
+  await expect(page.getByRole('region', { name: 'In Review' }).getByRole('link')).toHaveCount(3);
   expect(errors).toEqual([]);
 });
 
 test('legt Tickets an, zeigt fehlendes Refinement und die anderen Ansichten', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Neues Ticket' }).click();
-  await page.getByLabel('Titel').fill('Neue Story');
-  await page.getByRole('button', { name: 'Anlegen' }).click();
-  await page.getByRole('region', { name: 'Backlog' }).getByRole('button', { name: /Neue Story/ }).click();
+  await page.getByRole('dialog').getByLabel('Titel').fill('Neue Story');
+  await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  await page.getByRole('main').getByRole('region', { name: 'Backlog' }).getByRole('link', { name: /Neue Story/ }).click();
   await expect(page.getByText('Für „Ready“ fehlt noch:')).toBeVisible();
-  await page.getByRole('button', { name: 'Schließen', exact: true }).click();
+  await page.goto('/#/backlog');
   for (const view of ['Liste', 'Sprint']) {
     await page.getByRole('button', { name: view, exact: true }).click();
-    await expect(page.getByRole('button', { name: /Neue Story/ })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: /Neue Story/ })).toBeVisible();
     await accessible(page);
   }
 });
 
 test('durchsucht die Spezifikation und folgt Verweisen', async ({ page }) => {
   await page.goto('/#/spezifikation');
-  await page.getByRole('searchbox').fill('Story-Kontext');
-  await page.getByRole('link', { name: /FR-003/ }).click();
+  await page.getByLabel('Spezifikation durchsuchen').fill('Story-Kontext');
+  await page.getByRole('navigation', { name: 'Seiten' }).getByRole('link', { name: /FR-003/ }).click();
   await expect(page.getByRole('heading', { name: 'Feature delegieren' })).toBeVisible();
   await accessible(page);
   await page.getByRole('article').getByRole('link', { name: /ISS-005/ }).first().click();

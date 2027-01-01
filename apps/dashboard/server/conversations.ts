@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
-  commitMessage, commitSubject,
-  Conversation, ConversationError, checkChange, discussionPrompt, discussionSchema, familyOf, jsonSchema, notePrompt, noteSchema, refinementProblem, refinementPrompt, refinementSchema, refinementScope,
+  Conversation, ConversationError, checkChange, commitMessage, commitSubject, discussionPrompt, familyOf, jsonSchema, notePrompt, noteSchema, refinementProblem, refinementPrompt, refinementSchema, refinementScope,
 } from '@factory/workflow';
-import type { AgentPhase, AgentRuntime, Answer, ConversationMessage, ConversationState, ConversationTopic, Note, ProposedChange, PullRequestRef, Rejection, Ticket, TicketChange } from '@factory/workflow';
+import type { AgentPhase, AgentRuntime, Answer, ContextContent, ContextRef, ConversationMessage, ConversationState, ConversationTopic, Note, ProposedChange, PullRequestRef, Rejection, Ticket, TicketChange } from '@factory/workflow';
 import type { z } from 'zod';
+import { LiveRun, splitSurfaces } from './agui.ts';
 import type { Backlog } from './backlog.ts';
 import type { FactoryConfig } from './config.ts';
 import type { Factory } from './factory.ts';
@@ -32,7 +32,16 @@ interface Entry {
   /** Feature, für das während des Refinements kein Run starten darf. */
   family: number | null;
   submitting: boolean;
+  live: LiveRun | null;
   work: Promise<void>;
+}
+
+/** Verweis aus der Oberfläche. Titel ergänzt der Server. */
+export type ContextInput = { kind: 'seite'; id: string; lines: { from: number; to: number } | null } | { kind: 'ticket'; number: number };
+
+export interface Said {
+  text: string;
+  context: ContextInput[];
 }
 
 const INBOX = 'sys42/spec/inbox';
@@ -62,39 +71,47 @@ export class Conversations {
     return () => this.#listeners.delete(listener);
   }
 
-  async startRefinement(number: number, text: string): Promise<ConversationState> {
+  has(id: string): boolean {
+    return this.#entries.has(id);
+  }
+
+  /** Die laufende oder letzte Antwort zum Mitlesen. */
+  live(id: string): LiveRun | null {
+    return this.#entry(id).live;
+  }
+
+  async startRefinement(number: number, said: Said, id = randomUUID() as string): Promise<ConversationState> {
     const { backlog, factory } = this.#options;
     const ticket = (await backlog.list()).find((entry) => entry.number === number);
     if (!ticket) throw new ConversationError(`Ticket #${number} gibt es nicht.`);
     const problem = refinementProblem(ticket);
     if (problem) throw new ConversationError(problem);
     const family = familyOf(ticket);
-    return this.#start({ kind: 'refinement', ticket: number, title: ticket.title }, text, family, () => {
+    return this.#start(id, { kind: 'refinement', ticket: number, title: ticket.title }, said, family, () => {
       if (factory.isBusy(family)) throw new ConversationError(`Zu Feature #${family} läuft ein Run. Refinement ist danach wieder möglich.`);
       if (this.#refining(family)) throw new ConversationError('Zu diesem Feature läuft schon ein Refinement. Beende es zuerst.');
     });
   }
 
-  async startDiscussion(pageId: string | null, text: string): Promise<ConversationState> {
-    const page = pageId === null ? null : await this.#options.specification.page(pageId);
-    if (pageId !== null && !page) throw new ConversationError(`Die Seite ${pageId} gibt es nicht.`);
-    return this.#start({ kind: 'diskussion', page: page && { id: page.id, title: page.title } }, text, null, () => {});
+  async startDiscussion(said: Said, id = randomUUID() as string): Promise<ConversationState> {
+    const line = said.text.split('\n')[0]!;
+    return this.#start(id, { kind: 'diskussion', title: line.length > 60 ? `${line.slice(0, 59).trimEnd()}…` : line }, said, null, () => {});
   }
 
-  async #start(topic: ConversationTopic, text: string, family: number | null, check: () => void): Promise<ConversationState> {
+  async #start(id: string, topic: ConversationTopic, said: Said, family: number | null, check: () => void): Promise<ConversationState> {
     const { backlog, root, worktrees, runtime } = this.#options;
     if (typeof runtime === 'string') throw new ConversationError(`Es ist keine Agentenruntime verfügbar: ${runtime}`);
-    const [login, commit] = await Promise.all([backlog.login(), git(root, ['rev-parse', 'HEAD'])]);
-    const id = randomUUID();
+    const [login, commit, context] = await Promise.all([backlog.login(), git(root, ['rev-parse', 'HEAD']), this.#refs(said.context)]);
     const folder = join(worktrees, basename(root), `gespraech-${id.slice(0, 8)}`);
     // Zwischen Prüfung und Eintrag darf nichts warten, sonst könnten Refinement und Run zugleich beginnen.
     if (this.#closed) throw new ConversationError('Das Dashboard wird beendet.');
+    if (this.#entries.has(id)) throw new ConversationError('Dieses Gespräch gibt es schon.');
     check();
     const entry: Entry = {
-      folder, family, submitting: false, work: Promise.resolve(),
+      folder, family, submitting: false, live: null, work: Promise.resolve(),
       conversation: new Conversation({
         id, topic, startedBy: login, commit, agent: runtime.name,
-        respond: (messages, signal) => (topic.kind === 'refinement' ? this.#refine(entry, runtime, topic.ticket, messages, signal) : this.#discuss(entry, runtime, topic.page?.id ?? null, messages, signal)),
+        respond: (messages, signal) => (topic.kind === 'refinement' ? this.#refine(entry, runtime, topic.ticket, messages, signal) : this.#discuss(entry, runtime, messages, signal)),
         onChange: (state) => this.#listeners.forEach((listener) => listener(state)),
       }),
     };
@@ -106,15 +123,15 @@ export class Conversations {
       this.#entries.delete(id);
       throw error;
     }
-    entry.work = entry.conversation.say(text, login);
+    this.#run(entry, () => entry.conversation.say(said.text, login, context));
     return entry.conversation.state;
   }
 
-  async say(id: string, text: string): Promise<void> {
+  async say(id: string, said: Said): Promise<void> {
     const entry = this.#entry(id);
-    const login = await this.#options.backlog.login();
+    const [login, context] = await Promise.all([this.#options.backlog.login(), this.#refs(said.context)]);
     this.#notSubmitting(entry);
-    this.#run(entry, () => entry.conversation.say(text, login));
+    this.#run(entry, () => entry.conversation.say(said.text, login, context));
   }
 
   retry(id: string): void {
@@ -152,23 +169,72 @@ export class Conversations {
   #run(entry: Entry, action: () => Promise<void>): void {
     const { status } = entry.conversation.state;
     if (status !== 'bereit') throw new ConversationError(status === 'beendet' ? 'Das Gespräch ist beendet.' : 'Die KI antwortet noch.');
-    entry.work = action();
+    const live = new LiveRun(entry.conversation.state.id, randomUUID());
+    entry.live = live;
+    entry.work = action().finally(() => live.finish(entry.conversation.state));
   }
 
-  async #ask<T extends z.ZodType>(entry: Entry, runtime: AgentRuntime, phase: AgentPhase, prompt: string, schema: T, signal: AbortSignal): Promise<z.infer<T>> {
+  /** Liest den aktuellen Commit, auch wenn das Gespräch schon länger läuft. */
+  async #refresh({ conversation, folder }: Entry): Promise<void> {
+    const commit = await git(this.#options.root, ['rev-parse', 'HEAD']);
+    if (commit === conversation.state.commit) return;
+    await git(folder, ['checkout', '--quiet', '--detach', commit]);
+    conversation.setCommit(commit);
+  }
+
+  async #ask(entry: Entry, runtime: AgentRuntime, phase: AgentPhase, prompt: string, signal: AbortSignal, schema: z.ZodType | null = null): Promise<unknown> {
+    await this.#refresh(entry);
+    // Ein Abbruch davor erreicht die Runtime nicht mehr, sie liefe sonst ohne Ende.
+    signal.throwIfAborted();
+    const { live } = entry;
     const result = await runtime.run({
       phase,
-      role: phase === 'refinement' ? 'Refinement-Agent' : 'Diskussion der Spezifikation',
+      role: phase === 'refinement' ? 'Refinement-Agent' : 'Chat',
       worktree: entry.folder,
       prompt,
-      outputSchema: jsonSchema(schema),
+      outputSchema: schema && jsonSchema(schema),
       signal,
       confirmShell: async () => false,
+      onEvent: (event) => live?.on(event),
     });
     signal.throwIfAborted();
-    const parsed = schema.safeParse(result);
+    return result;
+  }
+
+  async #askFor<T extends z.ZodType>(entry: Entry, runtime: AgentRuntime, phase: AgentPhase, prompt: string, schema: T, signal: AbortSignal): Promise<z.infer<T>> {
+    const parsed = schema.safeParse(await this.#ask(entry, runtime, phase, prompt, signal, schema));
     if (!parsed.success) throw new Error(`Die Antwort der KI ist unvollständig: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`);
     return parsed.data;
+  }
+
+  // Kontext
+
+  async #refs(context: readonly ContextInput[]): Promise<ContextRef[]> {
+    const { specification, backlog } = this.#options;
+    const tickets = context.some((entry) => entry.kind === 'ticket') ? await backlog.list() : [];
+    return Promise.all(context.map(async (entry): Promise<ContextRef> => {
+      const found = entry.kind === 'seite' ? await specification.page(entry.id) : tickets.find((ticket) => ticket.number === entry.number);
+      if (!found) throw new ConversationError(entry.kind === 'seite' ? `Die Seite ${entry.id} gibt es nicht.` : `Ticket #${entry.number} gibt es nicht.`);
+      return { ...entry, title: found.title };
+    }));
+  }
+
+  /** Was zur letzten Nachricht der Person gehört, im aktuellen Stand. Inzwischen Gelöschtes fällt weg. */
+  async #context(messages: readonly ConversationMessage[]): Promise<ContextContent[]> {
+    const { specification, backlog } = this.#options;
+    const refs = messages.findLast((entry) => entry.from === 'person')?.context ?? [];
+    const tickets = refs.some((ref) => ref.kind === 'ticket') ? await backlog.list() : [];
+    const contents = await Promise.all(refs.map(async (ref): Promise<ContextContent | null> => {
+      if (ref.kind === 'ticket') {
+        const ticket = tickets.find((entry) => entry.number === ref.number);
+        return ticket ? { kind: 'ticket', ticket } : null;
+      }
+      const page = await specification.page(ref.id);
+      if (!page) return null;
+      const text = ref.lines && page.markdown.split('\n').slice(Math.max(0, ref.lines.from - page.firstLine), Math.max(0, ref.lines.to - page.firstLine + 1)).join('\n');
+      return { kind: 'seite', id: page.id, title: page.title, path: page.path, markdown: page.markdown, marked: ref.lines && text ? { ...ref.lines, text } : null };
+    }));
+    return contents.filter((entry) => entry !== null);
   }
 
   // Refinement
@@ -179,7 +245,7 @@ export class Conversations {
     if (!topic) throw new Error(`#${number} gibt es nicht mehr.`);
     const problem = refinementProblem(topic);
     if (problem) throw new Error(problem);
-    const answer = await this.#ask(entry, runtime, 'refinement', refinementPrompt(topic, tickets, messages, this.#options.factory.language), refinementSchema, signal);
+    const answer = await this.#askFor(entry, runtime, 'refinement', refinementPrompt(topic, tickets, messages, await this.#context(messages), this.#options.factory.language), refinementSchema, signal);
     const changes: TicketChange[] = [];
     const rejected: Rejection[] = [];
     const seen = refinementScope(topic, tickets);
@@ -197,7 +263,7 @@ export class Conversations {
         rejected.push({ target, reason: message(error) });
       }
     }
-    return { text: answer.reply, questions: answer.questions, sources: [], changes, rejected };
+    return { text: answer.reply, questions: answer.questions, sources: [], changes, rejected, surfaces: [], steps: entry.live?.steps ?? [] };
   }
 
   /** Prüft gegen den frischen Stand aus GitHub und schreibt dann. null: Der Inhalt ist schon so. */
@@ -218,20 +284,22 @@ export class Conversations {
 
   // Diskussion
 
-  async #discuss(entry: Entry, runtime: AgentRuntime, page: string | null, messages: readonly ConversationMessage[], signal: AbortSignal): Promise<Answer> {
-    const { specification } = this.#options;
-    const answer = await this.#ask(entry, runtime, 'diskussion', discussionPrompt(await this.#page(page), messages, this.#options.factory.language), discussionSchema, signal);
-    const known = new Set((await specification.search('')).map((hit) => hit.id));
-    const sources = [...new Set(answer.sources.map((source) => /[A-Z]+-\d+/.exec(source)?.[0] ?? source))];
+  async #discuss(entry: Entry, runtime: AgentRuntime, messages: readonly ConversationMessage[], signal: AbortSignal): Promise<Answer> {
+    const answer = await this.#ask(entry, runtime, 'diskussion', discussionPrompt(await this.#context(messages), messages, this.#options.factory.language), signal);
+    const { text, surfaces, problems } = splitSurfaces(typeof answer === 'string' ? answer : '');
+    if (!text && !surfaces.length) throw new Error('Die KI hat keine Antwort geliefert.');
+    // Nur Arten, die es in der Spezifikation gibt: „ISO-8601“ ist kein Verweis.
+    const known = new Set((await this.#options.specification.search('')).map((hit) => hit.id));
+    const kinds = new Set([...known].map((id) => id.split('-')[0]));
+    const named = [...new Set([...text.matchAll(/\b([A-Z]+)-\d{3}\b/g)].filter((match) => kinds.has(match[1]!)).map((match) => match[0]))];
     return {
-      text: answer.reply, questions: [], changes: [],
-      sources: sources.filter((source) => known.has(source)),
-      rejected: sources.filter((source) => !known.has(source)).map((source) => ({ target: `Quelle ${source}`, reason: 'Diese Seite gibt es nicht. Prüfe die Aussage selbst.' })),
+      text, questions: [], changes: [], surfaces, steps: entry.live?.steps ?? [],
+      sources: named.filter((source) => known.has(source)),
+      rejected: [
+        ...named.filter((source) => !known.has(source)).map((source) => ({ target: `Quelle ${source}`, reason: 'Diese Seite gibt es nicht. Prüfe die Aussage selbst.' })),
+        ...problems.map((reason) => ({ target: 'Formular der KI', reason: `Es ist ungültig und wird nicht gezeigt. ${reason}` })),
+      ],
     };
-  }
-
-  async #page(id: string | null) {
-    return id === null ? null : this.#options.specification.page(id);
   }
 
   /** Lässt die KI das Ergebnis der Diskussion als Notiz entwerfen. Eingereicht wird sie erst durch die Person. */
@@ -244,7 +312,7 @@ export class Conversations {
     if (messages.at(-1)?.from !== 'ki') throw new ConversationError('Warte zuerst auf eine Antwort der KI.');
     this.#notSubmitting(entry);
     this.#run(entry, () => entry.conversation.work(async (signal) => {
-      entry.conversation.setNote(await this.#ask(entry, runtime, 'diskussion', notePrompt(await this.#page(topic.page?.id ?? null), messages), noteSchema, signal));
+      entry.conversation.setNote(await this.#askFor(entry, runtime, 'diskussion', notePrompt(await this.#context(messages), messages), noteSchema, signal));
     }));
   }
 
@@ -253,7 +321,7 @@ export class Conversations {
     const entry = this.#entry(id);
     const { conversation } = entry;
     this.#notSubmitting(entry);
-    const { status, note: draft, pullRequest, topic } = conversation.state;
+    const { status, note: draft, pullRequest, messages } = conversation.state;
     if (!draft || status !== 'bereit') throw new ConversationError('Es gibt keinen Entwurf, der eingereicht werden kann.');
     if (pullRequest) throw new ConversationError('Die Notiz ist schon eingereicht.');
     entry.submitting = true;
@@ -283,7 +351,8 @@ export class Conversations {
           tasks: [{ number: await backlog.createTask(ticket.number, task), title: task }],
         }));
         await workspace.push();
-        const about = topic.kind === 'diskussion' && topic.page ? ` zu ${topic.page.id} ${topic.page.title}` : '';
+        const pages = [...new Set(messages.flatMap((entry) => entry.context).flatMap((ref) => (ref.kind === 'seite' ? [`${ref.id} ${ref.title}`] : [])))];
+        const about = pages.length ? ` zu ${pages.join(', ')}` : '';
         const created = await submitter.create({
           branch: workspace.branch,
           title: commitSubject(commit),

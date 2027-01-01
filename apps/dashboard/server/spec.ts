@@ -11,6 +11,10 @@ export interface SpecEntry {
 
 export interface SpecPage extends SpecEntry {
   markdown: string;
+  /** Zeile der Datei, in der `markdown` beginnt. */
+  firstLine: number;
+  /** Verweise aus dem Frontmatter, je Feld. */
+  links: { field: string; ids: string[] }[];
 }
 
 export interface SpecHit extends SpecEntry {
@@ -40,7 +44,7 @@ export class Specification {
   async search(query: string): Promise<SpecHit[]> {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const hits: SpecHit[] = [];
-    for (const { markdown, ...entry } of await this.#pages()) {
+    for (const { markdown, firstLine, links, ...entry } of await this.#pages()) {
       const text = `${entry.id} ${entry.title}\n${markdown}`;
       if (!words.every((word) => text.toLowerCase().includes(word))) continue;
       const line = words.length ? markdown.split('\n').find((candidate) => words.some((word) => candidate.toLowerCase().includes(word))) : undefined;
@@ -57,5 +61,10 @@ export class Specification {
 function parse(source: string, path: string): SpecPage {
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(source);
   const field = (name: string) => new RegExp(`^${name}:[ \\t]*(.*)$`, 'm').exec(match?.[1] ?? '')?.[1]?.trim().replace(/^(["'])(.*)\1$/, '$2') ?? '';
-  return { id: field('id'), title: field('title'), type: field('type'), status: field('status'), path, markdown: source.slice(match?.[0].length ?? 0) };
+  const head = match?.[0] ?? '';
+  const links = (match?.[1] ?? '').split(/^(?=[\w-]+:)/m).flatMap((block) => {
+    const ids = [...new Set([...block.matchAll(/\[\[([A-Z]+-\d+)/g)].map((entry) => entry[1]!))];
+    return ids.length ? [{ field: block.slice(0, block.indexOf(':')), ids }] : [];
+  });
+  return { id: field('id'), title: field('title'), type: field('type'), status: field('status'), path, markdown: source.slice(head.length), firstLine: head.split('\n').length, links };
 }

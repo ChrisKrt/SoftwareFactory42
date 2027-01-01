@@ -47,6 +47,38 @@ const SAFE = `export function search(stories, text) {
 }
 `;
 
+const CHOICE = {
+  version: '1.0',
+  createSurface: {
+    surfaceId: 'umfang',
+    components: [
+      { id: 'root', component: 'Column', children: ['wahl', 'grund', 'senden'] },
+      { id: 'wahl', component: 'ChoicePicker', label: 'Was soll die Suche durchsuchen?', variant: 'mutuallyExclusive', options: [{ label: 'Nur offene Tickets', value: 'Nur offene Tickets' }, { label: 'Alle Tickets, auch erledigte', value: 'Alle Tickets' }], value: { '@path': '/wahl' } },
+      { id: 'grund', component: 'TextField', label: 'Begründung', value: { '@path': '/grund' }, variant: 'longText' },
+      { id: 'senden', component: 'Button', variant: 'primary', child: 'text', action: { event: { name: 'entscheiden', userMessage: 'Meine Entscheidung zum Umfang der Suche', context: { Umfang: { '@path': '/wahl' }, Begründung: { '@path': '/grund' } } } } },
+      { id: 'text', component: 'Text', text: 'Entscheidung senden' },
+    ],
+    dataModel: { wahl: ['Nur offene Tickets'], grund: '' },
+  },
+};
+
+const DISCUSSION = `Die Spezifikation verlangt Backlog-, Kanban- und Sprint-Sichten ([[FR-001-backlog-verwalten|FR-001]]), legt den Umfang der Suche aber **nicht fest**. Der Ticketstatus aus [[CC-001]] gibt zwei Möglichkeiten vor:
+
+| Umfang | Vorteil | Nachteil |
+| --- | --- | --- |
+| Nur offene Tickets | kurze Trefferliste | Erledigtes bleibt unsichtbar |
+| Alle Tickets | auch Vergangenes auffindbar | viele alte Treffer |
+
+\`\`\`mermaid
+flowchart LR
+  S[Suchtext] --> F{Ticket offen?}
+  F -- ja --> T[Treffer]
+  F -- nein --> A[ausgeblendet]
+\`\`\`
+
+> [!tip] Empfehlung
+> Durchsuche nur offene Tickets. Erledigte findest du in GitHub.`;
+
 /**
  * Drehbuch statt KI. Dateien, Commits und Testläufe sind echt, nur die Antworten stehen fest.
  * Der Ablauf zeigt je einen Umlauf im Planreview und in der Review-Schleife.
@@ -63,7 +95,29 @@ export class DemoAgent implements AgentRuntime {
     return undefined;
   }
 
+  /** Liest scheinbar Dateien und schreibt den Text stückweise, wie es eine echte KI tut. */
+  async #speak(task: AgentTask, files: string[], text: string): Promise<void> {
+    const pause = (share: number) => wait(this.#delay * share, undefined, { signal: task.signal });
+    for (const [index, path] of files.entries()) {
+      task.onEvent?.({ type: 'tool', id: `w${index}`, name: 'view', input: { path } });
+      await pause(0.4);
+      task.onEvent?.({ type: 'tool-end', id: `w${index}`, ok: true });
+    }
+    task.onEvent?.({ type: 'message' });
+    for (const delta of text.match(/[\s\S]{1,12}/g) ?? []) {
+      task.onEvent?.({ type: 'text', delta });
+      if (this.#delay) await pause(0.02);
+    }
+  }
+
   async run(task: AgentTask): Promise<unknown> {
+    const result = await this.#act(task);
+    if (task.phase === 'refinement') await this.#speak(task, ['sys42/spec/wiki/functional-requirements/FR-001-backlog-verwalten.md'], JSON.stringify(result));
+    if (task.phase === 'diskussion' && typeof result === 'string') await this.#speak(task, ['sys42/spec/index.md', 'sys42/spec/wiki/functional-requirements/FR-001-backlog-verwalten.md', 'sys42/spec/wiki/crosscutting-concepts/CC-001-ticketlebenszyklus.md'], result);
+    return result;
+  }
+
+  async #act(task: AgentTask): Promise<unknown> {
     await wait(this.#delay * (0.5 + Math.random()), undefined, { signal: task.signal });
     const write = async (file: string, content: string) => {
       await mkdir(dirname(join(task.worktree, file)), { recursive: true });
@@ -117,9 +171,10 @@ export class DemoAgent implements AgentRuntime {
               changes: [],
             };
       case 'diskussion':
-        return task.prompt.startsWith('Fasse das Ergebnis')
-          ? { title: 'Suche im Backlog', markdown: '## Entscheidungen\n\n- Die Suche berücksichtigt nur offene Tickets.\n\n## Betroffene Seiten\n\n- FR-001' }
-          : { reply: 'Die Spezifikation verlangt Backlog-, Kanban- und Sprint-Sichten ([[FR-001-backlog-verwalten|FR-001]]), legt den Umfang der Suche aber nicht fest. Ich empfehle, nur offene Tickets zu durchsuchen.', sources: ['FR-001', 'CC-001'] };
+        if (task.prompt.startsWith('Fasse das Ergebnis')) return { title: 'Suche im Backlog', markdown: '## Entscheidungen\n\n- Die Suche berücksichtigt nur offene Tickets.\n\n## Betroffene Seiten\n\n- FR-001' };
+        return task.prompt.includes('Person: Meine Entscheidung')
+          ? 'Verstanden, das halte ich so fest. Betroffen ist [[FR-001]]: Dort fehlt ein Satz zum Umfang der Suche. Soll ich die Entscheidung als Notiz entwerfen? Nutze dafür `/notiz`.'
+          : `${DISCUSSION}\n\n\`\`\`a2ui\n${JSON.stringify(CHOICE)}\n\`\`\``;
       case 'review': {
         const result = { checked: 'Diff, Tests und verknüpfte Stories gelesen.', notChecked: '', findings: [] as unknown[] };
         if (task.role.includes('Security') && task.prompt.includes('new RegExp(')) {
