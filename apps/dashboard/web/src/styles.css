@@ -317,6 +317,7 @@ button.chip[aria-pressed="false"] { color: var(--muted); text-decoration: line-t
 .step .codicon { position: relative; top: 3px; font-size: 14px; }
 .step[data-state="fertig"] .codicon { color: var(--good); }
 .step[data-state="fehler"] .codicon { color: var(--bad); }
+.working { display: flex; align-items: center; gap: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .thinking { color: var(--muted); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.55; } }
 .message-foot { display: flex; align-items: start; justify-content: space-between; gap: 8px; }

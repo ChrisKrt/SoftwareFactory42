@@ -57,7 +57,7 @@ export class LiveRun {
   constructor(threadId: string, runId: string) {
     this.threadId = threadId;
     this.runId = runId;
-    this.#emit({ type: EventType.RUN_STARTED, threadId, runId });
+    this.#emit({ type: EventType.RUN_STARTED, threadId, runId, timestamp: Date.now() });
   }
 
   get done(): boolean {

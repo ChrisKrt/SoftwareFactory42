@@ -56,7 +56,7 @@ export function ChatPanel() {
 }
 
 function Messages({ onRetry }: { onRetry(): void }) {
-  const { conversation, live, send, sending, text, setText } = useChat();
+  const { conversation, live, since, send, sending, text, setText } = useChat();
   const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const top = useRef(0);
@@ -88,7 +88,7 @@ function Messages({ onRetry }: { onRetry(): void }) {
           <Message key={index} message={message} onSend={status === 'bereit' && index === last && !sending ? (value) => void send(value) : null}
             onAdopt={status === 'bereit' && index === last ? (answer) => setText(text ? `${text}\n${answer}` : answer) : null} />
         ))}</ol>
-        {answering && <Live parts={live} />}
+        {answering && <Live parts={live} since={since} />}
         <p className="sr" role="status">{answering ? t('Die KI antwortet.', 'The AI is answering.') : messages[last]?.from === 'ki' ? t('Die Antwort ist fertig.', 'The answer is complete.') : ''}</p>
         {error && <div className="error" role="alert">{error}{messages[last]?.from === 'person' && status === 'bereit' && <button type="button" onClick={onRetry}><Icon name="refresh" /> {t('Erneut versuchen', 'Try again')}</button>}</div>}
         {(note || pullRequest) && (
@@ -147,14 +147,27 @@ function Step({ tool, target, state }: { tool: string; target: string; state: 'l
   return <li className="step" data-state={state}><Icon name={state === 'läuft' ? 'loading' : state === 'fertig' ? 'check' : 'circle-slash'} spin={state === 'läuft'} /><span>{verb} {id ? <a href={`#/spezifikation/${id}`}>{target.split('/').at(-1)}</a> : <code>{target || '…'}</code>}{state === 'fehler' && t(' (abgelehnt oder fehlgeschlagen)', ' (denied or failed)')}</span></li>;
 }
 
-function Live({ parts }: { parts: LivePart[] }) {
+/**
+ * Steht während der ganzen Antwort da. Claude-Modelle liefern über GitHub Copilot längeren Text erst am Ende,
+ * ob die KI gerade denkt oder schreibt, ist bis dahin nicht zu erkennen.
+ */
+function Working({ since }: { since: number | null }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = since === null ? 0 : Math.max(0, Math.floor((now - since) / 1000));
+  return <p className="working"><Icon name="loading" spin /> {t('Arbeitet an der Antwort …', 'Working on the answer …')}{seconds > 0 && <span>{seconds} s</span>}</p>;
+}
+
+function Live({ parts, since }: { parts: LivePart[]; since: number | null }) {
   const { overview } = useShared();
-  const last = parts.at(-1);
   return (
     <div className="message" data-from="ki">
       <p className="author"><Icon name="sparkle" /><strong>{t('KI', 'AI')}</strong> <span>{overview?.runtime.name}</span></p>
       {parts.map((part) => (part.kind === 'text' ? <Markdown key={part.id} text={part.text} unfinished /> : <ul key={part.id} className="steps"><Step {...part} /></ul>))}
-      {(!last || last.kind === 'step') && <p className="thinking">{last ? t('Denkt nach …', 'Thinking …') : t('Startet …', 'Starting …')}</p>}
+      <Working since={since} />
     </div>
   );
 }

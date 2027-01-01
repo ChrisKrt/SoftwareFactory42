@@ -31,6 +31,8 @@ function reduce(parts: LivePart[], event: AGUIEvent): LivePart[] {
 interface Chat {
   conversation: ConversationState | null;
   live: LivePart[];
+  /** Beginn der laufenden Antwort in Millisekunden. */
+  since: number | null;
   text: string;
   setText(text: string): void;
   /** Ticket, dessen Refinement das nächste Absenden beginnt. null: nur fragen. */
@@ -58,6 +60,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const { focus, setLayout } = useWorkbench();
   const [active, setActive] = useState<string | null>(() => localStorage.getItem(KEY));
   const [lives, setLives] = useState<Record<string, LivePart[]>>({});
+  const [starts, setStarts] = useState<Record<string, number>>({});
   const [text, setText] = useState('');
   const [refine, setRefine] = useState<number | null>(null);
   const [pinned, setPinned] = useState<ContextInput[]>([]);
@@ -78,7 +81,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     reading.current.add(id);
     try {
       await read((event) => {
-        if (event.type === 'RUN_STARTED') onStart?.();
+        if (event.type === 'RUN_STARTED') {
+          onStart?.();
+          setStarts((all) => ({ ...all, [id]: event.timestamp ?? Date.now() }));
+        }
         setLives((all) => ({ ...all, [id]: reduce(all[id] ?? [], event) }));
       });
     } finally {
@@ -113,7 +119,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const show = (id: string | null) => { activate(id); setLayout({ chatOpen: true }); };
   return (
     <Context value={{
-      conversation, live: (conversation && lives[conversation.id]) ?? [], text, setText, refine, setRefine, pinned, followEditor, setFollowEditor, context, sending, error, send, show,
+      conversation, live: (conversation && lives[conversation.id]) ?? [], since: (conversation && starts[conversation.id]) ?? null, text, setText, refine, setRefine, pinned, followEditor, setFollowEditor, context, sending, error, send, show,
       togglePin: (ref) => setPinned((current) => (current.some((entry) => samePlace(entry, ref)) ? current.filter((entry) => !samePlace(entry, ref)) : [...current, ref])),
       prepareRefinement: (ticket) => {
         show(null);

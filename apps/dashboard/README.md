@@ -88,6 +88,7 @@ Drei Bereiche zeigen das Repository selbst. Alle lesen nur den letzten Commit, k
 - Eigenständige Läufe für Bugs und Chores, Delegation an die Cloud.
 - Die formale Prüfung der Gates. Sie stehen dafür als reine Funktionen in [`gates.ts`](../../packages/workflow/src/gates.ts).
 - Runs und Gespräche überleben keinen Neustart des Dashboards. Branch, Worktree und PR bleiben erhalten, ebenso geänderte Tickets und eingereichte Notizen.
+- Claude-Modelle liefern über GitHub Copilot längeren Text erst am Ende auf einmal. Die Stücke kommen schon so von GitHub, Werkzeugschritte erscheinen sofort.
 
 ## Tests
 
