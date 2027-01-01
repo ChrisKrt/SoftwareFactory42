@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ISSUE_TYPES } from '@factory/workflow/model';
-import type { IssueType } from '@factory/workflow/model';
+import { ISSUE_TYPES, PLANNING_MODES } from '@factory/workflow/model';
+import type { IssueType, PlanningMode } from '@factory/workflow/model';
 import type { TicketView } from '../../server/factory.ts';
 import { familyOf, refinementProblem } from '@factory/workflow/refinement';
 import { api, useAction, useShared } from './api.ts';
@@ -121,9 +121,15 @@ function Obsolete({ busy, onConfirm }: { busy: boolean; onConfirm(copy: boolean)
   );
 }
 
+const PLANNING_LABEL: Record<PlanningMode, string> = {
+  'mit-review': 'Mit Plan und Planreview', 'ohne-review': 'Mit Plan, ohne Planreview', ohne: 'Ohne Plan und Planreview',
+};
+
 function FeaturePanel({ ticket, running, onOpen, onStarted }: { ticket: TicketView; running: string | null; onOpen(number: number): void; onStarted(): void }) {
   const { overview, reload } = useShared();
   const { busy, error, perform } = useAction();
+  const [chosen, setChosen] = useState<PlanningMode | null>(null);
+  const planning = chosen ?? overview?.planning ?? 'mit-review';
   const children = overview?.tickets.filter((entry) => entry.parent === ticket.number && (entry.open || entry.status === 'Done')) ?? [];
   const ready = children.filter((entry) => entry.open && entry.type === 'User Story' && (entry.status === 'Ready' || entry.status === 'Doing') && entry.missing.length === 0);
   const startable = ticket.open && (ticket.status === 'Ready' || ticket.status === 'Doing');
@@ -143,8 +149,16 @@ function FeaturePanel({ ticket, running, onOpen, onStarted }: { ticket: TicketVi
       ) : <p className="empty">Noch keine Stories verknüpft</p>}
       {running ? <p><a className="button primary" href={`#/laeufe/${running}`}>Laufenden Run ansehen</a></p> : startable && (
         <>
+          <div className="fields">
+            <label>Planung
+              <select value={planning} disabled={busy} onChange={(event) => setChosen(event.target.value as PlanningMode)}>
+                {PLANNING_MODES.map((mode) => <option key={mode} value={mode}>{PLANNING_LABEL[mode]}</option>)}
+              </select>
+            </label>
+          </div>
+          {planning === 'ohne' && <p className="small">Der Implementierungsagent beginnt direkt mit den Tests und stellt dir dort offene fachliche Fragen.</p>}
           <button type="button" className="primary" disabled={busy || blockers.length > 0} onClick={() => void perform(async () => {
-            const run = await api.startFeature(ticket.number);
+            const run = await api.startFeature(ticket.number, planning);
             onStarted();
             window.location.hash = `#/laeufe/${run.id}`;
           })}>{busy ? 'Wird gestartet …' : 'Feature lokal starten'}</button>

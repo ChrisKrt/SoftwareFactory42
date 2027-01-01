@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
-import { implementationSchema, jsonSchema, planReviewSchema, planSchema, reviewSchema, testsSchema } from './contracts.ts';
+import { implementationSchema, jsonSchema, planReviewSchema, planSchema, reviewSchema, testsSchema, unplannedTestsSchema } from './contracts.ts';
 import type { Implementation, RawFinding } from './contracts.ts';
 import { applyTests, fingerprint, noProgress, pullRequestGate, testFirstGate, testsGreenGate } from './gates.ts';
 import type { TestMapping } from './gates.ts';
 import { LENSES, SECURITY_LENS } from './lenses.ts';
 import type { Lens } from './lenses.ts';
-import type { Finding, HumanAnswer, HumanRequest, Outcome, Phase, ReviewRound, RunEvent, RunState, Ticket } from './model.ts';
+import { phasesOf } from './model.ts';
+import type { Finding, HumanAnswer, HumanRequest, Outcome, Phase, PlanningMode, ReviewRound, RunEvent, RunState, Ticket } from './model.ts';
 import type { AgentPhase, AgentRuntime, PullRequestPort, TestReport, Workspace } from './ports.ts';
 import { implementationPrompt, planPrompt, planReviewPrompt, reviewPrompt, testsPrompt } from './prompts.ts';
 import type { Assignment } from './prompts.ts';
@@ -19,6 +20,7 @@ export interface FeatureRunOptions {
   stories: Ticket[];
   startedBy: string;
   baseCommit: string;
+  planning: PlanningMode;
   workspace: Workspace;
   runtime: AgentRuntime;
   pullRequests: PullRequestPort;
@@ -63,7 +65,8 @@ export class FeatureRun {
       baseCommit: options.baseCommit,
       branch: workspace.branch,
       worktree: workspace.path,
-      phase: 'planung',
+      planning: options.planning,
+      phase: phasesOf(options.planning)[0]!,
       outcome: 'läuft',
       reason: null,
       criteria: stories.flatMap(criteriaOf).map((criterion) => ({ ...criterion, test: null, status: null })),
@@ -73,7 +76,7 @@ export class FeatureRun {
       events: [],
       pullRequest: null,
     };
-    this.#assignment = { feature, stories, criteria: this.state.criteria, baseCommit: options.baseCommit };
+    this.#assignment = { feature, stories, criteria: this.state.criteria, baseCommit: options.baseCommit, decisions: [] };
   }
 
   get active(): boolean {
@@ -128,20 +131,26 @@ export class FeatureRun {
 
   // Planung und Planreview
 
-  async #plan(): Promise<string> {
+  /** null: Die Person hat die Planung beim Start übersprungen. */
+  async #plan(): Promise<string | null> {
+    const { planning } = this.state;
+    if (planning === 'ohne') {
+      this.#event('Plan und Planreview sind übersprungen.');
+      return null;
+    }
     let plan: string | null = null;
     let findings: Finding[] = [];
-    const decisions: string[] = [];
     for (;;) {
       this.#phase('planung');
-      const draft = await this.#readOnly(() => this.#agent('planung', 'Planungsagent', planSchema, planPrompt(this.#assignment, plan, findings, decisions)));
+      const draft = await this.#readOnly(() => this.#agent('planung', 'Planungsagent', planSchema, planPrompt(this.#assignment, plan, findings)));
       plan = draft.plan;
       if (draft.openDecisions.length) {
-        for (const question of draft.openDecisions) {
-          const { answer } = await this.#ask({ kind: 'entscheidung', question });
-          if (answer.kind === 'entscheidung') decisions.push(`${question} → ${answer.text.trim()}`);
-        }
+        await this.#decide(draft.openDecisions);
         continue;
+      }
+      if (planning === 'ohne-review') {
+        this.#event('Plan erstellt. Das Planreview ist übersprungen.');
+        return plan;
       }
       this.#phase('planreview');
       const text = plan;
@@ -157,16 +166,26 @@ export class FeatureRun {
     }
   }
 
+  async #decide(questions: readonly string[]): Promise<void> {
+    for (const question of questions) {
+      const { answer } = await this.#ask({ kind: 'entscheidung', question });
+      if (answer.kind === 'entscheidung') this.#assignment.decisions.push(`${question} → ${answer.text.trim()}`);
+    }
+  }
+
   // Test first
 
-  async #writeTests(plan: string): Promise<TestMapping[]> {
+  async #writeTests(plan: string | null): Promise<TestMapping[]> {
     const { workspace } = this.#options;
     let problems: string[] = [];
     let output = '';
     this.#phase('tests');
     const before = await workspace.head();
     for (;;) {
-      const { tests } = await this.#agent('tests', 'Implementierungsagent: Tests', testsSchema, testsPrompt(this.#assignment, plan, workspace.testCommand, withOutput(problems, output)));
+      const prompt = testsPrompt(this.#assignment, plan, workspace.testCommand, withOutput(problems, output));
+      const { tests, openDecisions } = plan === null
+        ? await this.#agent('tests', 'Implementierungsagent: Tests', unplannedTestsSchema, prompt)
+        : { ...await this.#agent('tests', 'Implementierungsagent: Tests', testsSchema, prompt), openDecisions: [] };
       const changed = await workspace.changedFiles(before);
       // Produktcode vor dem Gate wird gar nicht erst ausgeführt.
       const early = changed.filter((file) => !workspace.isTestFile(file)).map((file) => `Produktcode vor den Tests geändert: ${file}`);
@@ -174,6 +193,10 @@ export class FeatureRun {
         if (sameReasons(problems, early)) throw handoff(`Test first Gate nicht bestanden. ${early.join(' ')}`);
         this.#event(`Test first Gate noch geschlossen: ${early.join(' ')}`, 'warnung');
         problems = early;
+        continue;
+      }
+      if (openDecisions.length) {
+        await this.#decide(openDecisions);
         continue;
       }
       const report = await this.#runTests();
@@ -193,7 +216,7 @@ export class FeatureRun {
 
   // Implementierung und Review-Schleife
 
-  async #implementAndReview(plan: string, mapping: TestMapping[]): Promise<{ result: Implementation; report: TestReport }> {
+  async #implementAndReview(plan: string | null, mapping: TestMapping[]): Promise<{ result: Implementation; report: TestReport }> {
     let toFix: Finding[] = [];
     for (;;) {
       const { result, report } = await this.#implement(plan, mapping, toFix);
@@ -218,7 +241,7 @@ export class FeatureRun {
     }
   }
 
-  async #implement(plan: string, mapping: TestMapping[], findings: Finding[]): Promise<{ result: Implementation; report: TestReport }> {
+  async #implement(plan: string | null, mapping: TestMapping[], findings: Finding[]): Promise<{ result: Implementation; report: TestReport }> {
     const { workspace } = this.#options;
     this.#phase('implementierung');
     let problems: string[] = [];

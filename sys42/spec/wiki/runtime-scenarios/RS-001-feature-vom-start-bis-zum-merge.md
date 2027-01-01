@@ -34,7 +34,7 @@ superseded-by:
 ## Notes
 
 1. Person aktualisiert `main`, wählt Feature und startet den Run; das Dashboard prüft den Checkout und setzt startbereite Arbeit auf `Doing`.
-2. Planungsagent plant; unabhängiger Planreview prüft. Ungeklärte fachliche Entscheidungen gehen an die verantwortliche Person.
+2. Planungsagent plant; unabhängiger Planreview prüft. Ungeklärte fachliche Entscheidungen gehen an die verantwortliche Person. Die Person kann beim Start nur das Planreview oder die ganze Planung überspringen. Ohne Plan stellt der Implementierungsagent diese Fragen, bevor er Tests schreibt; Schritte 3 bis 6 gelten unverändert.
 3. Implementierungsagent erstellt und startet ausführbare Tests für alle Akzeptanzkriterien vor Produktcode und implementiert auf einem Feature-Branch.
 4. Elf read-only Reviews laufen parallel, Security zuletzt. Nur der Implementierungsagent behebt Findings; danach beginnt eine vollständige neue Runde.
 5. Bei fehlendem Fortschritt oder Tool-Fehler stoppt die Automation und übergibt Befunde. Ein Security-Blocker verhindert den finalen PR.

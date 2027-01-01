@@ -63,6 +63,14 @@ test('läuft vom Backlog bis zum Pull Request und schließt nach dem Merge ab', 
   expect(await factory.completeFeature(1)).toEqual({ closed: [1], remaining: [] });
 });
 
+test('nimmt den Umfang der Planung aus der Konfiguration, die Wahl beim Start geht vor', async () => {
+  const first = await demo({ runtime: blocked });
+  expect((await first.factory.overview()).planning).toBe('mit-review');
+  expect(await first.factory.startFeature(1)).toMatchObject({ planning: 'mit-review', phase: 'planung' });
+  const second = await demo({ runtime: blocked });
+  expect(await second.factory.startFeature(1, 'ohne')).toMatchObject({ planning: 'ohne', phase: 'tests' });
+});
+
 test('blockiert den Start bei schmutzigem oder veraltetem Checkout', async () => {
   const { factory, backlog, root } = await demo();
   await writeFile(join(root, 'neu.txt'), 'x');

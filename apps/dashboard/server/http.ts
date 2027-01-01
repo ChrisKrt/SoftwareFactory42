@@ -1,6 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, relative, sep } from 'node:path';
-import { AnswerError, ConversationError, ISSUE_TYPES, STATUSES } from '@factory/workflow';
+import { AnswerError, ConversationError, ISSUE_TYPES, PLANNING_MODES, STATUSES } from '@factory/workflow';
 import type { RunState } from '@factory/workflow';
 import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
@@ -21,6 +21,7 @@ const change = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('assignees'), assignees: z.array(z.string().regex(/^[a-zA-Z0-9-]+$/, 'Ungültiger GitHub-Name.')).max(10) }),
   z.object({ kind: z.literal('content'), title, body }),
 ]);
+const start = z.object({ planning: z.enum(PLANNING_MODES, 'Diesen Umfang der Planung gibt es nicht.').optional() });
 const answer = z.union([
   z.object({ kind: z.literal('shell'), allow: z.boolean() }),
   z.object({ kind: z.literal('entscheidung'), text: z.string().max(4000) }),
@@ -81,7 +82,7 @@ export async function createServer(factory: Factory, specification: Specificatio
   app.post<WithNumber>('/api/tickets/:number/obsolete', async (request) => ({
     replacement: await factory.markObsolete(number.parse(request.params.number), z.object({ copy: z.boolean() }).parse(request.body).copy),
   }));
-  app.post<WithNumber>('/api/features/:number/start', (request) => factory.startFeature(number.parse(request.params.number)));
+  app.post<WithNumber>('/api/features/:number/start', (request) => factory.startFeature(number.parse(request.params.number), start.parse(request.body ?? {}).planning));
   app.post<WithNumber>('/api/features/:number/complete', (request) => factory.completeFeature(number.parse(request.params.number)));
   app.get<WithNumber>('/api/features/:number/pull-request', async (request) => ({ pullRequest: await factory.pullRequest(number.parse(request.params.number)) }));
 

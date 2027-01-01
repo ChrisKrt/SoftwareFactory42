@@ -59,6 +59,15 @@ export interface AcceptedFinding {
 export const PHASES = ['planung', 'planreview', 'tests', 'implementierung', 'review', 'pull-request'] as const;
 export type Phase = (typeof PHASES)[number];
 
+/** Umfang der Planung eines Runs. Ein Planreview ohne Plan gibt es nicht. */
+export const PLANNING_MODES = ['mit-review', 'ohne-review', 'ohne'] as const;
+export type PlanningMode = (typeof PLANNING_MODES)[number];
+
+/** Die Phasen, die ein Run mit diesem Planungsumfang durchläuft. */
+export function phasesOf(planning: PlanningMode): Phase[] {
+  return PHASES.filter((phase) => (phase === 'planung' ? planning !== 'ohne' : phase === 'planreview' ? planning === 'mit-review' : true));
+}
+
 export type Outcome = 'läuft' | 'pr-offen' | 'übergeben' | 'ungültig' | 'abgebrochen';
 
 export type TestStatus = 'bestanden' | 'fehlgeschlagen' | 'nicht ausführbar';
@@ -113,6 +122,7 @@ export interface RunState {
   baseCommit: string;
   branch: string;
   worktree: string;
+  planning: PlanningMode;
   phase: Phase;
   outcome: Outcome;
   reason: string | null;

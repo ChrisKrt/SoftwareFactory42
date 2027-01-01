@@ -1,5 +1,5 @@
 import { createContext, use, useCallback, useEffect, useRef, useState } from 'react';
-import type { ConversationState, HumanAnswer, Note, PullRequestRef, RunState, Ticket } from '@factory/workflow';
+import type { ConversationState, HumanAnswer, Note, PlanningMode, PullRequestRef, RunState, Ticket } from '@factory/workflow';
 import type { Overview } from '../../server/factory.ts';
 import type { PullRequestStatus } from '../../server/backlog.ts';
 import type { SpecHit, SpecPage } from '../../server/spec.ts';
@@ -26,7 +26,7 @@ export const api = {
   createTicket: (ticket: { type: string; title: string; body: string; parent: number | null }) => request<Ticket>('POST', '/tickets', ticket),
   changeTicket: (number: number, change: TicketChange) => request<object>('PATCH', `/tickets/${number}`, change),
   obsolete: (number: number, copy: boolean) => request<{ replacement: Ticket | null }>('POST', `/tickets/${number}/obsolete`, { copy }),
-  startFeature: (number: number) => request<RunState>('POST', `/features/${number}/start`),
+  startFeature: (number: number, planning: PlanningMode) => request<RunState>('POST', `/features/${number}/start`, { planning }),
   completeFeature: (number: number) => request<{ closed: number[]; remaining: number[] }>('POST', `/features/${number}/complete`),
   pullRequest: (number: number) => request<{ pullRequest: PullRequestStatus | null }>('GET', `/features/${number}/pull-request`),
   cancelRun: (id: string) => request<object>('POST', `/runs/${id}/cancel`),

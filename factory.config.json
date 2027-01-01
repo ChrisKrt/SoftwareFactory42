@@ -3,6 +3,7 @@
   "project": { "owner": "ChrisKrt", "ownerType": "user", "number": 11 },
   "roles": { "productOwners": ["ChrisKrt"], "architectureLeads": ["ChrisKrt"] },
   "agent": { "runtime": "copilot", "model": "claude-sonnet-5.6" },
+  "planning": "mit-review",
   "setupCommand": ["npm", "ci", "--ignore-scripts"],
   "testCommand": "node node_modules/vitest/vitest.mjs run --reporter=junit --outputFile={report}",
   "testFilePattern": "(^|/)(test|e2e)/|\\.test\\.[cm]?[jt]sx?$"

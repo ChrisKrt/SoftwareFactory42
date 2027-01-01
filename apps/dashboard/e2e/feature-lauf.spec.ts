@@ -16,8 +16,11 @@ test('führt ein Feature vom Backlog bis zum Pull Request', async ({ page }) => 
   await expect(page.getByRole('region', { name: 'Ready' }).getByRole('button')).toHaveCount(4);
   await accessible(page);
   await page.getByRole('button', { name: /Stories suchen und filtern/ }).click();
+  await expect(page.getByLabel('Planung')).toHaveValue('mit-review');
+  await page.getByLabel('Planung').selectOption('Ohne Plan und Planreview');
   await accessible(page);
   await page.getByRole('button', { name: 'Feature lokal starten' }).click();
+  await expect(page.getByRole('list', { name: 'Phasen' }).getByRole('listitem')).toHaveText([/Tests zuerst/, /Implementierung/, /Reviews/, /Pull Request/]);
 
   await expect(page.getByRole('heading', { name: 'Shell-Befehl erlauben?' })).toBeVisible();
   await expect(page.getByText('node --test')).toBeVisible();

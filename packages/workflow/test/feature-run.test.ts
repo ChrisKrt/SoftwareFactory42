@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { FeatureRun, LENSES } from '../src/index.ts';
-import type { AgentTask, HumanAnswer, TestReport, Ticket, Workspace } from '../src/index.ts';
+import type { AgentTask, HumanAnswer, PlanningMode, TestReport, Ticket, Workspace } from '../src/index.ts';
 
 const story: Ticket = {
   number: 2, title: 'Story', url: '', type: 'User Story', status: 'Ready', open: true, labels: [], assignees: [], parent: 1, sprint: null,
@@ -11,6 +11,7 @@ const implementation = { summary: 'Fertig @team', assumptions: [], deviations: [
 const finding = (title: string, severity = 'blocker') => ({ severity, title, detail: '', file: null, line: null, relatesTo: '#2', evidence: 'belegt' });
 
 interface Script {
+  planning?: PlanningMode;
   agent?: (task: AgentTask, call: number) => unknown;
   /** Status des einzigen Akzeptanztests je Testlauf. */
   tests?: ('bestanden' | 'fehlgeschlagen')[];
@@ -43,7 +44,7 @@ function play(script: Script = {}) {
   };
   const write = (file: string) => files.set(file, clock + 0.5);
   const run: FeatureRun = new FeatureRun({
-    feature, stories: [story], startedBy: 'petra', baseCommit: 'c0', workspace,
+    feature, stories: [story], startedBy: 'petra', baseCommit: 'c0', planning: script.planning ?? 'mit-review', workspace,
     runtime: {
       name: 'Test',
       unavailable: async () => undefined,
@@ -55,7 +56,7 @@ function play(script: Script = {}) {
         if (scripted !== undefined) return scripted;
         if (task.phase === 'planung') return { plan: 'P', openDecisions: [] };
         if (task.phase === 'planreview') return { findings: [] };
-        if (task.phase === 'tests') { write('test/a.js'); return { tests: [{ criterion: '#2-AK1', file: 'test/a.js', name: 'a' }] }; }
+        if (task.phase === 'tests') { write('test/a.js'); return { tests: [{ criterion: '#2-AK1', file: 'test/a.js', name: 'a' }], openDecisions: [] }; }
         if (task.phase === 'implementierung') { write('src/a.js'); return implementation; }
         return { checked: 'alles', notChecked: '', findings: [] };
       },
@@ -131,6 +132,42 @@ describe('Feature-Lauf', () => {
     await finished;
     expect(run.state.outcome).toBe('pr-offen');
     expect(prompt).toContain('Rot oder blau? → Blau');
+  });
+
+  test.each([
+    ['ohne-review', ['Planungsagent'], 'mit Plan, Planreview übersprungen'],
+    ['ohne', [], 'Plan und Planreview übersprungen'],
+  ] as const)('überspringt Planungsphasen bei „%s“, aber weder Gates noch Reviews', async (planning, planners, note) => {
+    const prompts: string[] = [];
+    const { run, log, pulls, finished } = play({ planning, agent: (task) => { if (task.phase === 'tests' || task.phase === 'implementierung') prompts.push(task.prompt); return undefined; } });
+    expect(run.state.phase).toBe(planning === 'ohne' ? 'tests' : 'planung');
+    await finished;
+    expect(run.state.outcome).toBe('pr-offen');
+    expect(log.filter((entry) => !entry.startsWith('Review:'))).toEqual([
+      ...planners, 'Implementierungsagent: Tests', 'task(#1): Suche', 'Implementierungsagent', 'task(#1): Suche', 'squash feat(#1): Suche', 'push',
+    ]);
+    expect(log.filter((entry) => entry.startsWith('Review:'))).toHaveLength(12);
+    expect(prompts).toHaveLength(2);
+    for (const prompt of prompts) expect([prompt.includes('<plan>'), prompt.includes('keinen Plan')]).toEqual([planning !== 'ohne', planning === 'ohne']);
+    expect(pulls[0]!.body).toContain(note);
+  });
+
+  test('stellt fachliche Fragen ohne Plan vor den Tests und gibt die Antworten an alle weiteren Agenten', async () => {
+    const later: string[] = [];
+    const { run, log, finished } = play({
+      planning: 'ohne',
+      agent: (task, call) => {
+        if (task.phase === 'tests' && call === 1) return { tests: [], openDecisions: ['Rot oder blau?'] };
+        later.push(task.prompt);
+        return undefined;
+      },
+      answer: (current) => (current.state.waiting[0]?.kind === 'entscheidung' ? { kind: 'entscheidung', text: 'Blau' } : null),
+    });
+    await finished;
+    expect(run.state.outcome).toBe('pr-offen');
+    expect(log.filter((entry) => entry === 'Implementierungsagent: Tests')).toHaveLength(2);
+    expect(later).toHaveLength(14);
+    for (const prompt of later) expect(prompt).toContain('Rot oder blau? → Blau');
   });
 
   test('stoppt Produktcode vor dem Test first Gate, ohne ihn auszuführen', async () => {

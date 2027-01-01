@@ -39,6 +39,13 @@ test('meldet Regelverstöße und ungültige Eingaben verständlich', async () =>
   expect(backlog.tickets.get(2)!.sprint).toBe('Sprint 2');
 });
 
+test('nimmt beim Start nur einen bekannten Umfang der Planung an', async () => {
+  const start = (payload: object) => app.inject({ method: 'POST', url: '/api/features/1/start', headers, payload });
+  const wrong = await start({ planning: 'egal' });
+  expect([wrong.statusCode, wrong.json().error]).toEqual([400, 'Diesen Umfang der Planung gibt es nicht.']);
+  expect(backlog.tickets.get(1)!.status).toBe('Ready');
+});
+
 test('führt Gespräche über die API und prüft Eingaben', async () => {
   const post = (url: string, payload?: object) => app.inject({ method: 'POST', url, headers, ...(payload ? { payload } : {}) });
   expect((await post('/api/conversations', { kind: 'diskussion', page: '../x', text: 'x' })).statusCode).toBe(400);

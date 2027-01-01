@@ -17,6 +17,7 @@ export const DEMO_CONFIG: FactoryConfig = {
   project: { owner: 'demo', ownerType: 'user', number: 1, statusField: 'Status', sprintField: 'Sprint' },
   roles: { productOwners: ['demo-person'], architectureLeads: [] },
   agent: { runtime: 'copilot', model: 'demo' },
+  planning: 'mit-review',
   setupCommand: null,
   testCommand: 'node --test --test-reporter=junit --test-reporter-destination={report}',
   testFilePattern: '^test/',

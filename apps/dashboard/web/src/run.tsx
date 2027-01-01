@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LENSES } from '@factory/workflow/lenses';
-import { PHASES } from '@factory/workflow/model';
+import { phasesOf } from '@factory/workflow/model';
 import type { Finding, HumanAnswer, HumanRequest, Outcome, Phase, RunState } from '@factory/workflow/model';
 import { api, useAction, useShared } from './api.ts';
 import { PullRequestPanel } from './pull-request.tsx';
@@ -42,7 +42,8 @@ export function RunPage({ id }: { id: string }) {
   const run = runs?.find((entry) => entry.id === id);
   if (!run) return <p className="empty">{runs ? 'Diesen Run gibt es nicht mehr. Läufe liegen nur im Speicher des Dashboards, Branch und Pull Request bleiben erhalten.' : 'Run wird geladen …'}</p>;
   const running = run.outcome === 'läuft';
-  const current = PHASES.indexOf(run.phase);
+  const phases = phasesOf(run.planning);
+  const current = phases.indexOf(run.phase);
 
   return (
     <div className="run">
@@ -56,7 +57,7 @@ export function RunPage({ id }: { id: string }) {
       {error && <p className="error" role="alert">{error}</p>}
 
       <ol className="phases" aria-label="Phasen">
-        {PHASES.map((phase, index) => {
+        {phases.map((phase, index) => {
           const state = index < current || run.outcome === 'pr-offen' ? 'fertig' : index > current ? 'offen' : running ? 'aktuell' : 'gestoppt';
           return <li key={phase} data-state={state} aria-current={state === 'aktuell' ? 'step' : undefined}>{PHASE_LABEL[phase]}<span className="sr"> ({state})</span></li>;
         })}
