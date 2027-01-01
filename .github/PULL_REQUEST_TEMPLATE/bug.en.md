@@ -3,7 +3,7 @@
 ## Description
 
 <!-- factory:beschreibung
-What was wrong, what caused it, what is different now? Name the bug and its tasks by number.
+What was wrong, what caused it, what is different now? Name the bug and every task as "Closes #number", so that GitHub closes them on merge.
 -->
 
 ## Violated requirement and criterion

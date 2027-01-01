@@ -159,7 +159,7 @@ Lokale Läufe nutzen die Sandbox des Copilot SDK (`permissions.sandbox`). Shell-
 9. **Wiederholung und Handoff:** Es gibt keine feste Obergrenze für Runden. Bei wiederholten unveränderten Findings, fehlendem Fortschritt oder Agent-/Tool-Fehler stoppt die Automation und übergibt Branch und Befunde an die verantwortliche Person. Ein ungelöster Security-Blocker verhindert den finalen PR.
 10. **PR:** Erst wenn die Review-Schleife mergefähig ist, eröffnet der Agent selbst den finalen PR. Es gibt keinen Draft-PR während der Agenten-Reviews. Der PR dient dem menschlichen Review; eine knappe Zusammenfassung der Reviews und Tests bleibt erhalten, vollständige Trajectories nicht.
 11. **Menschliche Entscheidung:** Mindestens eine Freigabe der verantwortlichen Person ist erforderlich. `main` ist geschützt; erforderliche ATDD-/CI-Checks müssen grün sein. Es gibt keine automatischen Merges.
-12. **Abschluss:** Nach manuellem Rebase-and-merge schließt die verantwortliche Person die erledigten Story-Issues und das Feature und setzt sie auf `Done`.
+12. **Abschluss:** Die Person führt den Rebase-and-merge aus. Er schließt die im PR verlinkten Stories und Tasks und setzt sie auf `Done`. Das Feature schließt die Factory, sobald keine seiner Stories mehr offen ist.
 
 Bei Problemen sollen Agenten **Shift Left** anwenden: Ursachen und Prävention möglichst früh im Prozess adressieren, statt lediglich Symptome zu behandeln.
 

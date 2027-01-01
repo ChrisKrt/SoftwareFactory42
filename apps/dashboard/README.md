@@ -14,7 +14,7 @@ npm run demo
 ## Echter Betrieb
 
 1. Node ab 22.18, `git` und `gh` installieren. Mit dem GitHub-Konto anmelden, das Copilot hat: `gh auth login`. Dann das Recht auf Projects ergänzen: `gh auth refresh -s project`.
-2. In [`factory.config.json`](../../factory.config.json) steht das GitHub Project der Factory, hier [Nummer 11](https://github.com/users/ChrisKrt/projects/11). Ein anderes Project braucht ein Auswahlfeld `Status` mit `Backlog`, `Ready`, `Doing`, `In Review`, `Done` und für Sprints ein Iterationsfeld `Sprint`. Neue Tickets dürfen dort nicht automatisch einen Status bekommen, sonst umgehen sie die [Inbox](#inbox).
+2. In [`factory.config.json`](../../factory.config.json) steht das GitHub Project der Factory, hier [Nummer 11](https://github.com/users/ChrisKrt/projects/11). Ein anderes Project braucht ein Auswahlfeld `Status` mit `Backlog`, `Ready`, `Doing`, `In Review`, `Done` und für Sprints ein Iterationsfeld `Sprint`. Der Workflow „Item closed“ des Projects muss eingeschaltet sein und auf `Done` setzen, „Pull request linked to issue“ auf `In Review`. Sonst fallen Tickets auf `Doing` zurück, sobald ein PR sie verlinkt. Neue Tickets dürfen dort nicht automatisch einen Status bekommen, sonst umgehen sie die [Inbox](#inbox).
 3. Die KI läuft über GitHub Copilot mit der Anmeldung aus Schritt 1, ein Schlüssel ist nicht nötig. Voreingestellt ist Copilot Fusion (`agent.model`: `fusion`). Jede Person wählt ihr Modell im Dashboard, siehe [Modelle](#modelle).
 4. Bei Bedarf Umgebungsvariablen setzen:
 
@@ -107,7 +107,8 @@ Drei Bereiche zeigen das Repository selbst. Alle lesen nur den letzten Commit, k
 - Die Inhaltssperre steht als Label `inhalt-gesperrt` am Issue, damit sie ein Zurücksetzen auf `Ready` überlebt.
 - Nach dem Öffnen des PR setzt das Dashboard Feature und Stories auf `In Review`, mit der Anmeldung der Person.
 - Vor dem Push ersetzt das Dashboard die Arbeitscommits durch einen Commit je Story (`feat(#…)`, siehe CON-004). Eine Datei, die mehrere Stories ändern, erreicht ihren Endstand mit der letzten davon. Dort landen auch Korrekturen aus dem Review. Geprüft ist nur der Stand nach dem letzten Commit.
-- Tasks werden erst kurz vor dem PR als Sub-Issues angelegt und mit „Erledigte Tickets schließen“ geschlossen. Ein Fehler danach lässt sie offen unter ihrer Story stehen.
+- Der PR verlinkt Stories und Tasks mit `Closes #…`. GitHub schließt sie beim Merge, egal ob im Dashboard oder auf GitHub. Das Feature schließt das Dashboard, sobald keine Story mehr offen ist. Läuft es gerade nicht, holt es das beim nächsten Start nach.
+- Tasks werden erst kurz vor dem PR als Sub-Issues angelegt. Ein Fehler danach lässt sie offen unter ihrer Story stehen.
 - Die Sprache der Oberfläche liegt in `~/.software-factory/settings.json`. Ihr folgen Commits, Refinement, Diskussion und Notizen.
 - Bei einer nicht autorisierten Änderung arbeitet der Run mit dem Story-Stand vom Start weiter und zeigt eine Warnung.
 - Während eines Refinements startet das zugehörige Feature nicht, und je Feature gibt es nur ein Refinement zur selben Zeit.

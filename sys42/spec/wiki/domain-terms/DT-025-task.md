@@ -19,4 +19,4 @@ stereotype:
 
 **Definition.** Ein Todo, das der Implementierungsagent oder einer seiner Subagenten für eine User Story, einen Bug oder ein Chore ausführt.
 
-Jede Task ist ein eigenes GitHub-Issue vom Typ `Task` und Sub-Issue ihres Tickets. Die Factory legt es erst vor dem finalen PR an, damit abgebrochene Runs keine Issues hinterlassen, und schließt es zusammen mit dem Ticket. Eine Task ist kein eigenes Arbeitspaket und erscheint nicht im Backlog des Dashboards.
+Jede Task ist ein eigenes GitHub-Issue vom Typ `Task` und Sub-Issue ihres Tickets. Die Factory legt es erst vor dem finalen PR an, damit abgebrochene Runs keine Issues hinterlassen, und verlinkt es im PR. Der Merge schließt es zusammen mit dem Ticket. Eine Task ist kein eigenes Arbeitspaket und erscheint nicht im Backlog des Dashboards.

@@ -25,4 +25,4 @@ Darunter stehen eine Beschreibung und je [[DT-025-task]] eine Zeile `task(#<Task
 
 **Herkunft.** [[SRC-001-software-factory-konzept]], präzisiert von Christian am 2027-01-01.
 
-**Auswirkung.** Ein Feature mit mehreren Stories ergibt einen PR mit einem Commit je Story ([[RS-001-feature-vom-start-bis-zum-merge]]). Geprüft ist der Stand nach dem letzten Commit. Der CI-Check `commits` vergleicht jeden Commit eines PR mit seinen Issues. Er prüft die Form, nicht die Sprache. Commits vor dieser Regel bleiben unverändert.
+**Auswirkung.** Ein Feature mit mehreren Stories ergibt einen PR mit einem Commit je Story ([[RS-001-feature-vom-start-bis-zum-merge]]). Geprüft ist der Stand nach dem letzten Commit. Der CI-Check `commits` vergleicht jeden Commit eines PR mit seinen Issues. Er prüft die Form, nicht die Sprache. Die Beschreibung des PR verlinkt jedes Ticket und jede Task der Commits mit `Closes #<Nummer>`, sonst schlägt der Check fehl. Commits vor dieser Regel bleiben unverändert.

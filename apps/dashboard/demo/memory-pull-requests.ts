@@ -8,7 +8,7 @@ import { DEMO_AGENT, type MemoryBacklog } from './memory-backlog.ts';
 const AGENT_BODY = `<!-- Kommentare der Vorlage sieht man nicht. -->
 ## Beschreibung
 
-Lange Titel brechen jetzt um, statt aus der Karte zu laufen. Behebt #5.
+Lange Titel brechen jetzt um, statt aus der Karte zu laufen. Closes #5.
 
 ## Änderung manuell nachvollziehen
 
@@ -94,7 +94,7 @@ export class MemoryPullRequests implements PullRequestStore {
   }
 
   async merge(number: number, head: string, bypass: boolean): Promise<void> {
-    this.#find(number).state = 'gemergt';
+    this.#backlog.merge(this.#find(number).number);
     this.merged.push({ number, head, bypass });
   }
 

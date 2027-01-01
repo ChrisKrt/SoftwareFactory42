@@ -1,3 +1,4 @@
+import { closedBy } from '@factory/workflow';
 import type { IssueType, PullRequestRef, Status, Ticket } from '@factory/workflow';
 import type { Backlog, PullRequestStatus } from '../server/backlog.ts';
 import type { Submitter } from '../server/github.ts';
@@ -47,7 +48,6 @@ export class MemoryBacklog implements Backlog {
     this.tasks.set(number, { title, parent: this.#find(parent).number, status: null, open: true });
     return number;
   }
-  async openTasks(parent: number) { return [...this.tasks].filter(([, task]) => task.parent === parent && task.open).map(([number]) => number); }
   async updateContent(number: number, content: { title: string; body: string }) {
     Object.assign(this.#find(number), content);
     this.editors.set(number, this.person);
@@ -62,6 +62,13 @@ export class MemoryBacklog implements Backlog {
   async close(number: number, _reason: 'completed' | 'not_planned') { (this.tasks.get(number) ?? this.#find(number)).open = false; }
   async lastEditor(number: number) { return this.editors.get(number) ?? null; }
   async pullRequest(branchPrefix: string) { return this.pulls.findLast((pull) => pull.branch.startsWith(branchPrefix)) ?? null; }
+
+  /** Wie GitHub: Der Merge schließt verlinkte Issues, und das Project setzt sie auf „Done“. */
+  merge(number: number) {
+    const pull = this.pulls.find((entry) => entry.number === number)!;
+    pull.state = 'gemergt';
+    for (const closed of closedBy(pull.body)) Object.assign(this.tasks.get(closed) ?? this.#find(closed), { open: false, status: 'Done' });
+  }
 
   async createPull(input: { branch: string; title: string; body: string; author?: string }): Promise<PullRequestRef> {
     const number = this.#next();
