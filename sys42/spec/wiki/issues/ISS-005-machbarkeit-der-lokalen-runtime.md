@@ -24,4 +24,4 @@ resolved: null
 
 **Vorgehen.** Bleibende automatisierte Tests in [[BB-003-lokale-agentenruntime]], vor dem ersten Feature-Lauf und je Anbindung getrennt bewertet. Besteht eine Anbindung nicht, bleibt sie gesperrt. Besteht keine, ist das erste Inkrement blockiert.
 
-**Ergebnis.** Offen.
+**Ergebnis.** Offen. Zwischenstand: Windows Server 2025 in der CI unterstützt die Sandbox des Copilot SDK nicht. Der Nachweis unter Windows braucht deshalb einen Arbeitsplatz mit aktuellem Windows 11 ([[EIF-002-copilot-sdk]]) und steht noch aus.
