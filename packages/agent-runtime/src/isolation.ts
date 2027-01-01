@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -13,7 +14,7 @@ export interface Isolation {
   /** Leeres Benutzerverzeichnis nur für diesen Auftrag. */
   home: string;
   env: Record<string, string>;
-  dispose(): void;
+  dispose(): Promise<void>;
 }
 
 /** Hält persönliche Einstellungen, Anmeldungen und Secrets vom Agenten fern. */
@@ -34,7 +35,12 @@ export function isolate(): Isolation {
     GH_CONFIG_DIR: path.join(home, "gh"),
     GIT_TERMINAL_PROMPT: "0",
   });
-  return { home, env, dispose: () => rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }) };
+  return {
+    home,
+    env,
+    // rmSync würde bei EBUSY unter Windows nicht wiederholen und ein fertiges Ergebnis in einen Fehler verwandeln.
+    dispose: () => rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }),
+  };
 }
 
 /** Beide Runtimes erhalten dieselben Projektregeln, unabhängig davon, was ein SDK selbst laden würde. */

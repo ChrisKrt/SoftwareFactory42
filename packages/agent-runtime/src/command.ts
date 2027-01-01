@@ -71,7 +71,7 @@ export async function runSandboxed({ command, worktree, signal }: SandboxedComma
   } finally {
     signal?.removeEventListener("abort", onAbort);
     await client.stop().catch(() => {});
-    isolation.dispose();
+    await isolation.dispose();
   }
 }
 

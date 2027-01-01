@@ -114,7 +114,7 @@ export class CopilotRuntime implements AgentRuntime {
       return message(error);
     } finally {
       await client.stop().catch(() => {});
-      isolation.dispose();
+      await isolation.dispose();
     }
   }
 
@@ -175,7 +175,7 @@ export class CopilotRuntime implements AgentRuntime {
       task.signal?.removeEventListener("abort", onAbort);
       await session?.disconnect().catch(() => {});
       await client.stop().catch(() => {});
-      isolation.dispose();
+      await isolation.dispose();
     }
   }
 }

@@ -155,7 +155,7 @@ export class ClaudeRuntime implements AgentRuntime {
     } finally {
       task.signal?.removeEventListener("abort", onAbort);
       abortController.abort();
-      isolation.dispose();
+      await isolation.dispose();
     }
   }
 }
