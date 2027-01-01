@@ -23,7 +23,7 @@
 .git-page h1, .commit-meta, .commit-meta a { display: flex; align-items: center; gap: 8px; }
 .git-page h1 .codicon { font-size: 22px; }
 .in-sync .codicon { color: var(--good); vertical-align: -3px; }
-.commits li { display: grid; grid-template-columns: auto 72px minmax(0, 1fr) 90px 142px 62px; align-items: center; gap: 0 10px; height: 38px; padding-right: 10px; border-radius: var(--radius); }
+.commits li { position: relative; display: grid; grid-template-columns: auto 72px minmax(0, 1fr) 90px 142px 62px; align-items: center; gap: 0 10px; height: 38px; padding-right: 10px; border-radius: var(--radius); }
 .commits li:hover { background: var(--hover); }
 .commit-graph { display: block; }
 .commit-graph path { fill: none; stroke-width: 2; }
@@ -41,6 +41,9 @@
 .commit-type[data-type="chore"] { --tone: var(--warn); }
 .commit-title { display: flex; grid-column: 3; align-items: center; gap: 8px; min-width: 0; }
 .commit-title > a:not([target]) { overflow: hidden; color: var(--strong); text-overflow: ellipsis; white-space: nowrap; }
+/* Die ganze Zeile öffnet den Commit, nur der Verweis auf das Ticket liegt darüber. */
+.commit-title > a[href^="#/git/"]::after { position: absolute; inset: 0; content: ""; }
+.commit-title > a:not([href^="#/git/"]) { position: relative; z-index: 1; }
 .commit-title > a[href^="#/tickets/"] { flex: none; color: var(--link); }
 .ref { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 0 7px; border: 1px solid var(--link); border-radius: 10px; color: var(--link); font-size: 11px; line-height: 18px; }
 .ref .codicon { font-size: 12px; }
