@@ -71,6 +71,27 @@ describe('GitHub', () => {
     ]);
   });
 
+  test('legt Tickets ohne Typ ohne Status ins Project', async () => {
+    const { backlog, sent } = fake();
+    expect(await backlog.create({ type: null, title: 'x', body: '', parent: null })).toMatchObject({ type: null, status: null });
+    expect(sent).toEqual([
+      { path: 'POST repos/o/r/issues', body: { title: 'x', body: '' } },
+      { path: 'POST users/o/projectsV2/3/items', body: { type: 'Issue', owner: 'o', repo: 'r', number: 5 } },
+    ]);
+  });
+
+  test('setzt den Typ nachträglich als Issue Type oder Label und kommentiert', async () => {
+    const { backlog, sent } = fake();
+    await backlog.setType(5, 'Bug');
+    await backlog.setType(5, 'User Story');
+    await backlog.comment(5, 'Nein');
+    expect(sent).toEqual([
+      { path: 'PATCH repos/o/r/issues/5', body: { type: 'Bug' } },
+      { path: 'POST repos/o/r/issues/5/labels', body: { labels: ['user story'] } },
+      { path: 'POST repos/o/r/issues/5/comments', body: { body: 'Nein' } },
+    ]);
+  });
+
   test('legt Tasks als Sub-Issue an und hält sie aus dem Backlog', async () => {
     const { backlog, sent } = fake();
     expect(await backlog.createTask(2, 'Suche bauen')).toBe(5);
@@ -150,7 +171,7 @@ test('liest JUnit-Berichte mit Fehlern, Entities und Ausgaben', () => {
   ]);
 });
 
-test('findet und öffnet systems42-Seiten', async () => {
+test('findet und öffnet Seiten der Spezifikation', async () => {
   const specification = new Specification(root);
   expect((await specification.search('sub-branch gibt es nicht 123'))).toEqual([]);
   expect((await specification.search('zwölf review-agenten')).map((hit) => hit.id)).toContain('CC-002');

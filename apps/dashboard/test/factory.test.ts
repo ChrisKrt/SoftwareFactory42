@@ -54,8 +54,8 @@ test('läuft vom Backlog bis zum Pull Request und schließt nach dem Merge ab', 
   // Auf origin liegt je Story ein Commit, zusammen mit dem geprüften Inhalt, main ist unberührt.
   const log = (format: string, ...rest: string[]) => git(origin, ['--git-dir', origin, 'log', '--reverse', `--format=${format}`, ...rest, `main..${started.branch}`]);
   expect((await log('%B%x00')).split('\0').map((message) => message.trim()).filter(Boolean)).toEqual([
-    'feat(#2): Stories nach Text durchsuchen\n\nStories lassen sich über ihren Titel finden.\n\ntask(#7): Suche nach Titel ergänzen\ntask(#8): Sucheingabe nicht als Muster auswerten',
-    'feat(#3): Stories nach Sprint filtern\n\nDie Liste lässt sich auf einen Sprint eingrenzen, damit die aktuelle Arbeit sichtbar ist.\n\ntask(#9): Filter nach Sprint ergänzen',
+    'feat(#2): Stories nach Text durchsuchen\n\nStories lassen sich über ihren Titel finden.\n\ntask(#8): Suche nach Titel ergänzen\ntask(#9): Sucheingabe nicht als Muster auswerten',
+    'feat(#3): Stories nach Sprint filtern\n\nDie Liste lässt sich auf einen Sprint eingrenzen, damit die aktuelle Arbeit sichtbar ist.\n\ntask(#10): Filter nach Sprint ergänzen',
   ]);
   expect((await log('', '--name-only')).split('\n').filter(Boolean)).toEqual(['src/filter.js', DEMO_SPEC.path, 'test/search.test.js', 'src/filter.js', 'test/sprint.test.js']);
   expect(await git(origin, ['--git-dir', origin, 'show', `${started.branch}:src/filter.js`])).not.toContain('RegExp');
@@ -145,6 +145,27 @@ test('kopiert obsolete Stories ohne Sperre', async () => {
   const copy = await factory.markObsolete(2, true);
   expect(copy).toMatchObject({ status: 'Backlog', labels: [], parent: 1 });
   expect(backlog.tickets.get(2)).toMatchObject({ open: false, labels: ['inhalt-gesperrt', 'obsolete'] });
+});
+
+test('übernimmt ein Ticket der Inbox mit Typ und Feature ins Backlog', async () => {
+  const { factory, backlog } = await demo();
+  const { number } = await factory.createTicket({ type: null, title: 'Frage', body: 'x', parent: null });
+  await expect(factory.changeStatus(number, 'Backlog')).rejects.toThrow('ohne Status');
+  await expect(factory.acceptTicket(number, 'User Story', 5)).rejects.toThrow('kein Feature');
+  expect(backlog.tickets.get(number)).toMatchObject({ type: null, status: null });
+  await factory.acceptTicket(number, 'User Story', 1);
+  expect(backlog.tickets.get(number)).toMatchObject({ type: 'User Story', status: 'Backlog', parent: 1, open: true });
+  await expect(factory.acceptTicket(number, 'User Story', 1)).rejects.toThrow('nicht in der Inbox');
+  await expect(factory.rejectTicket(number, 'Nein')).rejects.toThrow('nicht in der Inbox');
+  expect(backlog.comments).toEqual([]);
+});
+
+test('lehnt ein Ticket der Inbox mit Begründung ab', async () => {
+  const { factory, backlog } = await demo();
+  const { number } = await factory.createTicket({ type: null, title: 'Frage', body: 'x', parent: null });
+  await factory.rejectTicket(number, 'Steht schon in FR-001.');
+  expect(backlog.comments).toEqual([{ number, body: '**Abgelehnt.** Steht schon in FR-001.' }]);
+  expect(backlog.tickets.get(number)).toMatchObject({ open: false, status: null });
 });
 
 test('gibt Tests keine Zugangsdaten mit und startet keine Git-Hooks', async () => {

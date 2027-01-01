@@ -164,29 +164,24 @@ test('bespricht einen Pull Request mit Diff und markierten Zeilen, ohne ihn anzu
   await expect(created.conversations.say(id, say('x', { kind: 'pull-request', number: 999, lines: null }))).rejects.toThrow('#999 gibt es nicht');
 });
 
-test('reicht das Ergebnis einer Diskussion erst nach Freigabe als PR in die Inbox ein', async () => {
+test('legt das Ergebnis einer Diskussion erst nach Freigabe als Ticket in die Inbox', async () => {
   const created = await demo();
-  const { conversations, backlog, origin, root } = created;
+  const { conversations, backlog } = created;
   const { id } = await conversations.startDiscussion(say('Was durchsucht die Suche?', { kind: 'seite', id: 'FR-001', lines: null }));
   await settled(created, id);
+  const before = backlog.tickets.size;
   conversations.draftNote(id);
   const { note } = await settled(created, id);
+  expect(backlog.tickets.size).toBe(before);
+
+  const { number } = await conversations.submitNote(id, { ...note!, title: 'Suche: nur offene Tickets' });
+  const ticket = backlog.tickets.get(number)!;
+  expect(ticket).toMatchObject({ type: null, status: null, parent: null, title: 'Suche: nur offene Tickets' });
+  expect(ticket.body).toContain(note!.markdown.trim());
+  expect(ticket.body).toContain('Ergebnis einer Diskussion zu FR-001');
   expect(backlog.pulls).toEqual([]);
-
-  await writeFile(join(root, 'lokal.txt'), 'x');
-  await expect(conversations.submitNote(id, note!)).rejects.toThrow('nicht committete');
-  await rm(join(root, 'lokal.txt'));
-
-  await conversations.submitNote(id, { ...note!, title: 'Suche: nur offene Tickets' });
-  const [pull] = backlog.pulls;
-  const ticket = [...backlog.tickets.values()].at(-1)!;
-  expect(ticket).toMatchObject({ type: 'Chore', title: 'Notiz aufnehmen: Suche: nur offene Tickets' });
-  expect(pull).toMatchObject({ title: `chore(#${ticket.number}): ${ticket.title}` });
-  const files = await git(origin, ['--git-dir', origin, 'diff', '--name-only', `main..${pull!.branch}`]);
-  expect(files).toMatch(/^sys42\/spec\/inbox\/\d{4}-\d\d-\d\d-suche-nur-offene-tickets\.md$/);
-  expect(await git(origin, ['--git-dir', origin, 'log', '--format=%s', `main..${pull!.branch}`])).toBe(pull!.title);
-  expect(await git(root, ['branch', '--list', 'spec/*'])).toBe('');
-  await expect(conversations.submitNote(id, note!)).rejects.toThrow('schon eingereicht');
+  expect(state(created, id).ticket).toMatchObject({ number });
+  await expect(conversations.submitNote(id, note!)).rejects.toThrow('schon in der Inbox');
 });
 
 test('startet ohne Runtime kein Gespräch', async () => {

@@ -7,7 +7,7 @@ Entwickelnde Person
 
 ${story}
 
-### Verknüpfte systems42-Anforderungen
+### Verknüpfte Anforderungen der Spezifikation
 
 - FR-001
 

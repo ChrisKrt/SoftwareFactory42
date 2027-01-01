@@ -60,7 +60,7 @@ function transcript(messages: readonly ConversationMessage[]): string {
 const READ_ONLY = 'Du liest das Repository nur. Du hast keinen Zugriff auf GitHub und änderst keine Dateien. Antworte knapp und konkret. Nutze die Begriffe aus sys42/spec/wiki/domain-terms/.';
 
 const STORY_FORMAT = `Eine User Story beschreibt möglichst genau eine UI-Interaktion und hat genau diese Abschnitte als "### "-Überschriften:
-Persona / Rolle; User Story (Als … möchte ich … damit …); Verknüpfte systems42-Anforderungen; Akzeptanzkriterien (Gherkin); Abuse Story 1; Abuse Story 2; Threat Model; optional Sicherheitsakzeptanzkriterien (optional).
+Persona / Rolle; User Story (Als … möchte ich … damit …); Verknüpfte Anforderungen der Spezifikation; Akzeptanzkriterien (Gherkin); Abuse Story 1; Abuse Story 2; Threat Model; optional Sicherheitsakzeptanzkriterien (optional).
 Jedes Kriterium ist ein eigenes "Scenario: <Titel>" mit When und Then, automatisiert testbar. Die Formulare der anderen Typen liegen unter .github/ISSUE_TEMPLATE/.`;
 
 export function refinementPrompt(topic: Ticket, tickets: readonly Ticket[], messages: readonly ConversationMessage[], context: readonly ContextContent[] = [], language: Language = 'de'): string {
@@ -82,7 +82,7 @@ export function refinementPrompt(topic: Ticket, tickets: readonly Ticket[], mess
     'Beantworte Fragen zuerst selbst aus Repository und Spezifikation. Erfinde keine fachlichen Entscheidungen: Was offen bleibt, fragst du unter questions, höchstens drei auf einmal, jeweils mit deiner empfohlenen Antwort. Schreibe davon betroffene Teile erst nach der Antwort ins Ticket.',
     ...around.map((ticket) => show('kontext', ticket)),
     ...scope.map((ticket) => show('ticket', ticket)),
-    refs.length ? `Lies die verknüpften systems42-Seiten unter sys42/spec/wiki/: ${refs.join(', ')}.` : 'Suche passende systems42-Seiten über sys42/spec/index.md und verknüpfe ihre IDs.',
+    refs.length ? `Lies die verknüpften Seiten der Spezifikation unter sys42/spec/wiki/: ${refs.join(', ')}.` : 'Suche passende Seiten der Spezifikation über sys42/spec/index.md und verknüpfe ihre IDs.',
     ...shared(context),
     transcript(messages),
     'Antworte auf den letzten Beitrag der Person. Fasse in reply zusammen, was du geändert hast und warum.',
@@ -106,7 +106,7 @@ function shared(context: readonly ContextContent[]): string[] {
       data('diff', entry.diff),
       ...(entry.marked ? [data('markiert', `${entry.marked.label}:\n${entry.marked.text}`)] : []),
     ] : entry.kind === 'ticket'
-      ? [data('ticket', `#${entry.ticket.number} (${entry.ticket.type}, ${entry.ticket.status ?? 'ohne Status'}) ${entry.ticket.title}\n\n${entry.ticket.body}`)]
+      ? [data('ticket', `#${entry.ticket.number} (${entry.ticket.type ?? 'ohne Typ'}, ${entry.ticket.status ?? 'ohne Status'}) ${entry.ticket.title}\n\n${entry.ticket.body}`)]
       : [
           data('seite', `${entry.id} ${entry.title} (${entry.path})\n\n${entry.markdown}`),
           ...(entry.marked ? [data('markiert', `${entry.path}, Zeilen ${entry.marked.from} bis ${entry.marked.to}:\n${entry.marked.text}`)] : []),
@@ -141,10 +141,10 @@ export function discussionPrompt(context: readonly ContextContent[], messages: r
   ].join('\n\n');
 }
 
-export function notePrompt(context: readonly ContextContent[], messages: readonly ConversationMessage[]): string {
+export function notePrompt(context: readonly ContextContent[], messages: readonly ConversationMessage[], language: Language = 'de'): string {
   return [
-    'Fasse das Ergebnis dieser Diskussion als Notiz für sys42/spec/inbox/ zusammen. Sie ist die Quelle, aus der die Spezifikation später angepasst wird.',
-    'Nenne nur, was im Verlauf steht: Anlass, Entscheidungen der Person, daraus folgende Regeln, offene Fragen und betroffene Seiten mit ID. Vorschläge der KI, denen die Person nicht zugestimmt hat, sind offene Fragen und keine Entscheidungen. Schreibe auf Deutsch, knapp, ohne Frontmatter und ohne Titelzeile.',
+    'Fasse das Ergebnis dieser Diskussion als Notiz zusammen. Sie wird ein Ticket in der Inbox. Die Person lehnt es später mit Begründung ab oder macht daraus ein Feature, eine User Story, einen Bug oder ein Chore.',
+    `Nenne nur, was im Verlauf steht: Anlass, Entscheidungen der Person, daraus folgende Regeln, offene Fragen und betroffene Seiten mit ID. Vorschläge der KI, denen die Person nicht zugestimmt hat, sind offene Fragen und keine Entscheidungen. Schreibe auf ${LANGUAGE_NAMES[language]}, knapp, ohne Frontmatter und ohne Titelzeile.`,
     READ_ONLY,
     SPECIFICATION,
     ...shared(context),

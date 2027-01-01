@@ -28,14 +28,41 @@ Die tägliche Planung soll in einer Oberfläche stattfinden, ohne GitHub als Que
 
 ## Requirement
 
-Das Dashboard bedient genau ein GitHub Project mit Backlog-, Kanban- und Sprint-Sichten. Nutzende legen Features, Stories, Bugs und Chores an und verknüpfen sie; sie pflegen Status und Assignee, bearbeiten Story-Inhalte im erlaubten Rahmen und können obsolete Stories schließen und kopieren. Details und Berechtigungen: [[CC-001-ticketlebenszyklus]].
+Das Dashboard bedient genau ein GitHub Project mit Backlog-, Kanban- und Sprint-Sichten. Nutzende legen Features, Stories, Bugs und Chores an und verknüpfen sie; sie pflegen Status und Assignee, bearbeiten Story-Inhalte im erlaubten Rahmen und können obsolete Stories schließen und kopieren. Die Inbox zeigt Tickets, über die noch niemand entschieden hat. Details und Berechtigungen: [[CC-001-ticketlebenszyklus]].
 
 Der Refinement-Agent darf innerhalb eines expliziten Auftrags vor `Doing` Issues erstellen und bearbeiten. Projekt-Schema und Organisationsverwaltung bleiben in GitHub.
+
+## Acceptance criteria
+
+```gherkin
+Scenario: Inbox zeigt nur offene Tickets ohne Status
+  Given ein offenes Ticket ohne Status und eines im Status Backlog
+  When ich die Inbox öffne
+  Then sehe ich nur das Ticket ohne Status
+  And die Ansichten des Backlogs zeigen es nicht
+
+Scenario: Ticket aus der Inbox übernehmen
+  Given ein Ticket ohne Typ in der Inbox
+  When ich einen Typ wähle und es übernehme
+  Then steht es mit diesem Typ im Backlog
+  And es liegt nicht mehr in der Inbox
+
+Scenario: Ticket aus der Inbox ablehnen
+  Given ein Ticket in der Inbox
+  When ich es mit einer Begründung ablehne
+  Then ist es geschlossen
+  And die Begründung steht als Kommentar am Ticket
+
+Scenario: Ablehnen ohne Begründung
+  Given ein Ticket in der Inbox
+  When ich es ohne Begründung ablehnen will
+  Then bleibt es offen in der Inbox
+```
 
 ## Hierarchy
 
 - **Parent:** see `parent:`.
-- Die konkreten UI-Interaktionen und ihre Akzeptanzkriterien stehen in GitHub User Stories, nicht als duplizierte Stories im Wiki.
+- Die konkreten UI-Interaktionen und ihre Akzeptanzkriterien stehen in GitHub User Stories, nicht als duplizierte Stories in der Spezifikation.
 
 > [!note] Open points
 > Verfügbare GitHub-Felder und Beziehungen: [[ISS-003-github-konfiguration]].

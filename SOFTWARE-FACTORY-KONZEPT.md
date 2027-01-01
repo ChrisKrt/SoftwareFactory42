@@ -22,14 +22,14 @@ Das erste Produkt der Factory ist ein eigenständiges Dashboard zur Verwaltung d
 
 ## 2. Grundlagen und Informationsquellen
 
-- **systems42** kombiniert req42 und arc42 zu einer Spezifikation mit 17 Abschnitten. Die Markdown-Dateien in systems42 sind die maßgebliche Quelle für Anforderungen und Architektur.
+- **systems42** ist der Standard, nach dem die Spezifikation aufgebaut ist. Er kombiniert req42 und arc42 zu 17 Abschnitten. Die Markdown-Dateien der Spezifikation sind die maßgebliche Quelle für Anforderungen und Architektur.
 - **GitHub Projects** führt das Backlog. Das Backlog-Kapitel in re42 wird in GitHub Projects abgebildet. Issues und Project-Daten werden direkt über GitHub gelesen und geschrieben; `git pull` aktualisiert nur Repository-Dateien.
-- **systems42**-Markdown im Repository ist die Quelle für systemweite Anforderungen, Architektur und Glossar. GitHub User Stories sind die maßgebliche Quelle für ticketbezogenen Scope und Akzeptanzkriterien. Ein Feature steht als funktionale Anforderung (`FR-*`, `level: feature`) in systems42 und als Feature-Issue zur Gruppierung seiner Stories in GitHub.
+- Die **Spezifikation** als Markdown im Repository ist die Quelle für systemweite Anforderungen, Architektur und Glossar. GitHub User Stories sind die maßgebliche Quelle für ticketbezogenen Scope und Akzeptanzkriterien. Ein Feature steht als funktionale Anforderung (`FR-*`, `level: feature`) in der Spezifikation und als Feature-Issue zur Gruppierung seiner Stories in GitHub.
 - Tickets, Spezifikation, Änderungen, Tests, Releases und Risiken werden verknüpft, nicht in einer Factory-Datenbank gespiegelt. Die Factory ist die UI; GitHub und das Repository bleiben die verbindlichen Datenquellen.
 - Anforderungen, Architekturentscheidungen, Tickets, Änderungen, Tests, Releases und Risiken sollen nachvollziehbar miteinander verbunden sein.
 - systems42 beschreibt die Schleifen Capture, Inspect und Resolve: Informationen erfassen, die Spezifikation prüfen und offene Punkte gemeinsam entscheiden.
 
-### Verbindlicher systems42-Aufbau
+### Verbindlicher Aufbau nach systems42
 
 Die Spezifikation wird mit dem offiziellen systems42 Starter Kit als Markdown-Wiki unter `sys42/` geführt. `sys42/spec/index.md` katalogisiert die typisierten Seiten in `sys42/spec/wiki/`; Projektdaten stehen in `sys42/sys42.yaml`, die Methode und Seitentemplates unter `sys42/method/`. Die 17 Abschnitte sind thematische Sichten auf diese verknüpften Seiten, keine Aufforderung, 17 voneinander isolierte Dokumente anzulegen.
 
@@ -39,28 +39,29 @@ Die Spezifikation wird mit dem offiziellen systems42 Starter Kit als Markdown-Wi
 | arc42 Architecture | A1 Solution Strategy; A2 Building Block View; A3 Deployment View; A4 Runtime View; A5 Crosscutting Concepts |
 | Gemeinsame Abschnitte | C1 Scope & Context; C2 Quality Requirements; C3 Constraints; C4 Stakeholders; C5 Domain Terms; C6 Decisions; C7 Risks & Assumptions |
 
-Der systems42-Projektkatalog führt C5 als typisierte Domain-Term-Seiten unter `sys42/spec/wiki/domain-terms/`; er wird nicht durch ein einzelnes `Glossar.md` ersetzt. Seiten folgen dem Starter-Kit-Metamodell und den passenden Templates. Die Projektsprache ist Deutsch (`de`). Der Glossar-Entwurf wurde in typisierte Domain-Term-Seiten übertragen; die Seiten sind noch Entwürfe.
+Der Katalog der Spezifikation führt C5 als typisierte Domain-Term-Seiten unter `sys42/spec/wiki/domain-terms/`; er wird nicht durch ein einzelnes `Glossar.md` ersetzt. Seiten folgen dem Starter-Kit-Metamodell und den passenden Templates. Die Projektsprache ist Deutsch (`de`). Der Glossar-Entwurf wurde in typisierte Domain-Term-Seiten übertragen; die Seiten sind noch Entwürfe.
 
-### Aufteilung zwischen systems42 und GitHub
+### Aufteilung zwischen Spezifikation und GitHub
 
 Was dauerhaft gilt, steht in Markdown; was jemand abarbeitet und abschließt, ist ein GitHub-Issue.
 
-| Inhalt | systems42 (Markdown) | GitHub |
+| Inhalt | Spezifikation (Markdown) | GitHub |
 | --- | --- | --- |
 | Epics und Features | Was und warum, Priorität und Release (führend) | Feature-Issue mit Status; verlinkt die `FR-ID`, wiederholt den Text nicht |
 | User Stories, Bugs, Chores | – | Issue mit Status, Sprint, Zuweisung und Arbeitsreihenfolge |
 | Quality Requirements, Constraints | Vollständig | Nur Verweise aus Tickets auf die ID |
-| Offene Fragen und Widersprüche zur Spezifikation (`ISS-*`) | Vollständig | – |
+| Offene Fragen, Ideen und Widersprüche zur Spezifikation | – | Ticket ohne Status in der Inbox |
 
-- Die Backlog-Sicht und Story Map von systems42 enden auf Feature-Ebene; Stories zeigen GitHub und das Factory-Dashboard.
+- Die Backlog-Sicht und Story Map des Standards systems42 enden auf Feature-Ebene; Stories zeigen GitHub und das Factory-Dashboard.
 - Tickets sind echte GitHub-Issues, keine Draft-Items im Project, damit Commits sie referenzieren können.
-- systems42 wird möglichst unverändert genutzt, einschließlich Inbox → Capture → Archiv. Ausnahme: Features, Bugs und Chores passen betroffene Seiten direkt im selben PR an, in der Reihenfolge Kriterium, Test, Code. Projektregeln stehen in [sys42/custom/conventions.md](sys42/custom/conventions.md).
+- Der Standard systems42 wird möglichst unverändert genutzt. Ausnahmen: Fragen und Notizen sind Tickets in der Inbox statt `ISS-*`-Seiten und Dateien unter `sys42/spec/inbox/`. Features, Bugs und Chores passen betroffene Seiten direkt im selben PR an, in der Reihenfolge Kriterium, Test, Code. Projektregeln stehen in [sys42/custom/conventions.md](sys42/custom/conventions.md).
 - Spezifikation und Code liegen in einem Repository, ohne Submodule.
 
 ### Ticketlebenszyklus
 
+- Neue Tickets ohne Status liegen in der Inbox. Die verantwortliche Person macht daraus ein Feature, eine User Story, einen Bug oder ein Chore im `Backlog` oder lehnt sie mit Begründung ab.
 - Features, User Stories, Bugs und Chores sind dauerhafte GitHub-Issues und werden in GitHub Projects geführt. Ein Feature-Issue gruppiert Child-Issues vom Typ User Story; Bugs und Chores sind eigenständige Issues und können bei Bedarf einem Feature zugeordnet werden.
-- Die Issue Types lauten `Feature`, `User Story`, `Bug` und `Chore`. systems42-Anforderungen bleiben in Markdown und werden aus Issues über stabile IDs bzw. Links referenziert.
+- Die Issue Types lauten `Feature`, `User Story`, `Bug` und `Chore`. Die Anforderungen der Spezifikation bleiben in Markdown und werden aus Issues über stabile IDs bzw. Links referenziert.
 - Story-Inhalte sind in Refinement und bis zum Status `Doing` bearbeitbar. Ab `Doing` dürfen nur Product Owner oder Architecture Lead Story-Inhalte direkt ändern. Solche Änderungen bleiben in der GitHub-Edit-Historie nachvollziehbar und machen den laufenden Agenten-Run ungültig.
 - Eine Story kann bei zurückgestellter Arbeit wieder auf `Ready` gesetzt werden; das hebt den Inhalts-Lock nicht auf. `Obsolete` ist ein eigener Lebenszyklusfall: Issue schließen, mit `obsolete` kennzeichnen und bei Bedarf als neue Story kopieren.
 - Refinement-Agenten dürfen innerhalb eines ausdrücklich gestarteten Refinement-Auftrags Stories vor `Doing` ohne Einzelbestätigung erstellen und bearbeiten. Planungs-, Implementierungs- und Review-Agenten ändern keine Issue- oder Project-Felder.
@@ -70,7 +71,7 @@ Was dauerhaft gilt, steht in Markdown; was jemand abarbeitet und abschließt, is
 ### Formate und Vorgehensweisen
 
 - **Spec-driven und ATDD-driven:** Jede Story hat Gherkin-Akzeptanzkriterien. Vor dem ersten Produktcode muss jedes Kriterium einem ausführbaren automatisierten Test zugeordnet sein. Der Agent erstellt und führt die Tests zu Beginn des Runs aus; ein fachlich erwartetes Fail ist erlaubt, technische Ausführbarkeit ist Pflicht. Erst danach beginnt er mit Produktcode. Ausnahmen sind nicht vorgesehen; Gherkin allein ist kein ausführbarer Test.
-- **Open Knowledge Format (OKF):** OKF wird hier nur als YAML-Frontmatter-Header für Markdown-Artefakte betrachtet. Es begründet keine zusätzliche Wissensbasis und ersetzt systems42 oder GitHub Projects nicht.
+- **Open Knowledge Format (OKF):** OKF wird hier nur als YAML-Frontmatter-Header für Markdown-Artefakte betrachtet. Es begründet keine zusätzliche Wissensbasis und ersetzt weder Spezifikation noch GitHub Projects.
 - **Agent Trajectory Interchange Format (ATIF) und Open Factory Spec:** Nur aufnehmen, wenn eine einfache Integration mit Copilot SDK und GitHub ohne nennenswerten Zusatzaufwand möglich ist. Andernfalls bleiben beide außerhalb des Scopes.
 - **Proof-Driven Development (PDD):** Formale Verifikation ist für kritische Invarianten Pflicht; das PDD Kit ist bevorzugt, aber nicht zwingend. Für die Factory sind zuerst Story-Lifecycle und Rollenrechte, die Invalidierung geänderter Runs, das Test-first-Gate und die PR-/Merge-Gates formal zu modellieren. Die formale Prüfung blockiert einen PR, wenn die Änderung diese Invarianten betrifft. ATDD bleibt für alle Akzeptanzkriterien verpflichtend und wird durch PDD nicht ersetzt.
 
@@ -134,13 +135,13 @@ Product/Business, Architektur, Security, UI/Accessibility/UX, Persistenz sowie D
 Ein eigenständiges Dashboard für die Factory selbst. Im ersten Inkrement ist es die vollständige tägliche Arbeitsoberfläche für genau ein Factory-GitHub-Project; Projekt-Schema und GitHub-Organisationsverwaltung bleiben in GitHub.
 
 1. Das GitHub-Project mit Backlog-, Kanban- und Sprint-Sichten vollständig für die tägliche Arbeit bedienen: Issues anlegen und verknüpfen, Story-Inhalte im erlaubten Status bearbeiten, Status/Assignee pflegen, obsolete Stories schließen und kopieren.
-2. systems42-Markdown ansehen, durchsuchen und mit KI diskutieren. Lokale Repository-Dateien werden nicht automatisch aktualisiert: vor einem Agentenstart muss der Nutzer `main` selbst aktualisieren; ein veralteter oder dirty Checkout blockiert den Dispatch.
+2. Spezifikation ansehen, durchsuchen und mit KI diskutieren. Lokale Repository-Dateien werden nicht automatisch aktualisiert: vor einem Agentenstart muss der Nutzer `main` selbst aktualisieren; ein veralteter oder dirty Checkout blockiert den Dispatch.
 3. Ein Feature mit allen Child-Stories auswählen und als Einheit bearbeiten lassen: **Lokal ausführen** (Copilot SDK im Hintergrund, eigener Worktree je Feature; erstes Inkrement) oder **An Cloud delegieren** (Copilot Cloud Agent; später, langfristiges Ziel).
-4. Den Agenten anhand der Feature-/Story-Issue-IDs, verknüpfter systems42-Pfade, Repository-Instructions/Skills und des geprüften `main`-Commits mit Kontext versorgen. Beide Wege erhalten denselben Auftrag und nutzen nur Werkzeuge, Skills und MCP-Server, die das Repository vorgibt; persönliche lokale Konfiguration wird nicht verwendet. Ein erforderliches, nicht verfügbares Tool führt zu einem sichtbaren Abbruch statt zu einem stillen Ersatz.
+4. Den Agenten anhand der Feature-/Story-Issue-IDs, verknüpfter Seiten der Spezifikation, Repository-Instructions/Skills und des geprüften `main`-Commits mit Kontext versorgen. Beide Wege erhalten denselben Auftrag und nutzen nur Werkzeuge, Skills und MCP-Server, die das Repository vorgibt; persönliche lokale Konfiguration wird nicht verwendet. Ein erforderliches, nicht verfügbares Tool führt zu einem sichtbaren Abbruch statt zu einem stillen Ersatz.
 5. Grobe Run-Phasen und PR-/Check-Status zeigen. Pläne und vollständige Agent-Trajectories werden nicht dauerhaft gespeichert; Ergebnisse werden im finalen PR zusammengefasst.
 6. Reviews, Findings, Tests, Risiken und menschliche Freigaben nachvollziehbar darstellen.
 
-Das Dashboard wird selbst gebaut (das systems42-Dashboard dient nur zur Orientierung) und nutzt das GitHub Copilot SDK für UI-Unterstützung, Refinement und lokale Läufe. Die lokale UI bindet nur an localhost und verwendet `gh auth`; sie hält keine eigene fachliche Datenbank. Die angemeldete Person startet und verantwortet jeden Run. Agenten erhalten minimale Rechte pro Phase; fehlende technische Durchsetzung ist ein Go/No-go-Problem für den betroffenen Ausführungsweg, keine Erlaubnis zur Rechteausweitung.
+Das Dashboard wird selbst gebaut (das Dashboard des Standards systems42 dient nur zur Orientierung) und nutzt das GitHub Copilot SDK für UI-Unterstützung, Refinement und lokale Läufe. Die lokale UI bindet nur an localhost und verwendet `gh auth`; sie hält keine eigene fachliche Datenbank. Die angemeldete Person startet und verantwortet jeden Run. Agenten erhalten minimale Rechte pro Phase; fehlende technische Durchsetzung ist ein Go/No-go-Problem für den betroffenen Ausführungsweg, keine Erlaubnis zur Rechteausweitung.
 
 Lokale Läufe nutzen die Sandbox des Copilot SDK (`permissions.sandbox`). Shell-Befehle werden zusätzlich durch die Person bestätigt. Die Sandbox ist keine VM und kein Container, und die eingebauten Dateiwerkzeuge halten die Richtlinie nur nach bestem Bemühen ein.
 
@@ -149,7 +150,7 @@ Lokale Läufe nutzen die Sandbox des Copilot SDK (`permissions.sandbox`). Shell-
 1. **Refinement:** Der Refinement-Agent unterstützt die Ticket-Diskussion über das lokale Copilot SDK. Innerhalb eines explizit gestarteten Refinement-Auftrags kann er Issues vor `Doing` ohne Einzelbestätigung erstellen und bearbeiten.
 2. **Dispatch und Lock:** Die menschliche Aktion „Feature starten“ setzt das Parent-Feature und alle startbereiten Child-Stories auf `Doing` und startet den Run (lokal oder in der Cloud). Der Statuswechsel wird der handelnden Person zugerechnet. Story-Inhalte sind danach gesperrt, außer für Product Owner und Architecture Lead.
 3. **Planung:** Nach dem Dispatch, aber vor der Implementierung, erstellt ein Planungsagent einen nicht dauerhaft gespeicherten Plan. Ein separater Planreview-Agent prüft ihn; Findings werden bearbeitet und erneut geprüft. Die Person darf beim Start das Planreview oder Plan und Planreview überspringen; ohne Plan stellt der Implementierungsagent offene fachliche Fragen vor den Tests. Bei ungelösten fachlichen Entscheidungen wird an die verantwortliche Person eskaliert.
-4. **Kontextübergabe:** Übergeben werden Feature-/Story-Issue-IDs, verknüpfte systems42-Pfade, Repository-Instructions/Skills und der geprüfte `main`-Commit. Der Agent liest diese Quellen selbst. Persönliche lokale MCP-Server werden nicht verwendet; ein notwendiges, nicht verfügbares Tool führt zum Abbruch.
+4. **Kontextübergabe:** Übergeben werden Feature-/Story-Issue-IDs, verknüpfte Seiten der Spezifikation, Repository-Instructions/Skills und der geprüfte `main`-Commit. Der Agent liest diese Quellen selbst. Persönliche lokale MCP-Server werden nicht verwendet; ein notwendiges, nicht verfügbares Tool führt zum Abbruch.
 5. **Test-first:** Der Implementierungsagent arbeitet auf einem kurzlebigen Feature-Branch. Er erstellt zuerst ausführbare Tests für alle Akzeptanzkriterien und führt sie aus. Fachlich erwartete Fehlschläge sind erlaubt; technische Ausführbarkeit muss belegt sein, bevor Produktcode geschrieben wird.
 6. **Implementierung:** Der Agent implementiert das Feature mit allen Child-Stories als Scope. Planungs-, Implementierungs- und Review-Agenten ändern keine Issue- oder Project-Felder.
 7. **Reviews:** Pro Runde laufen die zwölf Review-Karten jeweils als eigener read-only Agent gegen denselben Branch-Stand. Elf Nicht-Security-Linsen laufen parallel; Security/Trust ist die letzte Prüfung der Runde. UI/UX, Performance, fachliche Korrektheit und Patterns werden passenden Karten zugeordnet.
@@ -219,7 +220,7 @@ Der finale PR wird vom Agenten erst nach Abschluss der internen Review-Schleife 
 - Screenshots mit Erklärung, was sich geändert hat.
 - Was technisch noch zu prüfen ist.
 - Annahmen, die der KI-Agent getroffen hat.
-- Anpassungen an sys42 im selben PR, etwa fehlende Kriterien und Business-Invarianten. Geänderte bestehende Kriterien stehen hervorgehoben voran.
+- Anpassungen an der Spezifikation im selben PR, etwa fehlende Kriterien und Business-Invarianten. Geänderte bestehende Kriterien stehen hervorgehoben voran.
 - Bei Bugs das fehlgeschlagene oder das neue Akzeptanzkriterium.
 - Hinweise auf fehlgeschlagene Akzeptanztests oder Abweichungen von den Akzeptanzkriterien.
 - **Most critical change:** wichtigste bzw. kritischste Änderung.
@@ -259,26 +260,26 @@ Diese Abläufe können auch bedingte Stages einer Pipeline sein. Deployment und 
 
 Dokumente sollen **strukturiert, schlank und prägnant** sein, keine Essays.
 
-- systems42-Spezifikation mit Anforderungen, Qualitätsanforderungen, Constraints, Architektur, Entscheidungen, Risiken und Annahmen.
+- Spezifikation mit Anforderungen, Qualitätsanforderungen, Constraints, Architektur, Entscheidungen, Risiken und Annahmen.
 - Business-Invarianten und Domänenbegriffe.
-- Ein verbindliches systems42-Domänenbegriffsverzeichnis unter `sys42/spec/wiki/domain-terms/`; Seiten werden im `sys42/spec/index.md` katalogisiert und per PR gepflegt. Stories und UI verlinken auf Begriffe statt eigene Definitionen zu duplizieren.
+- Ein verbindliches Domänenbegriffsverzeichnis unter `sys42/spec/wiki/domain-terms/`; Seiten werden im `sys42/spec/index.md` katalogisiert und per PR gepflegt. Stories und UI verlinken auf Begriffe statt eigene Definitionen zu duplizieren.
 - GitHub-Issue-Formulare für Feature, User Story, Bug und Chore unter `.github/ISSUE_TEMPLATE/`.
 - Designdokumentation: `Design.md` und Storybook; React, shadcn und Komponentenbibliotheken sind mögliche, noch zu prüfende Grundlagen.
 - Moderne Web-Guidance von Google und Tablet-first als gewünschte Gestaltungsgrundlage; konkrete Standards sind zu wählen.
 - Admin Guide einschließlich Installationsanleitung sowie User Guide.
 - Die Software Factory ist zunächst nur für interne Nutzung vorgesehen. Vor einer Konformitätsaussage ist zu bestimmen, welche CRA-Pflichten für dieses Produkt tatsächlich gelten.
-- Für jede anwendbare CRA-Pflicht wird eine Rückverfolgbarkeitskette geführt: Pflicht → systems42-Anforderung → Umsetzung → Prüf-/Betriebsnachweis. Die Spezifikation allein ist kein Konformitätsnachweis.
+- Für jede anwendbare CRA-Pflicht wird eine Rückverfolgbarkeitskette geführt: Pflicht → Anforderung der Spezifikation → Umsetzung → Prüf-/Betriebsnachweis. Die Spezifikation allein ist kein Konformitätsnachweis.
 - Mockups werden bei Bedarf als GitHub-Issue-/PR-Anhang oder stabiler externer Link geführt, nicht im Git-Repository.
 
 Agenten verwenden die normalen, im Repository deklarierten Werkzeuge, MCP-Server und Skills, soweit der Ausführungsweg sie unterstützt. Lokale persönliche MCP-Server werden nicht verwendet. CVE-Scans und Dependency-Track laufen in der Pipeline. Schreibrechte sind pro Phase minimal zu vergeben und technisch durchzusetzen.
 
 ### Ubiquitous Language und Glossar
 
-Das Glossar ist ein verbindlicher Teil der systems42-Spezifikation und wird per PR gepflegt. Jeder zentrale Domänenbegriff erhält eine eindeutige Definition; Synonyme, abweichende Bedeutungen und ungeklärte Begriffe werden kenntlich gemacht. UI, Tickets, Dokumentation, Tests und Agenten-Instructions verwenden diese Begriffe konsistent.
+Das Glossar ist ein verbindlicher Teil der Spezifikation und wird per PR gepflegt. Jeder zentrale Domänenbegriff erhält eine eindeutige Definition; Synonyme, abweichende Bedeutungen und ungeklärte Begriffe werden kenntlich gemacht. UI, Tickets, Dokumentation, Tests und Agenten-Instructions verwenden diese Begriffe konsistent.
 
 ## 12. Vor Implementierung zu validieren
 
-1. **systems42-Initialisierung:** Das `sys42/`-Verzeichnis des offiziellen Starter Kits v0.9.0 und erste typisierte Spezifikationsentwürfe sind vorhanden. Der Arbeitsbereich ist noch kein Git-Repository; die vollständige Starter-Kit-Installation einschließlich Agent-Skills und Bootstrap ist daher noch offen. Keine 17 freien Ersatzdokumente neben dem Starter-Kit-Schema anlegen.
+1. **Initialisierung der Spezifikation:** Das `sys42/`-Verzeichnis des offiziellen Starter Kits v0.9.0 und erste typisierte Spezifikationsentwürfe sind vorhanden. Der Arbeitsbereich ist noch kein Git-Repository; die vollständige Starter-Kit-Installation einschließlich Agent-Skills und Bootstrap ist daher noch offen. Keine 17 freien Ersatzdokumente neben dem Starter-Kit-Schema anlegen.
 2. **Harter Spike lokal (zuerst):** Mit dem Copilot SDK prüfen, ob ein Lauf nur Repository-Vorgaben nutzt, die Sandbox unter Windows Zugriffe außerhalb des Worktrees verhindert, Shell-Befehle bestätigt werden müssen und der Ablauf mit Planreview und zwölf Reviews möglich ist. Fehlt ein Muss-Kriterium, wird der MVP blockiert.
 3. **Harter Spike Cloud (vor „An Cloud delegieren“):** Prüfen, ob der GitHub-gehostete Copilot-Agent den Parent-Feature-/Child-Story-Kontext, Repository-Instructions/Skills, einen Feature-Branch, Planungsagent plus Planreview sowie zwölf read-only Review-Agenten vor PR-Erstellung unterstützt. Zusätzlich technisch nachweisen: minimale Rechte pro Phase, keine Issue-/Project-Schreibrechte in Plan/Implementierung/Review, finalen PR erst nach Reviews und nachvollziehbare auslösende Person. Fehlt ein Muss-Kriterium, wird die Cloud-Delegation blockiert; kein Wechsel zu Kagent oder breiteren Rechten ohne neue Entscheidung.
 4. **CRA-Anwendbarkeit:** Für die interne Factory bestimmen, welche konkreten CRA-Pflichten gelten und welche Nachweise erforderlich sind. Keine Konformitätsaussage ohne geprüfte Anwendbarkeit und belegte Rückverfolgbarkeit.

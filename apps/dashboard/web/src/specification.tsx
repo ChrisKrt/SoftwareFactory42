@@ -181,7 +181,7 @@ function Overview() {
   return (
     <div className="page">
       <h1>{t('Spezifikation', 'Specification')}</h1>
-      <p className="lead">{pages ? t(`${pages.length} Seiten in 17 Kapiteln nach systems42.`, `${pages.length} pages in 17 systems42 chapters.`) : t('Wird geladen …', 'Loading …')} {t('Öffne ein Kapitel und frag rechts im Chat, was du wissen willst.', 'Open a chapter and ask whatever you want to know in the chat on the right.')}</p>
+      <p className="lead">{pages ? t(`${pages.length} Seiten in 17 Kapiteln, aufgebaut nach dem Standard systems42.`, `${pages.length} pages in 17 chapters, structured by the systems42 standard.`) : t('Wird geladen …', 'Loading …')} {t('Öffne ein Kapitel und frag rechts im Chat, was du wissen willst.', 'Open a chapter and ask whatever you want to know in the chat on the right.')}</p>
       <div className="cabinet">{CHAPTERS.map(({ group, chapters }) => (
         <section key={group}>
           <h2>{group}</h2>

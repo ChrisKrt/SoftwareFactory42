@@ -27,7 +27,7 @@ Der spätere Cloud-Weg: Die vorgesehene GitHub-gehostete Runtime führt Planung,
 
 ## Interfaces
 
-Sie liest übergebene Issue-IDs, verknüpfte systems42-Dateien, Instructions/Skills und den geprüften Commit aus den Remote-Quellen; sie erstellt nach erfolgreicher Review-Schleife den finalen PR.
+Sie liest übergebene Issue-IDs, verknüpfte Seiten der Spezifikation, Instructions/Skills und den geprüften Commit aus den Remote-Quellen; sie erstellt nach erfolgreicher Review-Schleife den finalen PR.
 
 ## Quality / Performance
 

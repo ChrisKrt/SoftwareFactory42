@@ -14,7 +14,7 @@ npm run demo
 ## Echter Betrieb
 
 1. Node ab 22.18, `git` und `gh` installieren. Mit dem GitHub-Konto anmelden, das Copilot hat: `gh auth login`. Dann das Recht auf Projects ergänzen: `gh auth refresh -s project`.
-2. In [`factory.config.json`](../../factory.config.json) steht das GitHub Project der Factory, hier [Nummer 11](https://github.com/users/ChrisKrt/projects/11). Ein anderes Project braucht ein Auswahlfeld `Status` mit `Backlog`, `Ready`, `Doing`, `In Review`, `Done` und für Sprints ein Iterationsfeld `Sprint`.
+2. In [`factory.config.json`](../../factory.config.json) steht das GitHub Project der Factory, hier [Nummer 11](https://github.com/users/ChrisKrt/projects/11). Ein anderes Project braucht ein Auswahlfeld `Status` mit `Backlog`, `Ready`, `Doing`, `In Review`, `Done` und für Sprints ein Iterationsfeld `Sprint`. Neue Tickets dürfen dort nicht automatisch einen Status bekommen, sonst umgehen sie die [Inbox](#inbox).
 3. Die KI läuft über GitHub Copilot mit der Anmeldung aus Schritt 1, ein Schlüssel ist nicht nötig. Voreingestellt ist Copilot Fusion (`agent.model`: `fusion`). Jede Person wählt ihr Modell im Dashboard, siehe [Modelle](#modelle).
 4. Bei Bedarf Umgebungsvariablen setzen:
 
@@ -31,7 +31,7 @@ Ein Run startet nur mit sauberem, aktuellem `main`. Worktrees liegen unter `~/.s
 
 ## Aufbau wie VS Code
 
-Links stehen Backlog, Kapitel der Spezifikation und Läufe, in der Mitte das geöffnete Dokument in Reitern, rechts der Chat. Ein Klick öffnet einen Reiter zur Vorschau, ein Doppelklick heftet ihn an. Oben rechts wechselst du zwischen Deutsch und Englisch sowie hellen und dunklen Farben.
+Links stehen Inbox, Backlog, Kapitel der Spezifikation und Läufe, in der Mitte das geöffnete Dokument in Reitern, rechts der Chat. Ein Klick öffnet einen Reiter zur Vorschau, ein Doppelklick heftet ihn an. Oben rechts wechselst du zwischen Deutsch und Englisch sowie hellen und dunklen Farben.
 
 | Taste | Wirkung |
 | --- | --- |
@@ -40,6 +40,10 @@ Links stehen Backlog, Kapitel der Spezifikation und Läufe, in der Mitte das ge�
 | `Strg Alt B` | Chat ein- oder ausblenden |
 
 Markdown zeigt Mermaid-Diagramme, Hinweisboxen, Tabellen, eingefärbten Code und Verweise zwischen den Seiten. Die Nummern am Rand sind die Zeilen der Datei.
+
+## Inbox
+
+Die Inbox zeigt offene Tickets ohne Status: Fragen, Ideen und Meldungen, über die noch niemand entschieden hat ([DR-007](../../sys42/spec/wiki/decisions/DR-007-inbox-als-tickets-ohne-status.md)). Im Ticket wählst du einen Typ und übernimmst es ins Backlog, oder du lehnst es ab. Die Begründung ist Pflicht und steht danach als Kommentar in GitHub.
 
 ## Chat
 
@@ -59,7 +63,7 @@ Der Server spricht [AG-UI](https://docs.ag-ui.com) unter `POST /api/agui`, Formu
 ## Refinement und Diskussion
 
 - **Refinement** startest du im Ticket mit „Mit KI refinen …“. Die KI fragt nach, was fehlt, und ändert das Ticket. An einem Feature umfasst der Auftrag auch seine Stories. Neue Stories und Chores entstehen nur unter diesem Feature. Den Status änderst nur du.
-- **Diskussion** ist jeder andere Chat. Das Ergebnis entwirft die KI auf Wunsch als Notiz, du prüfst sie und reichst sie als Pull Request für `sys42/spec/inbox/` ein.
+- **Diskussion** ist jeder andere Chat. Das Ergebnis entwirft die KI auf Wunsch als Notiz, du prüfst sie und legst sie als Ticket in die Inbox.
 
 Die KI liest in beiden Fällen nur eine saubere Kopie des aktuellen Commits und hat keinen Zugriff auf GitHub. Ihre Vorschläge prüft und schreibt das Dashboard: nur Tickets des Auftrags, nur vor `Doing`, nie über eine zwischenzeitliche Änderung hinweg.
 
@@ -83,7 +87,7 @@ Review und Merge laufen mit deiner Anmeldung bei `gh`. Die KI im Chat sieht Besc
 Der Feature-Lauf füllt [`feature.md`](../../.github/PULL_REQUEST_TEMPLATE/feature.md) aus, bei englischer Oberfläche `feature.en.md`. Überschriften, Reihenfolge und eigener Text lassen sich dort ändern, die Platzhalter `factory:…` müssen bleiben. Fehlt einer, startet kein Run. `bug.md` und `chore.md` füllst du von Hand, solange es für Bugs und Chores keine Läufe gibt.
 
 - **Kriterien** stehen im Wortlaut der Stories darin.
-- **sys42:** Der Agent ändert betroffene Seiten im selben PR, vor Tests und Code ([DR-006](../../sys42/spec/wiki/decisions/DR-006-spezifikation-im-selben-pull-request.md)). Geänderte und entfernte Szenarien findet die Factory durch Vergleich und stellt sie voran. Änderungen an Fließtext nennt sie nur als geänderte Seite.
+- **Spezifikation:** Der Agent ändert betroffene Seiten im selben PR, vor Tests und Code ([DR-006](../../sys42/spec/wiki/decisions/DR-006-spezifikation-im-selben-pull-request.md)). Geänderte und entfernte Szenarien findet die Factory durch Vergleich und stellt sie voran. Änderungen an Fließtext nennt sie nur als geänderte Seite.
 - **Screenshots** nimmt `screenshotCommand` aus `factory.config.json` nach jeder Umsetzung in der Sandbox auf, hier [`scripts/screenshots.ts`](../../scripts/screenshots.ts) gegen die Demo. Die Bilder liegen auf dem Branch `pr-screenshots` und sind so öffentlich wie das Repository. Löschst du den Branch, fehlen sie in allen PRs. Scheitert die Aufnahme zweimal, öffnet der PR ohne Bild und nennt den Grund.
 - Die Sandbox sieht den Benutzerordner nicht. Deshalb lädt `setupCommand` vor dem ersten Agenten den Browser von Playwright in den Worktree. Misslingt das, läuft der Run ohne Bilder weiter.
 - In der Aufnahme kann ein Feature-Lauf der Demo nichts pushen. Den Zustand nach dem Öffnen des PR zeigt sie deshalb nicht.
@@ -103,8 +107,7 @@ Drei Bereiche zeigen das Repository selbst. Alle lesen nur den letzten Commit, k
 - Nach dem Öffnen des PR setzt das Dashboard Feature und Stories auf `In Review`, mit der Anmeldung der Person.
 - Vor dem Push ersetzt das Dashboard die Arbeitscommits durch einen Commit je Story (`feat(#…)`, siehe CON-004). Eine Datei, die mehrere Stories ändern, erreicht ihren Endstand mit der letzten davon. Dort landen auch Korrekturen aus dem Review. Geprüft ist nur der Stand nach dem letzten Commit.
 - Tasks werden erst kurz vor dem PR als Sub-Issues angelegt und mit „Erledigte Tickets schließen“ geschlossen. Ein Fehler danach lässt sie offen unter ihrer Story stehen.
-- Eine eingereichte Notiz bekommt ein eigenes Chore samt Task, damit auch ihr Commit ein Ticket hat.
-- Die Sprache der Oberfläche liegt in `~/.software-factory/settings.json`. Ihr folgen Commits, Refinement und Diskussion. Notizen für die Spezifikation bleiben deutsch.
+- Die Sprache der Oberfläche liegt in `~/.software-factory/settings.json`. Ihr folgen Commits, Refinement, Diskussion und Notizen.
 - Bei einer nicht autorisierten Änderung arbeitet der Run mit dem Story-Stand vom Start weiter und zeigt eine Warnung.
 - Während eines Refinements startet das zugehörige Feature nicht, und je Feature gibt es nur ein Refinement zur selben Zeit.
 

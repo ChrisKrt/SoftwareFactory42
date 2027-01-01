@@ -19,12 +19,12 @@ body:
       required: true
 
   - type: textarea
-    id: systems42_refs
+    id: spec_refs
     attributes:
-      label: Verknüpfte systems42-Anforderungen
+      label: Verknüpfte Anforderungen der Spezifikation
       description: IDs oder Links zu relevanten Anforderungen. Wenn keine zutreffen, schreibe warum.
       placeholder: |
-        - REQ-...
+        - FR-...
     validations:
       required: true
 

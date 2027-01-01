@@ -19,4 +19,4 @@ stereotype:
 
 **Definition.** Ein Parent-Issue, das zusammengehörige [[DT-007-user-story|User Stories]] gruppiert.
 
-Der nutzbare Wert entsteht gemeinsam mit den Stories. Inhalt, Priorität und Release stehen in der zugehörigen systems42-Anforderung (`level: feature`); das Feature-Issue verlinkt sie und führt den Status ([[DR-002-aufteilung-zwischen-systems42-und-github]]).
+Der nutzbare Wert entsteht gemeinsam mit den Stories. Inhalt, Priorität und Release stehen in der zugehörigen Anforderung der Spezifikation (`level: feature`); das Feature-Issue verlinkt sie und führt den Status ([[DR-002-aufteilung-zwischen-spezifikation-und-github]]).

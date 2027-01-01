@@ -131,7 +131,7 @@ describe('Feature-Lauf', () => {
     await finished;
     const { body } = pulls[0]!;
     expect([...body.matchAll(/^## (.*)$/gm)].map(([, title]) => title)).toEqual([
-      'Beschreibung', 'Schritte zum Nachvollziehen', 'Screenshots', 'Most critical change', 'Technisch noch zu prüfen', 'Annahmen des KI-Agenten', 'Anpassungen an sys42', 'Nachweise',
+      'Beschreibung', 'Schritte zum Nachvollziehen', 'Screenshots', 'Most critical change', 'Technisch noch zu prüfen', 'Annahmen des KI-Agenten', 'Anpassungen an der Spezifikation', 'Nachweise',
     ]);
     expect(section(body, 'Schritte')).toContain('1. npm start');
     expect(section(body, 'Schritte')).toContain('```gherkin\nScenario: A\nWhen x\nThen y\n```');

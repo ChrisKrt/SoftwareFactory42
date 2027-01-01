@@ -59,7 +59,7 @@ export function readiness(ticket: Pick<Ticket, 'number' | 'body'>): string[] {
   return missing;
 }
 
-/** Verknüpfte systems42-IDs wie `FR-003` oder `QR-001`. */
+/** Verknüpfte IDs der Spezifikation wie `FR-003` oder `QR-001`. */
 export function specReferences(body: string): string[] {
   return [...new Set(body.match(/\b(?:FR|QR|CON|CC|DR|BB|EIF|RS|SOL|DT|GOAL|ISS)-\d{3}\b/g) ?? [])];
 }

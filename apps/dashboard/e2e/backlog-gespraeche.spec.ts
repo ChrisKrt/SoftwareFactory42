@@ -35,7 +35,7 @@ test('refinert eine Story im Chat bis „Ready“', async ({ page }) => {
   await expect(chat.getByText('Dieses Refinement ist beendet.')).toBeVisible();
 });
 
-test('fragt zu markierten Zeilen, entscheidet im Formular und reicht das Ergebnis als Notiz ein', async ({ page }) => {
+test('fragt zu markierten Zeilen, entscheidet im Formular und legt das Ergebnis in die Inbox', async ({ page }) => {
   await page.goto('/#/spezifikation/FR-001');
   const chat = page.getByRole('complementary', { name: 'Chat' });
   const context = chat.getByRole('group', { name: 'Kontext der nächsten Nachricht' });
@@ -70,11 +70,42 @@ test('fragt zu markierten Zeilen, entscheidet im Formular und reicht das Ergebni
   const main = page.getByRole('main');
   await expect(main.getByRole('textbox', { name: 'Notiz', exact: true })).toHaveValue(/nur offene Tickets/);
   await accessible(page);
-  await main.getByRole('button', { name: 'Als Pull Request einreichen' }).click();
-  await expect(main.getByRole('status').getByRole('link', { name: /Pull Request #/ })).toBeVisible();
+  await main.getByRole('button', { name: 'In die Inbox legen' }).click();
+  await expect(main.getByRole('status').getByRole('link', { name: /Ticket #/ })).toBeVisible();
   await chat.getByRole('button', { name: 'Verlauf' }).click();
   await expect(chat.getByRole('button', { name: /Was durchsucht die Suche/ })).toBeVisible();
   await accessible(page);
+});
+
+test('übernimmt ein Ticket aus der Inbox und lehnt ein anderes mit Begründung ab', async ({ page }) => {
+  await page.goto('/');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('region', { name: 'Ready' })).toBeVisible();
+  await expect(main.getByText('Soll die Suche auch Kommentare finden?')).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Hauptbereiche' }).getByRole('button', { name: /^Inbox/ }).click();
+  await main.getByRole('button', { name: 'Neues Ticket' }).click();
+  await page.getByRole('dialog').getByLabel('Titel').fill('Brauchen wir einen Export?');
+  await page.getByRole('dialog').getByRole('button', { name: 'Anlegen' }).click();
+  await expect(main.getByRole('link', { name: /Brauchen wir einen Export/ })).toBeVisible();
+  await accessible(page);
+
+  await main.getByRole('link', { name: /Soll die Suche auch Kommentare/ }).click();
+  const decision = main.getByRole('region', { name: 'Entscheidung' });
+  await decision.getByLabel('Typ').selectOption('Chore');
+  await accessible(page);
+  await decision.getByRole('button', { name: 'Ins Backlog übernehmen' }).click();
+  await expect(main.getByLabel('Status')).toHaveValue('Backlog');
+
+  await page.goto('/#/inbox');
+  await expect(main.getByRole('link', { name: /Soll die Suche auch Kommentare/ })).toHaveCount(0);
+  await main.getByRole('link', { name: /Brauchen wir einen Export/ }).click();
+  await decision.getByRole('button', { name: 'Ablehnen …' }).click();
+  await decision.getByLabel('Begründung').fill('Kein Bedarf.');
+  await accessible(page);
+  await decision.getByRole('button', { name: 'Mit Begründung ablehnen' }).click();
+  await expect(decision).toHaveCount(0);
+  await page.goto('/#/inbox');
+  await expect(main.getByRole('link', { name: /Brauchen wir einen Export/ })).toHaveCount(0);
 });
 
 // Die Sprache liegt auf dem Server und gälte sonst auch für die folgenden Tests.

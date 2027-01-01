@@ -14,11 +14,11 @@ diagram: generated
 
 # Systemkontext Factory Dashboard
 
-**Im Scope.** Eigenständiges lokales Dashboard für die tägliche Arbeit an genau einem Factory-GitHub-Project: Backlog, systems42, Refinement, Delegation und Ergebnisübersicht.
+**Im Scope.** Eigenständiges lokales Dashboard für die tägliche Arbeit an genau einem Factory-GitHub-Project: Inbox, Backlog, Spezifikation, Refinement, Delegation und Ergebnisübersicht.
 
 **Außerhalb.** GitHub-Organisationsverwaltung und Project-Schema, eigene fachliche Backlog-Datenbank, automatische Merges und eine allgemeine Multi-Tenant-Plattform. Plugin-Architektur und Microfrontends sind keine Factory-Anforderung.
 
-**Schnittstellen.** [[EIF-001-github]] für Project, Issues, Repository, Runs und PRs; [[EIF-002-copilot-sdk]] und [[EIF-003-claude-agent-sdk]] für lokale KI-Unterstützung; [[EIF-004-eigene-modellanbieter]] auf Wunsch der Person. systems42 liegt als Markdown im lokalen Repository; Agenten lesen die Quellen lokal (erster Weg) oder in der Cloud (später).
+**Schnittstellen.** [[EIF-001-github]] für Project, Issues, Repository, Runs und PRs; [[EIF-002-copilot-sdk]] und [[EIF-003-claude-agent-sdk]] für lokale KI-Unterstützung; [[EIF-004-eigene-modellanbieter]] auf Wunsch der Person. Die Spezifikation liegt als Markdown im lokalen Repository; Agenten lesen die Quellen lokal (erster Weg) oder in der Cloud (später).
 
 **Nutzende.** [[STK-001-verantwortliche-entwickelnde-person]].
 

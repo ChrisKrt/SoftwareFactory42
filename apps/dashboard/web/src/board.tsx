@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { STATUSES } from '@factory/workflow/model';
+import { STATUSES, inInbox } from '@factory/workflow/model';
 import type { TicketView } from '../../server/factory.ts';
 import { t } from './i18n.ts';
 import { useShared } from './api.ts';
@@ -17,7 +17,7 @@ export function Board() {
   if (!overview) return error ? null : <p className="empty">{t('Backlog wird geladen …', 'Loading backlog …')}</p>;
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const visible = overview.tickets.filter((ticket) => words.every((word) => `#${ticket.number} ${ticket.title} ${ticket.type ?? ''} ${ticket.assignees.join(' ')}`.toLowerCase().includes(word)));
+  const visible = overview.tickets.filter((ticket) => !inInbox(ticket) && words.every((word) => `#${ticket.number} ${ticket.title} ${ticket.type ?? ''} ${ticket.assignees.join(' ')}`.toLowerCase().includes(word)));
   const open = visible.filter((ticket) => ticket.open);
   const problems = [...overview.notices, ...(overview.runtime.problem ? [`${t('Features lassen sich nicht starten.', 'Features cannot be started.')} ${overview.runtime.problem}`] : []), ...overview.checkout.problems];
   const card = (entry: TicketView, showStatus = false) => <Card key={entry.number} ticket={entry} showStatus={showStatus} running={runs?.some((run) => run.outcome === 'läuft' && run.feature.number === entry.number) ?? false} />;
@@ -36,11 +36,12 @@ export function Board() {
 
       {view === 'Kanban' && (
         <div className="kanban">
-          {[...(open.some((entry) => entry.status === null) ? [null] : []), ...STATUSES].map((status) => {
-            const entries = visible.filter((entry) => entry.status === status && (entry.open || status === 'Done'));
+          {STATUSES.map((status) => {
+            // Abgelehntes aus der Inbox hat keinen Typ. GitHub setzt es beim Schließen trotzdem auf „Done“.
+            const entries = visible.filter((entry) => entry.status === status && (entry.open || (status === 'Done' && entry.type !== null)));
             return (
-              <section key={status ?? 'ohne'} data-status={status ?? undefined} aria-label={status ?? t('Ohne Status', 'No status')}>
-                <h2>{status ?? t('Ohne Status', 'No status')} <span>{entries.length}</span></h2>
+              <section key={status} data-status={status} aria-label={status}>
+                <h2>{status} <span>{entries.length}</span></h2>
                 {entries.length ? <ul>{entries.map((entry) => <li key={entry.number}>{card(entry)}</li>)}</ul> : <p className="empty">{t('Keine Tickets', 'No tickets')}</p>}
               </section>
             );
@@ -82,7 +83,7 @@ function FeatureList({ tickets, render }: { tickets: TicketView[]; render(ticket
   );
 }
 
-function Card({ ticket, running, showStatus }: { ticket: TicketView; running: boolean; showStatus: boolean }) {
+export function Card({ ticket, running, showStatus }: { ticket: TicketView; running: boolean; showStatus: boolean }) {
   return (
     <a className="card" data-type={ticket.type ?? undefined} href={`#/tickets/${ticket.number}`}>
       <span className="meta"><TypeIcon type={ticket.type} />{ticket.type ?? t('Ohne Typ', 'No type')} #{ticket.number}{showStatus && ticket.status && <> · {ticket.status}</>}</span>
@@ -104,7 +105,7 @@ export function BacklogTree() {
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const tickets = overview?.tickets.filter((ticket) => ticket.open && words.every((word) => `#${ticket.number} ${ticket.title}`.toLowerCase().includes(word))) ?? [];
+  const tickets = overview?.tickets.filter((ticket) => ticket.open && !inInbox(ticket) && words.every((word) => `#${ticket.number} ${ticket.title}`.toLowerCase().includes(word))) ?? [];
   const shown = new Set(tickets.map((ticket) => ticket.number));
   const row = (ticket: TicketView) => (
     <a className="row" href={`#/tickets/${ticket.number}`} aria-current={path === `tickets/${ticket.number}` ? 'page' : undefined} title={`${ticket.type ?? 'Ticket'} #${ticket.number}, ${ticket.status ?? t('ohne Status', 'no status')}`}>

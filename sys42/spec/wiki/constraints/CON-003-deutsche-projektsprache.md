@@ -13,7 +13,7 @@ category: technical
 
 # Deutsche Projektsprache
 
-**Randbedingung.** Die Projektsprache der systems42-Spezifikation und der gemeinsamen Fachsprache ist Deutsch.
+**Randbedingung.** Die Projektsprache der Spezifikation und der gemeinsamen Fachsprache ist Deutsch.
 
 **Herkunft.** [[SRC-001-software-factory-konzept]].
 

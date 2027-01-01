@@ -19,4 +19,4 @@ stereotype:
 
 **Definition.** Die konsistent verwendete Fachsprache eines Teams über Dokumentation, UI, Tickets, Tests und Kommunikation hinweg.
 
-Neue zentrale Begriffe werden im systems42-Glossar definiert und per PR gepflegt.
+Neue zentrale Begriffe werden im Glossar der Spezifikation definiert und per PR gepflegt.

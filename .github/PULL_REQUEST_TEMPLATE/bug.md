@@ -10,8 +10,8 @@ Was war falsch, was war die Ursache, was ist jetzt anders? Bug und Tasks mit Num
 
 <!-- factory:kriterium
 Genau eines von beiden:
-- Ein bestehendes Kriterium schlug fehl: im Wortlaut, mit Fundstelle (Story oder Seite in sys42).
-- Kein Kriterium deckte den Fehler ab: das neue Gherkin-Kriterium. Es steht auch in sys42 und hat einen Test, der vor der Korrektur fehlschlug.
+- Ein bestehendes Kriterium schlug fehl: im Wortlaut, mit Fundstelle (Story oder Seite der Spezifikation).
+- Kein Kriterium deckte den Fehler ab: das neue Gherkin-Kriterium. Es steht auch in der Spezifikation und hat einen Test, der vor der Korrektur fehlschlug.
 -->
 
 ## Schritte zum Nachvollziehen
@@ -44,7 +44,7 @@ Was haben Tests und Reviews nicht abgedeckt, und wie prüft man es?
 Was stand nicht in Ticket oder Spezifikation und wurde angenommen?
 -->
 
-## Anpassungen an sys42
+## Anpassungen an der Spezifikation
 
 <!-- factory:sys42
 Geänderte Seiten in diesem PR mit Grund: fehlende Gherkin-Kriterien, fehlende Business-Invarianten, Begriffe. Geänderte oder entfernte bestehende Kriterien zuerst, mit vorher und nachher. Danach, was offen bleibt.

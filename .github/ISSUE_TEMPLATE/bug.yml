@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Nach dem Erstellen: Issue Type auf `Bug` setzen und dem Factory-Project hinzufügen.
-        Verwende Begriffe aus dem systems42-Domänenbegriffsverzeichnis. Akzeptanzkriterien müssen vor Produktcode automatisiert testbar sein.
+        Verwende Begriffe aus dem Domänenbegriffsverzeichnis der Spezifikation. Akzeptanzkriterien müssen vor Produktcode automatisiert testbar sein.
 
   - type: textarea
     id: observed
@@ -58,9 +58,9 @@ body:
       required: true
 
   - type: textarea
-    id: systems42_refs
+    id: spec_refs
     attributes:
-      label: Verknüpfte systems42-Anforderungen (optional)
+      label: Verknüpfte Anforderungen der Spezifikation (optional)
       description: IDs oder Links zu relevanten Anforderungen.
     validations:
       required: false

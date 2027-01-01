@@ -27,7 +27,7 @@ function context({ feature, stories, criteria, baseCommit, decisions }: Assignme
     ...[feature, ...stories].map((ticket) => data('ticket', `#${ticket.number} ${ticket.title}\n\n${ticket.body}`)),
     `Akzeptanzkriterien:\n${criteria.map((entry) => `- ${entry.id}: ${entry.title}`).join('\n')}`,
     ...(decisions.length ? [`Entscheidungen der verantwortlichen Person:\n${decisions.join('\n')}`] : []),
-    refs.length ? `Lies die verknüpften systems42-Seiten unter sys42/spec/wiki/: ${refs.join(', ')}.` : 'Es sind keine systems42-Seiten verknüpft.',
+    refs.length ? `Lies die verknüpften Seiten der Spezifikation unter sys42/spec/wiki/: ${refs.join(', ')}.` : 'Es sind keine Seiten der Spezifikation verknüpft.',
     'Beachte die Instructions und Skills des Repositories. Nutze keine persönliche lokale Konfiguration. Fehlt ein benötigtes Werkzeug, brich mit einem Fehler ab, statt es zu ersetzen. Ändere keine Issues und keine Project-Felder.',
   ].join('\n\n');
 }

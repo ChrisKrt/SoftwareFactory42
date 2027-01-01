@@ -16,7 +16,10 @@ const title = z.string().trim().min(1, 'Der Titel fehlt.').max(256);
 const body = z.string().max(65_000);
 const number = z.coerce.number().int().positive();
 
-const newTicket = z.object({ type: z.enum(ISSUE_TYPES), title, body, parent: z.number().int().positive().nullable() });
+const parent = z.number().int().positive().nullable();
+const newTicket = z.object({ type: z.enum(ISSUE_TYPES).nullable(), title, body, parent });
+const accept = z.object({ type: z.enum(ISSUE_TYPES, 'Wähle einen Typ.'), parent });
+const reject = z.object({ reason: z.string().trim().min(1, 'Die Begründung fehlt.').max(4000) });
 const change = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('status'), status: z.enum(STATUSES) }),
   z.object({ kind: z.literal('sprint'), sprint: z.string().nullable() }),
@@ -108,6 +111,15 @@ export async function createServer(factory: Factory, specification: Specificatio
   app.post<WithNumber>('/api/tickets/:number/obsolete', async (request) => ({
     replacement: await factory.markObsolete(number.parse(request.params.number), z.object({ copy: z.boolean() }).parse(request.body).copy),
   }));
+  app.post<WithNumber>('/api/tickets/:number/accept', async (request) => {
+    const input = accept.parse(request.body);
+    await factory.acceptTicket(number.parse(request.params.number), input.type, input.parent);
+    return {};
+  });
+  app.post<WithNumber>('/api/tickets/:number/reject', async (request) => {
+    await factory.rejectTicket(number.parse(request.params.number), reject.parse(request.body).reason);
+    return {};
+  });
   app.post<WithNumber>('/api/features/:number/start', (request) => factory.startFeature(number.parse(request.params.number), start.parse(request.body ?? {}).planning));
   app.post<WithNumber>('/api/features/:number/complete', (request) => factory.completeFeature(number.parse(request.params.number)));
   app.get<WithNumber>('/api/features/:number/pull-request', async (request) => ({ pullRequest: await factory.pullRequest(number.parse(request.params.number)) }));
@@ -170,7 +182,7 @@ export async function createServer(factory: Factory, specification: Specificatio
     else conversations.draftNote(id);
     return {};
   });
-  app.post<WithId>('/api/conversations/:id/pull-request', (request) => conversations.submitNote(request.params.id, note.parse(request.body)));
+  app.post<WithId>('/api/conversations/:id/ticket', (request) => conversations.submitNote(request.params.id, note.parse(request.body)));
 
   app.get('/api/events', (request, reply) => {
     reply.hijack();

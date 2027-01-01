@@ -14,6 +14,7 @@ export class MemoryBacklog implements Backlog {
   person = 'demo-person';
   /** Zum Nachstellen von GitHub-Fehlern. */
   failStatusFor: number | null = null;
+  readonly comments: { number: number; body: string }[] = [];
 
   add(ticket: Partial<Ticket> & Pick<Ticket, 'type' | 'title'>): Ticket {
     const number = this.#next();
@@ -37,7 +38,10 @@ export class MemoryBacklog implements Backlog {
   async list() { return [...this.tickets.values()].map((ticket) => ({ ...ticket, labels: [...ticket.labels] })); }
   async get(number: number) { return { ...this.#find(number) }; }
   async sprints() { return ['Sprint 1', 'Sprint 2']; }
-  async create(input: { type: IssueType; title: string; body: string; parent: number | null }) { return { ...this.add(input) }; }
+  async create(input: { type: IssueType | null; title: string; body: string; parent: number | null }) { return { ...this.add({ ...input, status: input.type === null ? null : 'Backlog' }) }; }
+  async setType(number: number, type: IssueType) { this.#find(number).type = type; }
+  async setParent(number: number, parent: number) { this.#find(number).parent = this.#find(parent).number; }
+  async comment(number: number, body: string) { this.comments.push({ number: this.#find(number).number, body }); }
   async createTask(parent: number, title: string) {
     const number = this.#next();
     this.tasks.set(number, { title, parent: this.#find(parent).number, status: null, open: true });

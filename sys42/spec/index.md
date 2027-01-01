@@ -6,9 +6,9 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 
 - [DT-001](wiki/domain-terms/DT-001-software-factory.md) - Software Factory (draft)
 - [DT-002](wiki/domain-terms/DT-002-factory-dashboard.md) - Factory Dashboard (draft)
-- [DT-003](wiki/domain-terms/DT-003-systems42.md) - systems42 (draft)
+- [DT-003](wiki/domain-terms/DT-003-spezifikation.md) - Spezifikation (draft)
 - [DT-004](wiki/domain-terms/DT-004-github-project.md) - GitHub Project (draft)
-- [DT-005](wiki/domain-terms/DT-005-issue.md) - Issue (draft)
+- [DT-005](wiki/domain-terms/DT-005-ticket.md) - Ticket (draft)
 - [DT-006](wiki/domain-terms/DT-006-feature.md) - Feature (draft)
 - [DT-007](wiki/domain-terms/DT-007-user-story.md) - User Story (draft)
 - [DT-008](wiki/domain-terms/DT-008-akzeptanzkriterium.md) - Akzeptanzkriterium (draft)
@@ -109,11 +109,12 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 ## Decisions
 
 - [DR-001](wiki/decisions/DR-001-manuelle-integration-geschutzter-pull-requests.md) - Manuelle Integration geschützter Pull Requests (draft)
-- [DR-002](wiki/decisions/DR-002-aufteilung-zwischen-systems42-und-github.md) - Aufteilung zwischen systems42 und GitHub (draft)
+- [DR-002](wiki/decisions/DR-002-aufteilung-zwischen-spezifikation-und-github.md) - Aufteilung zwischen Spezifikation und GitHub (draft)
 - [DR-003](wiki/decisions/DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle.md) - Zwei Agenten-SDKs hinter eigener Schnittstelle (draft)
 - [DR-004](wiki/decisions/DR-004-ui-technologie-react.md) - UI-Technologie React (draft)
 - [DR-005](wiki/decisions/DR-005-chat-ag-ui-und-a2ui.md) - Chat mit AG-UI und A2UI (draft)
 - [DR-006](wiki/decisions/DR-006-spezifikation-im-selben-pull-request.md) - Spezifikation im selben Pull Request (draft)
+- [DR-007](wiki/decisions/DR-007-inbox-als-tickets-ohne-status.md) - Inbox als Tickets ohne Status (draft)
 
 ## Issues
 

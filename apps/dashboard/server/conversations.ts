@@ -1,19 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
-  Conversation, ConversationError, checkChange, commitMessage, commitSubject, discussionPrompt, familyOf, jsonSchema, notePrompt, noteSchema, refinementProblem, refinementPrompt, refinementSchema, refinementScope,
+  Conversation, ConversationError, checkChange, discussionPrompt, familyOf, jsonSchema, notePrompt, noteSchema, refinementProblem, refinementPrompt, refinementSchema, refinementScope,
 } from '@factory/workflow';
-import type { AgentPhase, AgentRuntime, Answer, ContextContent, ContextRef, ConversationMessage, ConversationState, ConversationTopic, DiffLines, Note, ProposedChange, PullRequestRef, Rejection, Ticket, TicketChange } from '@factory/workflow';
+import type { AgentPhase, AgentRuntime, Answer, ContextContent, ContextRef, ConversationMessage, ConversationState, ConversationTopic, DiffLines, Note, ProposedChange, Rejection, Ticket, TicketChange, TicketRef } from '@factory/workflow';
 import type { z } from 'zod';
 import { LiveRun, splitSurfaces } from './agui.ts';
 import type { Backlog } from './backlog.ts';
 import { ConversationStore } from './conversation-store.ts';
-import type { FactoryConfig } from './config.ts';
 import type { Factory } from './factory.ts';
 import type { Models } from './models.ts';
-import { GitWorkspace, checkoutState, git, slug } from './git.ts';
-import type { Submitter } from './github.ts';
+import { git } from './git.ts';
 import type { PullRequests } from './pull-requests.ts';
 import type { Specification } from './spec.ts';
 
@@ -22,10 +20,8 @@ export interface ConversationsOptions {
   worktrees: string;
   /** Ordner für gespeicherte Gespräche. */
   storage: string;
-  config: FactoryConfig;
   backlog: Backlog;
   models: Models;
-  submitter: Submitter;
   factory: Factory;
   specification: Specification;
   pulls: PullRequests;
@@ -52,12 +48,11 @@ export interface Said {
   context: ContextInput[];
 }
 
-const INBOX = 'sys42/spec/inbox';
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * Refinement und Diskussion der Spezifikation. Die KI liest nur und antwortet nach Schema.
- * Tickets und Notizen schreibt ausschließlich diese Klasse, nachdem die Regeln geprüft sind (CC-003).
+ * Tickets schreibt ausschließlich diese Klasse, nachdem die Regeln geprüft sind (CC-003).
  */
 export class Conversations {
   readonly #options: ConversationsOptions;
@@ -370,67 +365,41 @@ export class Conversations {
     };
   }
 
-  /** Lässt die KI das Ergebnis der Diskussion als Notiz entwerfen. Eingereicht wird sie erst durch die Person. */
+  /** Lässt die KI das Ergebnis der Diskussion als Notiz entwerfen. In die Inbox legt sie erst die Person. */
   draftNote(id: string): void {
     const entry = this.#entry(id);
     const runtime = this.#runtime();
-    const { topic, messages, pullRequest } = entry.conversation.state;
+    const { topic, messages, ticket } = entry.conversation.state;
     if (topic.kind !== 'diskussion') throw new ConversationError('Nur Diskussionen der Spezifikation ergeben eine Notiz.');
-    if (pullRequest) throw new ConversationError('Die Notiz ist schon eingereicht.');
+    if (ticket) throw new ConversationError('Die Notiz liegt schon in der Inbox.');
     if (messages.at(-1)?.from !== 'ki') throw new ConversationError('Warte zuerst auf eine Antwort der KI.');
     this.#notSubmitting(entry);
     this.#run(entry, () => entry.conversation.work(async (signal) => {
-      entry.conversation.setNote(await this.#askFor(entry, runtime, 'diskussion', notePrompt(await this.#context(messages), messages), noteSchema, signal));
+      entry.conversation.setNote(await this.#askFor(entry, runtime, 'diskussion', notePrompt(await this.#context(messages), messages, this.#options.factory.language), noteSchema, signal));
     }));
   }
 
-  /** Reicht die von der Person geprüfte Notiz als PR ein. Auf main landet sie erst mit dem Merge. */
-  async submitNote(id: string, note: Note): Promise<PullRequestRef> {
+  /** Legt die von der Person geprüfte Notiz als Ticket in die Inbox. */
+  async submitNote(id: string, note: Note): Promise<TicketRef> {
     const entry = this.#entry(id);
     const { conversation } = entry;
     this.#notSubmitting(entry);
-    const { status, note: draft, pullRequest, messages } = conversation.state;
-    if (!draft || status !== 'bereit') throw new ConversationError('Es gibt keinen Entwurf, der eingereicht werden kann.');
-    if (pullRequest) throw new ConversationError('Die Notiz ist schon eingereicht.');
+    const { status, note: draft, ticket, messages } = conversation.state;
+    if (!draft || status !== 'bereit') throw new ConversationError('Es gibt keinen Entwurf, der in die Inbox kann.');
+    if (ticket) throw new ConversationError('Die Notiz liegt schon in der Inbox.');
     entry.submitting = true;
     try {
-      const { root, worktrees, config, submitter, backlog, factory } = this.#options;
+      const { backlog, factory } = this.#options;
       conversation.setNote(note);
-      const [checkout, login] = await Promise.all([checkoutState(root), backlog.login()]);
-      // Sonst kämen fremde, noch nicht gepushte Commits mit in den PR.
-      if (checkout.problems.length) throw new ConversationError(checkout.problems.join(' '));
-      const name = slug(note.title);
-      const workspace = await GitWorkspace.create({ root, worktrees, branch: `spec/${name}-${randomUUID().slice(0, 6)}`, commit: checkout.commit, config, credentials: submitter.credentials });
-      try {
-        const file = `${INBOX}/${new Date().toISOString().slice(0, 10)}-${name}.md`;
-        await mkdir(join(workspace.path, INBOX), { recursive: true });
-        await writeFile(join(workspace.path, file), `# ${note.title}\n\n${note.markdown.trim()}\n`, { flag: 'wx' });
-        // Auch eine Notiz landet auf main nur mit Ticket (CON-004).
-        const english = factory.language === 'en';
-        const ticket = await factory.createTicket({
-          type: 'Chore', title: `${english ? 'Capture note' : 'Notiz aufnehmen'}: ${note.title}`, parent: null,
-          body: `### Zweck\n\nErgebnis einer Diskussion als Quelle für die Spezifikation ablegen: \`${file}\``,
-        });
-        const commit = { type: 'chore' as const, ticket: ticket.number, title: ticket.title };
-        const task = english ? 'Add the note to the inbox' : 'Notiz in der Inbox ablegen';
-        await workspace.commit(commitMessage({
-          ...commit,
-          description: english ? 'Adds the outcome of a specification discussion as a source for the next capture.' : 'Legt das Ergebnis einer Diskussion als Quelle für das nächste Capture ab.',
-          tasks: [{ number: await backlog.createTask(ticket.number, task), title: task }],
-        }));
-        await workspace.push();
-        const pages = [...new Set(messages.flatMap((entry) => entry.context).flatMap((ref) => (ref.kind === 'seite' ? [`${ref.id} ${ref.title}`] : [])))];
-        const about = pages.length ? ` zu ${pages.join(', ')}` : '';
-        const created = await submitter.create({
-          branch: workspace.branch,
-          title: commitSubject(commit),
-          body: `Ergebnis einer Diskussion der Spezifikation${about}. Entworfen mit KI (${conversation.state.messages.at(-1)?.author}), geprüft und eingereicht von ${login}.\n\nDer PR legt nur \`${file}\` an. Die Seiten der Spezifikation ändern sich erst mit dem Capture dieser Quelle.`,
-        });
-        conversation.setPullRequest(created);
-        return created;
-      } finally {
-        await workspace.discard(root).catch(() => {});
-      }
+      const login = await backlog.login();
+      const pages = [...new Set(messages.flatMap((message) => message.context).flatMap((ref) => (ref.kind === 'seite' ? [`${ref.id} ${ref.title}`] : [])))].join(', ');
+      const author = messages.findLast((message) => message.from === 'ki')?.author;
+      const origin = factory.language === 'en'
+        ? `Outcome of a discussion${pages ? ` about ${pages}` : ''}. Drafted with AI (${author}), reviewed by ${login}.`
+        : `Ergebnis einer Diskussion${pages ? ` zu ${pages}` : ''}. Entworfen mit KI (${author}), geprüft von ${login}.`;
+      const { number, url } = await factory.createTicket({ type: null, title: note.title, body: `${note.markdown.trim()}\n\n---\n${origin}`, parent: null });
+      conversation.setTicket({ number, url });
+      return { number, url };
     } finally {
       entry.submitting = false;
     }
@@ -441,7 +410,7 @@ export class Conversations {
   }
 
   #notSubmitting(entry: Entry): void {
-    if (entry.submitting) throw new ConversationError('Die Notiz wird gerade eingereicht.');
+    if (entry.submitting) throw new ConversationError('Die Notiz wird gerade in die Inbox gelegt.');
   }
 
   #entry(id: string): Entry {

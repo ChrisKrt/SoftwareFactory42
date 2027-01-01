@@ -31,7 +31,7 @@ export function ChatPanel() {
     <aside className="chat" aria-label="Chat">
       <header className="pane-head">
         <h2 title={conversation ? titleOf(conversation) : undefined}>{history ? t('Verlauf', 'History') : conversation ? titleOf(conversation) : 'Chat'}</h2>
-        {conversation && !refinement && !history && !conversation.pullRequest && <IconButton icon="note" label={t('Ergebnis als Notiz entwerfen', 'Draft result as a note')} disabled={busy || !ready} onClick={() => act('note')} />}
+        {conversation && !refinement && !history && !conversation.ticket && <IconButton icon="note" label={t('Ergebnis als Notiz entwerfen', 'Draft result as a note')} disabled={busy || !ready} onClick={() => act('note')} />}
         {conversation && !history && conversation.status !== 'beendet' && <IconButton icon={refinement ? 'check-all' : 'archive'} label={refinement ? t('Refinement beenden', 'End refinement') : t('Chat beenden', 'End chat')} disabled={busy} onClick={() => act('end')} />}
         <IconButton icon="add" label={t('Neuer Chat', 'New chat')} onClick={() => { setHistory(false); show(null); }} />
         <IconButton icon="history" label={t('Verlauf', 'History')} aria-pressed={history} onClick={() => setHistory(!history)} />
@@ -75,7 +75,7 @@ function Messages({ onRetry }: { onRetry(): void }) {
   }, [shown]);
 
   if (!conversation) return <Welcome />;
-  const { messages, status, error, note, pullRequest } = conversation;
+  const { messages, status, error, note, ticket } = conversation;
   const last = messages.length - 1;
   return (
     <div className="messages" ref={list} tabIndex={0} role="region" aria-label={t('Gesprächsverlauf', 'Conversation')} onScroll={({ currentTarget: box }) => {
@@ -92,8 +92,8 @@ function Messages({ onRetry }: { onRetry(): void }) {
         {answering && <Live parts={live} since={since} />}
         <p className="sr" role="status">{answering ? t('Die KI antwortet.', 'The AI is answering.') : messages[last]?.from === 'ki' ? t('Die Antwort ist fertig.', 'The answer is complete.') : ''}</p>
         {error && <div className="error" role="alert">{error}{messages[last]?.from === 'person' && status === 'bereit' && <button type="button" onClick={onRetry}><Icon name="refresh" /> {t('Erneut versuchen', 'Try again')}</button>}</div>}
-        {(note || pullRequest) && (
-          <div className="card note"><Icon name={pullRequest ? 'git-pull-request' : 'note'} /><span><strong>{note?.title ?? t('Notiz', 'Note')}</strong>{pullRequest ? <>{t('Eingereicht als', 'Submitted as')} <a href={`#/pull-requests/${pullRequest.number}`}>Pull Request #{pullRequest.number}</a></> : t('Entwurf, noch nicht eingereicht', 'Draft, not submitted yet')}</span><a className="button" href={`#/notiz/${conversation.id}`}>{pullRequest ? t('Ansehen', 'View') : t('Prüfen', 'Review')}</a></div>
+        {note && (
+          <div className="card note"><Icon name={ticket ? 'inbox' : 'note'} /><span><strong>{note.title}</strong>{ticket ? <>{t('In der Inbox als', 'In the inbox as')} <a href={`#/tickets/${ticket.number}`}>Ticket #{ticket.number}</a></> : t('Entwurf, noch nicht in der Inbox', 'Draft, not in the inbox yet')}</span><a className="button" href={`#/notiz/${conversation.id}`}>{ticket ? t('Ansehen', 'View') : t('Prüfen', 'Review')}</a></div>
         )}
       </div>
     </div>
@@ -266,7 +266,7 @@ function Composer({ onStop, onNote }: { onStop(): void; onNote(): void }) {
   if (text !== dismissed && command) {
     choices = [
       { key: 'neu', icon: 'add', label: t('/neu', '/new'), detail: t('Neuen Chat beginnen', 'Start a new chat'), run: () => { setText(''); show(null); } },
-      ...(conversation?.topic.kind === 'diskussion' && conversation.messages.at(-1)?.from === 'ki' && !conversation.pullRequest ? [{ key: 'notiz', icon: 'note', label: t('/notiz', '/note'), detail: t('Ergebnis als Notiz entwerfen', 'Draft result as a note'), run: () => { setText(''); onNote(); } }] : []),
+      ...(conversation?.topic.kind === 'diskussion' && conversation.messages.at(-1)?.from === 'ki' && !conversation.ticket ? [{ key: 'notiz', icon: 'note', label: t('/notiz', '/note'), detail: t('Ergebnis als Notiz entwerfen', 'Draft result as a note'), run: () => { setText(''); onNote(); } }] : []),
       ...(refinable ? [{ key: 'refine', icon: 'sparkle', label: '/refine', detail: t(`#${refinable.number} mit KI refinen`, `Refine #${refinable.number} with AI`), run: () => chat.prepareRefinement(refinable) }] : []),
     ].filter((entry) => entry.label.startsWith(`/${command[1]!.toLowerCase()}`));
   } else if (text !== dismissed && mention) {
@@ -332,24 +332,25 @@ export function NotePage({ id }: { id: string }) {
   return <NoteForm key={`${conversation.note.title}|${conversation.note.markdown}`} conversation={conversation} note={conversation.note} />;
 }
 
-function NoteForm({ conversation: { id, pullRequest, status }, note }: { conversation: ConversationState; note: { title: string; markdown: string } }) {
+function NoteForm({ conversation: { id, ticket, status }, note }: { conversation: ConversationState; note: { title: string; markdown: string } }) {
+  const { reload } = useShared();
   const { busy, error, perform } = useAction();
   const [title, setTitle] = useState(note.title);
   const [markdown, setMarkdown] = useState(note.markdown);
   return (
     <div className="page wide">
-      <h1>{t('Notiz für die Spezifikation', 'Note for the specification')}</h1>
-      {pullRequest
-        ? <p className="lead" role="status">{t('Die Notiz ist eingereicht:', 'The note has been submitted:')} <a href={`#/pull-requests/${pullRequest.number}`}>Pull Request #{pullRequest.number}</a>. {t('Nach dem Merge liegt sie in der Inbox der Spezifikation.', 'After the merge it is in the inbox of the specification.')}</p>
-        : <p className="lead">{t('Prüfe den Entwurf und reiche ihn als Pull Request ein. Die Seiten der Spezifikation ändern sich erst danach, mit dem Capture.', 'Review the draft and submit it as a pull request. The specification pages only change afterwards, with the capture.')}</p>}
-      <form className="stack" onSubmit={(event) => { event.preventDefault(); void perform(() => api.submitNote(id, { title, markdown })); }}>
-        <label>{t('Titel', 'Title')}<input required maxLength={120} readOnly={pullRequest !== null} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+      <h1>{t('Ergebnis der Diskussion', 'Outcome of the discussion')}</h1>
+      {ticket
+        ? <p className="lead" role="status">{t('Die Notiz liegt in der Inbox:', 'The note is in the inbox:')} <a href={`#/tickets/${ticket.number}`}>Ticket #{ticket.number}</a>. {t('Dort entscheidest du, was daraus wird.', 'Decide there what becomes of it.')}</p>
+        : <p className="lead">{t('Prüfe den Entwurf und lege ihn als Ticket in die Inbox. Die Spezifikation ändert sich erst, wenn du ihn übernimmst und die Arbeit erledigt ist.', 'Review the draft and add it to the inbox as a ticket. The specification only changes once you accept it and the work is done.')}</p>}
+      <form className="stack" onSubmit={(event) => { event.preventDefault(); void perform(async () => { await api.submitNote(id, { title, markdown }); await reload(); }); }}>
+        <label>{t('Titel', 'Title')}<input required maxLength={120} readOnly={ticket !== null} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
         <div className="note-columns">
-          <label>{t('Notiz', 'Note')}<textarea rows={20} required readOnly={pullRequest !== null} value={markdown} onChange={(event) => setMarkdown(event.target.value)} /></label>
+          <label>{t('Notiz', 'Note')}<textarea rows={20} required readOnly={ticket !== null} value={markdown} onChange={(event) => setMarkdown(event.target.value)} /></label>
           <section aria-label={t('Vorschau', 'Preview')}><Markdown text={markdown} /></section>
         </div>
         {error && <p className="error" role="alert">{error}</p>}
-        {!pullRequest && <footer><button type="submit" className="primary" disabled={busy || status !== 'bereit'}>{busy ? t('Wird eingereicht …', 'Submitting …') : t('Als Pull Request einreichen', 'Submit as pull request')}</button></footer>}
+        {!ticket && <footer><button type="submit" className="primary" disabled={busy || status !== 'bereit'}>{busy ? t('Wird abgelegt …', 'Adding …') : t('In die Inbox legen', 'Add to inbox')}</button></footer>}
       </form>
     </div>
   );
@@ -358,7 +359,7 @@ function NoteForm({ conversation: { id, pullRequest, status }, note }: { convers
 /** Öffnet einen frischen Notizentwurf im Editor. */
 export function useOpenDraftedNote(): void {
   const { conversation } = useChat();
-  const key = conversation?.note && !conversation.pullRequest ? `${conversation.id}|${conversation.note.markdown}` : null;
+  const key = conversation?.note && !conversation.ticket ? `${conversation.id}|${conversation.note.markdown}` : null;
   const seen = useRef<{ id: string | null; key: string | null }>({ id: null, key: null });
   const id = conversation?.id ?? null;
   useEffect(() => {

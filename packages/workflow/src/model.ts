@@ -37,6 +37,12 @@ export interface Ticket {
   sprint: string | null;
 }
 
+/** Die Inbox zeigt offene Tickets, über die noch niemand entschieden hat (CC-001). */
+export const inInbox = (ticket: Pick<Ticket, 'open' | 'status'>): boolean => ticket.open && ticket.status === null;
+
+/** Issue-Nummer mit Adresse. */
+export type TicketRef = Pick<Ticket, 'number' | 'url'>;
+
 export interface Criterion {
   /** Stabil innerhalb eines Runs, z. B. `#12-AK1`. */
   id: string;
@@ -56,7 +62,7 @@ export interface Finding {
   detail: string;
   file: string | null;
   line: number | null;
-  /** Issue-Nummer oder systems42-ID, der das Finding zugeordnet ist. */
+  /** Issue-Nummer oder ID einer Seite der Spezifikation, der das Finding zugeordnet ist. */
   relatesTo: string;
   /** belegt: am Code nachgewiesen. offen: Verdacht, nicht nachgewiesen. */
   evidence: 'belegt' | 'offen';
