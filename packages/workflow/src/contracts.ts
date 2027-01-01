@@ -36,6 +36,19 @@ export const implementationSchema = z.object({
   })),
   assumptions: z.array(z.string().max(500)),
   deviations: z.array(z.string().max(500)),
+  /** Befehle und Adressen, um die Kriterien von Hand nachzuvollziehen. */
+  startSteps: z.array(z.string().max(500)).max(15),
+  screenshots: z.array(z.object({
+    name: z.string().regex(/^[a-z0-9][a-z0-9-]{0,60}$/),
+    title: z.string().min(1).max(200),
+    explanation: z.string().min(1).max(1000),
+  })).max(12),
+  /** Nur ohne Screenshots, sonst leer. */
+  noScreenshotsReason: z.string().max(500),
+  technicalChecks: z.array(z.string().max(500)),
+  /** page: Pfad oder ID der geänderten Seite. Welche Seiten sich geändert haben, ermittelt der Ablauf selbst. */
+  specChanges: z.array(z.object({ page: z.string().min(1).max(200), reason: z.string().min(1).max(500) })),
+  openSpecGaps: z.array(z.string().max(500)),
   mostCriticalChange: z.string().min(1).max(1000),
   blastRadius: z.string().min(1).max(1000),
   riskScore: z.number().int().min(1).max(10),

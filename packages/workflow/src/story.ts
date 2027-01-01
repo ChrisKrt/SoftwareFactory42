@@ -1,4 +1,5 @@
 import type { Criterion, Ticket } from './model.ts';
+import { scenariosIn } from './spec-changes.ts';
 
 /** Überschriften aus .github/ISSUE_TEMPLATE/user-story.yml. */
 const HEADINGS = {
@@ -10,8 +11,6 @@ const HEADINGS = {
   threats: 'Threat Model',
   security: 'Sicherheitsakzeptanzkriterien (optional)',
 } as const;
-
-const SCENARIO = /^\s*(?:Scenario(?: Outline)?|Szenario(?:grundriss)?|Example|Beispiel):\s*(.*)$/i;
 
 export function sections(body: string): Map<string, string> {
   const result = new Map<string, string[]>();
@@ -36,18 +35,10 @@ export function sections(body: string): Map<string, string> {
 export function criteriaOf(ticket: Pick<Ticket, 'number' | 'body'>): Criterion[] {
   const parts = sections(ticket.body);
   const text = `${parts.get(HEADINGS.criteria) ?? ''}\n${parts.get(HEADINGS.security) ?? ''}`;
-  const scenarios: { title: string; lines: string[] }[] = [];
-  for (const line of text.split('\n')) {
-    if (/^\s*```/.test(line)) continue;
-    const match = SCENARIO.exec(line);
-    if (match) scenarios.push({ title: match[1]!.trim(), lines: [line.trim()] });
-    else if (line.trim() && scenarios.length) scenarios.at(-1)!.lines.push(line.trim());
-  }
-  return scenarios.map((scenario, index) => ({
+  return scenariosIn(text).map((scenario, index) => ({
     id: `#${ticket.number}-AK${index + 1}`,
     story: ticket.number,
-    title: scenario.title,
-    gherkin: scenario.lines.join('\n'),
+    ...scenario,
   }));
 }
 

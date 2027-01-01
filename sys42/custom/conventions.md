@@ -14,6 +14,17 @@ Nach [[DR-002-aufteilung-zwischen-systems42-und-github]]:
 
 Nach [[CON-002-geschutzte-integration]] gibt es keine direkten Pushes auf `main`, auch nicht für `draft`- und `review`-Seiten. Jede Änderung geht per Pull Request.
 
+## Spezifikation im selben Pull Request
+
+Nach [[DR-006-spezifikation-im-selben-pull-request]] ändern Features, Bugs und Chores die betroffenen Wiki-Seiten direkt in ihrem PR, ohne Inbox und Capture:
+
+- Reihenfolge: erst das Kriterium, dann der Test, dann der Code.
+- Kriterien stehen als Szenario in einem `gherkin`-Block unter `## Acceptance criteria`. Was schon in einer User Story steht, wird nicht wiederholt.
+- Ein Bug braucht ein neues Kriterium, außer ein bestehendes schlug fehl.
+- Ein bestehendes Kriterium ändert sich nur auf Verlangen von Ticket oder Person. Der PR zeigt es mit vorher und nachher.
+- Agenten ändern `status` nicht. Neue Seiten beginnen als `draft`.
+- Agenten ändern nur `sys42/spec/wiki/` und `sys42/spec/index.md`. Notizen aus Diskussionen und fremde Quellen gehen weiter über `sys42/spec/inbox/`.
+
 ## Umsetzung
 
 Features werden nach dem Ablauf in [[RS-001-feature-vom-start-bis-zum-merge]] umgesetzt, nicht mit `sys42-implement` (ein Feature mit allen Stories statt eine Anforderung je Lauf).

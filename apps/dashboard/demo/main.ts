@@ -4,7 +4,7 @@ import { createServer } from '../server/http.ts';
 import { addRepositoryRoutes } from '../server/repository-routes.ts';
 import { createDemo } from './create-demo.ts';
 
-const { factory, conversations, pulls, pullStore, specification, folder } = await createDemo({ delay: Number(process.env.DEMO_DELAY ?? 1200) });
+const { factory, conversations, pulls, pullStore, specification, folder } = await createDemo({ delay: Number(process.env.DEMO_DELAY ?? 1200), sandboxed: process.env.DEMO_SANDBOXED === '1' });
 await pullStore.seed();
 const app = await createServer(factory, specification, join(import.meta.dirname, '../web/dist'), conversations, pulls);
 // Wie die Spezifikation: Gezeigt wird das echte Repository der Factory.

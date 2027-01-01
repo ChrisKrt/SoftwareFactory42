@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { FeatureRun, LOCK_LABEL, OBSOLETE_LABEL, isContentLocked, mayEditLockedContent, permissionsFor, readiness } from '@factory/workflow';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { FeatureRun, LOCK_LABEL, OBSOLETE_LABEL, isContentLocked, mayEditLockedContent, permissionsFor, readiness, templatePath, templateProblems } from '@factory/workflow';
 import type { AgentRuntime, HumanAnswer, IssueType, Language, PlanningMode, RunState, Status, Ticket, TicketPermissions } from '@factory/workflow';
 import type { Backlog, PullRequestStatus } from './backlog.ts';
 import type { FactoryConfig } from './config.ts';
@@ -220,6 +222,9 @@ export class Factory {
     if (incomplete.length) throw new RuleError(`Nicht vollständig refinert: ${incomplete.map((entry) => `#${entry.number} (${readiness(entry).join(', ')})`).join('; ')}`);
     if (stories.length === 0) throw new RuleError('Das Feature hat keine startbereite User Story.');
 
+    const { language } = this;
+    const pullRequestTemplate = await this.#featureTemplate(language);
+
     const id = randomUUID();
     const branch = `feature/${number}-${slug(feature.title)}-${id.slice(0, 6)}`;
     const workspace = await GitWorkspace.create({ root, worktrees, branch, commit: checkout.commit, config, credentials: submitter.credentials, ...(this.#options.runCommand ? { runCommand: this.#options.runCommand } : {}) });
@@ -239,7 +244,8 @@ export class Factory {
         startedBy: login,
         baseCommit: checkout.commit,
         planning,
-        language: this.language,
+        language,
+        pullRequestTemplate,
         workspace,
         runtime,
         pullRequests: submitter,
@@ -254,6 +260,16 @@ export class Factory {
     if (skipped.length) active.run.note(`Nicht startbereit und deshalb nicht im Run: ${skipped.map((entry) => `#${entry.number}`).join(', ')}.`, 'warnung');
     void active.run.start().then(() => this.#finished(active));
     return active.run.state;
+  }
+
+  /** Aus dem geprüften Checkout und vor dem Run: Der Agent kann sie nicht für den eigenen PR ändern. */
+  async #featureTemplate(language: Language): Promise<string> {
+    const path = templatePath('feature', language);
+    const template = await readFile(join(this.#options.root, path), 'utf8').catch(() => null);
+    if (template === null) throw new RuleError(`Die Vorlage für Pull Requests fehlt: ${path}`);
+    const problems = templateProblems(template);
+    if (problems.length) throw new RuleError(`Die Vorlage ${path} ist unvollständig. ${problems.join(' ')}`);
+    return template;
   }
 
   /** Alles oder nichts: Scheitert ein Wechsel, werden die vorherigen zurückgenommen. */

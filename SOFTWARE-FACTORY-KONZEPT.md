@@ -54,7 +54,7 @@ Was dauerhaft gilt, steht in Markdown; was jemand abarbeitet und abschließt, is
 
 - Die Backlog-Sicht und Story Map von systems42 enden auf Feature-Ebene; Stories zeigen GitHub und das Factory-Dashboard.
 - Tickets sind echte GitHub-Issues, keine Draft-Items im Project, damit Commits sie referenzieren können.
-- systems42 wird möglichst unverändert genutzt, einschließlich Inbox → Capture → Archiv. Projektregeln stehen in [sys42/custom/conventions.md](sys42/custom/conventions.md).
+- systems42 wird möglichst unverändert genutzt, einschließlich Inbox → Capture → Archiv. Ausnahme: Features, Bugs und Chores passen betroffene Seiten direkt im selben PR an, in der Reihenfolge Kriterium, Test, Code. Projektregeln stehen in [sys42/custom/conventions.md](sys42/custom/conventions.md).
 - Spezifikation und Code liegen in einem Repository, ohne Submodule.
 
 ### Ticketlebenszyklus
@@ -103,6 +103,7 @@ Entscheidungen zur Umsetzung liegen bei der verantwortlichen entwickelnden Perso
 ### Bug und Chore
 
 - Bugs und Chores werden grundsätzlich nicht wie User Stories zu Features gruppiert; vorbereitende Chores können einem Feature zugeordnet sein.
+- Ein Bug braucht ein neues Akzeptanzkriterium, außer ein bestehendes schlug fehl.
 - Ein Chore ändert keine fachliche Logik.
 - Bugs und Chores können eigenständig bearbeitet werden.
 
@@ -211,11 +212,15 @@ Vor jedem Dispatch prüft das Dashboard den lokalen `main`-Stand. Ein veralteter
 
 ## 9. Pull Requests
 
-Der finale PR wird vom Agenten erst nach Abschluss der internen Review-Schleife erstellt und dient der menschlichen Freigabe. Er enthält mindestens:
+Der finale PR wird vom Agenten erst nach Abschluss der internen Review-Schleife erstellt und dient der menschlichen Freigabe. Seine Beschreibung folgt einer Vorlage im Repository, je eine für Features, Bugs und Chores. Ein Abschnitt, der nicht zutrifft, sagt das. Der PR enthält mindestens:
 
 - Beschreibung und betroffene Tickets bzw. Anforderungen.
-- Screenshots der Änderungen, soweit sinnvoll.
-- Getroffene Annahmen.
+- Schritte zum Nachvollziehen von Hand, mit den Gherkin-Kriterien im Wortlaut.
+- Screenshots mit Erklärung, was sich geändert hat.
+- Was technisch noch zu prüfen ist.
+- Annahmen, die der KI-Agent getroffen hat.
+- Anpassungen an sys42 im selben PR, etwa fehlende Kriterien und Business-Invarianten. Geänderte bestehende Kriterien stehen hervorgehoben voran.
+- Bei Bugs das fehlgeschlagene oder das neue Akzeptanzkriterium.
 - Hinweise auf fehlgeschlagene Akzeptanztests oder Abweichungen von den Akzeptanzkriterien.
 - **Most critical change:** wichtigste bzw. kritischste Änderung.
 - Einschätzung des **Blast Radius**: betroffene Bereiche und mögliche Auswirkungen.

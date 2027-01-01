@@ -4,7 +4,8 @@
   "roles": { "productOwners": ["ChrisKrt"], "architectureLeads": ["ChrisKrt"] },
   "agent": { "runtime": "copilot", "model": "claude-sonnet-5.6" },
   "planning": "mit-review",
-  "setupCommand": ["npm", "ci", "--ignore-scripts"],
+  "setupCommand": ["npm", "run", "setup"],
   "testCommand": "node node_modules/vitest/vitest.mjs run --reporter=junit --outputFile={report}",
+  "screenshotCommand": "node scripts/screenshots.ts {folder}",
   "testFilePattern": "(^|/)(test|e2e)/|\\.test\\.[cm]?[jt]sx?$"
 }

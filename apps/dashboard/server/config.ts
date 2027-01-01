@@ -27,6 +27,11 @@ const configSchema = z.object({
   setupCommand: command.nullable(),
   /** Eine Zeile für die Shell. Läuft in der Sandbox und muss einen JUnit-Bericht nach `{report}` schreiben. */
   testCommand: z.string().includes('{report}', 'braucht den Platzhalter {report}'),
+  /**
+   * Nimmt Bilder für die Beschreibung des PR auf und legt sie als PNG in den Ordner `{folder}`. Läuft wie die Tests in der Sandbox.
+   * null: Der PR nennt die sichtbaren Änderungen ohne Bild.
+   */
+  screenshotCommand: z.string().includes('{folder}', 'braucht den Platzhalter {folder}').nullable().default(null),
   /** Regulärer Ausdruck für Pfade, die vor dem Test first Gate geändert werden dürfen. */
   testFilePattern: z.string().refine((value) => { try { new RegExp(value); return true; } catch { return false; } }, 'ist kein gültiger regulärer Ausdruck'),
 });

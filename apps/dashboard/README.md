@@ -71,6 +71,16 @@ Der Bereich zeigt alle offenen und die zuletzt erledigten Pull Requests mit Besc
 
 Review und Merge laufen mit deiner Anmeldung bei `gh`. Die KI im Chat sieht Beschreibung, Kommentare und bis zu 150.000 Zeichen Diff, kann aber weder freigeben noch mergen. Ohne GitHub App tragen auch Pull Requests des Agenten deinen Namen und gelten hier als deine eigenen.
 
+## Beschreibung der Pull Requests
+
+Der Feature-Lauf füllt [`feature.md`](../../.github/PULL_REQUEST_TEMPLATE/feature.md) aus, bei englischer Oberfläche `feature.en.md`. Überschriften, Reihenfolge und eigener Text lassen sich dort ändern, die Platzhalter `factory:…` müssen bleiben. Fehlt einer, startet kein Run. `bug.md` und `chore.md` füllst du von Hand, solange es für Bugs und Chores keine Läufe gibt.
+
+- **Kriterien** stehen im Wortlaut der Stories darin.
+- **sys42:** Der Agent ändert betroffene Seiten im selben PR, vor Tests und Code ([DR-006](../../sys42/spec/wiki/decisions/DR-006-spezifikation-im-selben-pull-request.md)). Geänderte und entfernte Szenarien findet die Factory durch Vergleich und stellt sie voran. Änderungen an Fließtext nennt sie nur als geänderte Seite.
+- **Screenshots** nimmt `screenshotCommand` aus `factory.config.json` nach jeder Umsetzung in der Sandbox auf, hier [`scripts/screenshots.ts`](../../scripts/screenshots.ts) gegen die Demo. Die Bilder liegen auf dem Branch `pr-screenshots` und sind so öffentlich wie das Repository. Löschst du den Branch, fehlen sie in allen PRs. Scheitert die Aufnahme zweimal, öffnet der PR ohne Bild und nennt den Grund.
+- Die Sandbox sieht den Benutzerordner nicht. Deshalb lädt `setupCommand` vor dem ersten Agenten den Browser von Playwright in den Worktree. Misslingt das, läuft der Run ohne Bilder weiter.
+- In der Aufnahme kann ein Feature-Lauf der Demo nichts pushen. Den Zustand nach dem Öffnen des PR zeigt sie deshalb nicht.
+
 ## Harness, Git und Pipelines
 
 Drei Bereiche zeigen das Repository selbst. Alle lesen nur den letzten Commit, keine ungespeicherten oder persönlichen Dateien.

@@ -1,78 +1,170 @@
-import { plainTitle } from './commit-message.ts';
+import { plainTitle, safeLine } from './commit-message.ts';
 import type { Implementation } from './contracts.ts';
 import { LENSES } from './lenses.ts';
-import type { PlanningMode, RunState } from './model.ts';
-import { specReferences } from './story.ts';
+import type { Language, PlanningMode, RunState, TestStatus } from './model.ts';
 import type { Assignment } from './prompts.ts';
+import { fillTemplate } from './pull-request-template.ts';
+import type { SpecChange } from './spec-changes.ts';
+import { specReferences } from './story.ts';
 
-/** Eine Zeile Text aus Agentenausgaben: keine Umbrüche, keine @-Erwähnungen, kein HTML, keine Autolinks auf Issues. */
+/** Eine Zeile Text aus Agentenausgaben: keine Umbrüche, keine @-Erwähnungen, kein HTML, kein „closes #1“. */
 function line(text: string): string {
-  return text.replace(/\s+/g, ' ').replaceAll('<', '&lt;').replaceAll('|', '\\|').replace(/@(?=\w)/g, '@\u200b').trim();
+  return safeLine(text).replaceAll('<', '&lt;').replaceAll('|', '\\|');
 }
 
 function bullets(items: readonly string[], empty: string): string {
   return items.length ? items.map((item) => `- ${line(item)}`).join('\n') : empty;
 }
 
+/** Der Zaun ist länger als jeder im Text, damit der Text den Block nicht beenden kann. */
+function gherkin(text: string): string {
+  const fence = '`'.repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map(([run]) => run.length + 1)));
+  return `${fence}gherkin\n${text}\n${fence}`;
+}
+
 export function pullRequestTitle(state: RunState): string {
   return `feat(#${state.feature.number}): ${plainTitle(state.feature.title)}`;
 }
 
-const PLANNING: Record<PlanningMode, string> = {
-  'mit-review': 'mit Plan und Planreview', 'ohne-review': 'mit Plan, Planreview übersprungen', ohne: 'Plan und Planreview übersprungen',
+interface Texts {
+  planning: Record<PlanningMode, string>;
+  status: Record<TestStatus, string>;
+  change: Record<SpecChange['kind'], string>;
+  [key: string]: string | Record<string, string>;
+}
+
+const DE = {
+  planning: { 'mit-review': 'mit Plan und Planreview', 'ohne-review': 'mit Plan, Planreview übersprungen', ohne: 'Plan und Planreview übersprungen' },
+  status: { bestanden: 'bestanden', fehlgeschlagen: 'fehlgeschlagen', 'nicht ausführbar': 'nicht ausführbar' },
+  change: { neu: 'neu', geändert: 'geändert', entfernt: 'entfernt' },
+  noRefs: 'keine Verknüpfung', startedBy: 'Gestartet und verantwortet von', plan: 'Planung',
+  start: 'Anwendung starten', noStart: 'Der Agent nennt keine Schritte zum Starten.', criteria: 'Akzeptanzkriterien im Wortlaut der Stories',
+  noVisible: 'Keine sichtbare Änderung.', noReason: 'Der Agent nennt keinen Grund.', noImage: 'Bild fehlt', unknownProblem: 'nicht aufgenommen',
+  blast: 'Blast Radius', risk: 'Risk Score', riskNote: 'von 10 (Einschätzung des Agenten, keine Freigabe)',
+  noChecks: 'Der Agent nennt nichts.', lensGaps: 'Von den Reviews nicht geprüft', noAssumptions: 'Der Agent nennt keine.',
+  noSpec: 'Dieser PR ändert keine Seite der Spezifikation.', changedCriteria: 'Dieser PR ändert bestehende Akzeptanzkriterien. Bitte zuerst prüfen.',
+  before: 'Vorher', after: 'Nachher', removed: 'Entfernt. Vorher', added: 'Neues Kriterium', openSpec: 'Noch offen', noOpenSpec: 'Der Agent nennt keine weiteren Lücken.',
+  deviations: 'Abweichungen', none: 'Keine.', changedTest: 'Akzeptanztest nach dem Test first Gate geändert',
+  criterion: 'Kriterium', result: 'Ergebnis', noTest: 'keiner', noResult: 'keins', round: 'Runde', rounds: 'Runden', clean: 'zuletzt alle zwölf Linsen ohne Blocker.',
+  lens: 'Linse', checked: 'Geprüft', accepted: 'Akzeptierte offene Findings', acceptedBy: 'Akzeptiert von',
+} satisfies Texts;
+
+const EN: typeof DE = {
+  planning: { 'mit-review': 'with plan and plan review', 'ohne-review': 'with plan, plan review skipped', ohne: 'plan and plan review skipped' },
+  status: { bestanden: 'passed', fehlgeschlagen: 'failed', 'nicht ausführbar': 'not runnable' },
+  change: { neu: 'new', geändert: 'changed', entfernt: 'removed' },
+  noRefs: 'not linked', startedBy: 'Started and owned by', plan: 'Planning',
+  start: 'Start the application', noStart: 'The agent names no steps to start it.', criteria: 'Acceptance criteria, word for word from the stories',
+  noVisible: 'No visible change.', noReason: 'The agent gives no reason.', noImage: 'Picture missing', unknownProblem: 'not taken',
+  blast: 'Blast radius', risk: 'Risk score', riskNote: 'out of 10 (the agent\'s estimate, not an approval)',
+  noChecks: 'The agent names nothing.', lensGaps: 'Not checked by the reviews', noAssumptions: 'The agent names none.',
+  noSpec: 'This pull request changes no page of the specification.', changedCriteria: 'This pull request changes existing acceptance criteria. Please check them first.',
+  before: 'Before', after: 'After', removed: 'Removed. Before', added: 'New criterion', openSpec: 'Still open', noOpenSpec: 'The agent names no further gaps.',
+  deviations: 'Deviations', none: 'None.', changedTest: 'Acceptance test changed after the test first gate',
+  criterion: 'Criterion', result: 'Result', noTest: 'none', noResult: 'none', round: 'round', rounds: 'rounds', clean: 'all twelve lenses without a blocker in the last one.',
+  lens: 'Lens', checked: 'Checked', accepted: 'Accepted open findings', acceptedBy: 'Accepted by',
 };
 
-/** Inhalte nach Abschnitt 9 des Konzepts. Verweise statt „Closes“, denn Issues schließt die Person. */
-export function pullRequestBody(state: RunState, result: Implementation, assignment: Assignment, changedTests: readonly string[]): string {
+const TEXTS: Record<Language, typeof DE> = { de: DE, en: EN };
+
+export interface PullRequestInput {
+  state: RunState;
+  result: Implementation;
+  assignment: Assignment;
+  template: string;
+  changedTests: readonly string[];
+  specChanges: readonly SpecChange[];
+  /** Adressen der Bilder nach Name. problem: warum Bilder fehlen. */
+  screenshots: { urls: ReadonlyMap<string, string>; problem: string | null };
+}
+
+/** Füllt die Vorlage des Repositories. Was nicht zutrifft, steht ausdrücklich da. Verweise statt „Closes“, denn Issues schließt die Person. */
+export function pullRequestBody({ state, result, assignment, template, changedTests, specChanges, screenshots }: PullRequestInput): string {
+  const t = TEXTS[assignment.language];
   const refs = [...new Set([assignment.feature, ...assignment.stories].flatMap((ticket) => specReferences(ticket.body)))];
   const round = state.rounds.at(-1)!;
-  const deviations = [
-    ...result.deviations,
-    ...changedTests.map((file) => `Akzeptanztest nach dem Test first Gate geändert: ${file}`),
-  ];
-  return `## Beschreibung
-
-${line(result.summary)}
+  const lensTitle = (lens: (typeof LENSES)[number]) => (assignment.language === 'de' ? lens.title : lens.titleEn);
+  const gaps = LENSES.flatMap((lens) => {
+    const text = round.lenses.find((entry) => entry.lens === lens.id)?.notChecked.trim();
+    return text ? [`${lensTitle(lens)}: ${text}`] : [];
+  });
+  return fillTemplate(template, {
+    beschreibung: `${line(result.summary)}
 
 - Feature: #${state.feature.number}
 ${state.stories.map((story) => [`- Story: #${story.number}`, ...story.tasks.map((task) => `  - Task: #${task.number} ${line(task.title)}`)].join('\n')).join('\n')}
-- systems42: ${refs.join(', ') || 'keine Verknüpfung'}
-- Gestartet und verantwortet von: ${state.startedBy}
-- Planung: ${PLANNING[state.planning]}
+- systems42: ${refs.join(', ') || t.noRefs}
+- ${t.startedBy}: ${state.startedBy}
+- ${t.plan}: ${t.planning[state.planning]}`,
 
-## Risiko
+    schritte: `**${t.start}**
 
-- **Most critical change:** ${line(result.mostCriticalChange)}
-- **Blast Radius:** ${line(result.blastRadius)}
-- **Risk Score:** ${result.riskScore} von 10 (Einschätzung des Agenten, keine Freigabe)
+${result.startSteps.length ? result.startSteps.map((step, index) => `${index + 1}. ${line(step)}`).join('\n') : t.noStart}
 
-## Annahmen
+**${t.criteria}**
 
-${bullets(result.assumptions, 'Keine genannt.')}
+${state.criteria.map((entry) => `${entry.id}\n\n${gherkin(entry.gherkin)}`).join('\n\n')}`,
 
-## Abweichungen
+    screenshots: result.screenshots.length
+      ? result.screenshots.map(({ name, title, explanation }) => {
+          const url = screenshots.urls.get(name);
+          const alt = line(title).replace(/[[\]]/g, '');
+          return `### ${line(title)}\n\n${url ? `![${alt}](${url})` : `_${t.noImage}: ${line(screenshots.problem ?? t.unknownProblem)}_`}\n\n${line(explanation)}`;
+        }).join('\n\n')
+      : `${t.noVisible} ${line(result.noScreenshotsReason) || t.noReason}`,
 
-${bullets(deviations, 'Keine.')}
+    kritisch: `${line(result.mostCriticalChange)}
 
-## Tests
+- **${t.blast}:** ${line(result.blastRadius)}
+- **${t.risk}:** ${result.riskScore} ${t.riskNote}`,
 
-| Kriterium | Test | Ergebnis |
+    pruefen: `${bullets(result.technicalChecks, t.noChecks)}${gaps.length ? `\n\n**${t.lensGaps}**\n\n${bullets(gaps, '')}` : ''}`,
+
+    annahmen: bullets(result.assumptions, t.noAssumptions),
+
+    sys42: `${specSection(specChanges, result, t)}
+
+**${t.openSpec}**
+
+${bullets(result.openSpecGaps, t.noOpenSpec)}`,
+
+    nachweise: `### ${t.deviations}
+
+${bullets([...result.deviations, ...changedTests.map((file) => `${t.changedTest}: ${file}`)], t.none)}
+
+### Tests
+
+| ${t.criterion} | Test | ${t.result} |
 | --- | --- | --- |
-${state.criteria.map((entry) => `| ${entry.id} ${line(entry.title)} | ${line(entry.test?.name ?? 'keiner')} | ${entry.status ?? 'keins'} |`).join('\n')}
+${state.criteria.map((entry) => `| ${entry.id} ${line(entry.title)} | ${line(entry.test?.name ?? t.noTest)} | ${entry.status ? t.status[entry.status] : t.noResult} |`).join('\n')}
 
-## Reviews
+### Reviews
 
-${state.rounds.length} ${state.rounds.length === 1 ? 'Runde' : 'Runden'}, zuletzt alle zwölf Linsen ohne Blocker.
+${state.rounds.length} ${state.rounds.length === 1 ? t.round : t.rounds}, ${t.clean}
 
-| Linse | Geprüft | Nicht geprüft |
-| --- | --- | --- |
-${LENSES.map((lens) => {
-    const entry = round.lenses.find((candidate) => candidate.lens === lens.id);
-    return `| ${lens.title} | ${line(entry?.checked ?? '')} | ${line(entry?.notChecked ?? '') || 'nichts genannt'} |`;
-  }).join('\n')}
+| ${t.lens} | ${t.checked} |
+| --- | --- |
+${LENSES.map((lens) => `| ${lensTitle(lens)} | ${line(round.lenses.find((entry) => entry.lens === lens.id)?.checked ?? '')} |`).join('\n')}
 
-### Akzeptierte offene Findings
+### ${t.accepted}
 
-${bullets(state.accepted.map((entry) => `${entry.finding.title} (${entry.finding.evidence}). Akzeptiert von ${entry.acceptedBy}: ${entry.reason}`), 'Keine.')}
-`;
+${bullets(state.accepted.map((entry) => `${entry.finding.title} (${entry.finding.evidence}). ${t.acceptedBy} ${entry.acceptedBy}: ${entry.reason}`), t.none)}`,
+  });
+}
+
+/** Geänderte und entfernte Kriterien zuerst: Sie verschieben, woran die Person bisher gemessen hat. */
+function specSection(changes: readonly SpecChange[], result: Implementation, t: typeof DE): string {
+  if (!changes.length) return t.noSpec;
+  const altered = changes.flatMap(({ path, criteria }) => criteria.filter(({ before }) => before !== null).map((entry) => ({ path, ...entry })));
+  const reason = (path: string) => result.specChanges.find((entry) => path === entry.page || path.split('/').at(-1)!.startsWith(`${entry.page}-`))?.reason;
+  return [
+    ...(altered.length ? [`> [!WARNING]\n> **${t.changedCriteria}**`] : []),
+    ...altered.map(({ path, title, before, after }) => [
+      `**${line(title)}** (\`${path}\`)`,
+      `${after === null ? t.removed : t.before}:`, gherkin(before!),
+      ...(after === null ? [] : [`${t.after}:`, gherkin(after)]),
+    ].join('\n\n')),
+    changes.map(({ path, kind }) => `- \`${path}\` (${t.change[kind]}): ${line(reason(path) ?? '') || t.noReason}`).join('\n'),
+    ...changes.flatMap(({ path, criteria }) => criteria.filter(({ before }) => before === null).map(({ after }) => `${t.added} (\`${path}\`):\n\n${gherkin(after!)}`)),
+  ].join('\n\n');
 }
