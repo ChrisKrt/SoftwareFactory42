@@ -21,6 +21,9 @@ flows:
   - data: Run- und PR-Status
     direction: inbound
     format: GitHub API
+  - data: Reviews, Kommentare und Merge der Person
+    direction: outbound
+    format: GitHub API
   - data: Auftrag und Kontext
     direction: outbound
     format: offen
@@ -30,7 +33,7 @@ flows:
 
 **Zweck.** Verbindliche Quelle für Issues, Project-Daten, Repository, PRs und Checks; später Ausführungsumgebung für Cloud-Agenten.
 
-**Datenflüsse.** Das Dashboard liest und schreibt Issues und Project-Daten direkt bei GitHub, übergibt Run-Kontext und zeigt Ergebnisse und Checks. Ein lokaler Git-Pull aktualisiert keine Project-Daten.
+**Datenflüsse.** Das Dashboard liest und schreibt Issues und Project-Daten direkt bei GitHub, übergibt Run-Kontext und zeigt Ergebnisse und Checks. Review und Merge sendet es mit der Anmeldung der Person, nie mit der des Agenten. Ein lokaler Git-Pull aktualisiert keine Project-Daten.
 
 **Kontext.** [[CTX-001-systemkontext-factory-dashboard]].
 

@@ -6,6 +6,7 @@ export * from './story.ts';
 export * from './commit-message.ts';
 export * from './gates.ts';
 export * from './feature-run.ts';
+export * from './patch.ts';
 export * from './refinement.ts';
 export * from './conversation.ts';
 export * from './conversation-prompts.ts';

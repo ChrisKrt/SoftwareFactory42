@@ -4,17 +4,9 @@ import { ISSUE_TYPES, STATUSES, TASK_TYPE } from '@factory/workflow';
 import type { IssueType, PullRequestPort, Status, Ticket } from '@factory/workflow';
 import type { Backlog, Check, PullRequestStatus } from './backlog.ts';
 import type { FactoryConfig } from './config.ts';
-import { exec } from './exec.ts';
 import type { PushCredentials } from './git.ts';
-
-/** Führt `gh` aus. Austauschbar, damit Tests die Anfragen prüfen können. */
-export type Gh = (args: readonly string[], input?: string) => Promise<string>;
-
-export const gh: Gh = async (args, input) => {
-  const result = await exec('gh', args, { input });
-  if (result.code !== 0) throw new Error(`GitHub: ${result.stderr.trim() || result.stdout.trim()}`);
-  return result.stdout;
-};
+import { GitHubApi, checkState, gh } from './github-api.ts';
+import type { Gh, RawCheckRun } from './github-api.ts';
 
 interface RawIssue {
   id: number;
@@ -58,34 +50,19 @@ interface ProjectView {
 const isTask = (issue: RawIssue) => [issue.type?.name, ...issue.labels.map((label) => (typeof label === 'string' ? label : label.name))].some((name) => name?.toLowerCase() === TASK_TYPE.toLowerCase());
 
 export class GitHubBacklog implements Backlog {
-  readonly #gh: Gh;
+  readonly #api: GitHubApi;
   readonly #config: FactoryConfig;
   readonly #repo: string;
   #login: Promise<string> | null = null;
 
   constructor(config: FactoryConfig, run: Gh = gh) {
-    this.#gh = run;
+    this.#api = new GitHubApi(run);
     this.#config = config;
     this.#repo = `repos/${config.repository.owner}/${config.repository.name}`;
   }
 
-  async #get<T>(path: string): Promise<T> {
-    return JSON.parse(await this.#gh(['api', path])) as T;
-  }
-
-  async #all<T>(path: string): Promise<T[]> {
-    const separator = path.includes('?') ? '&' : '?';
-    const pages = JSON.parse(await this.#gh(['api', '--paginate', '--slurp', `${path}${separator}per_page=100`])) as T[][];
-    return pages.flat();
-  }
-
-  async #send<T>(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<T> {
-    const text = await this.#gh(['api', '--method', method, path, '--input', '-'], JSON.stringify(body));
-    return (text.trim() ? JSON.parse(text) : null) as T;
-  }
-
   login(): Promise<string> {
-    this.#login ??= this.#get<{ login: string }>('user').then((user) => user.login).catch((error) => {
+    this.#login ??= this.#api.get<{ login: string }>('user').then((user) => user.login).catch((error) => {
       this.#login = null;
       throw error;
     });
@@ -105,13 +82,13 @@ export class GitHubBacklog implements Backlog {
   }
 
   async #projectView(): Promise<ProjectView> {
-    const fields = await this.#all<RawField>(`${this.#project}/fields`);
+    const fields = await this.#api.all<RawField>(`${this.#project}/fields`);
     const { statusField: statusName, sprintField: sprintName } = this.#config.project;
     const statusField = fields.find((field) => field.name === statusName && field.data_type === 'single_select');
     if (!statusField) throw new Error(`Das Project hat kein Auswahlfeld „${statusName}“.`);
     const sprintField = fields.find((field) => field.name === sprintName && field.data_type === 'iteration') ?? null;
     const ids = [statusField.id, ...(sprintField ? [sprintField.id] : [])];
-    const items = await this.#all<RawItem>(`${this.#project}/items?fields=${ids.join(',')}`);
+    const items = await this.#api.all<RawItem>(`${this.#project}/items?fields=${ids.join(',')}`);
     const view: ProjectView = { statusField, sprintField, items: new Map() };
     const repository = `/${this.#repo}`.toLowerCase();
     for (const item of items) {
@@ -150,34 +127,34 @@ export class GitHubBacklog implements Backlog {
 
   async list(): Promise<Ticket[]> {
     const [issues, view] = await Promise.all([
-      this.#all<RawIssue>(`${this.#repo}/issues?state=all`),
+      this.#api.all<RawIssue>(`${this.#repo}/issues?state=all`),
       this.#config.project.number === null ? null : this.#projectView(),
     ]);
     return issues.filter((issue) => !issue.pull_request && !isTask(issue)).map((issue) => this.#ticket(issue, view));
   }
 
   async get(number: number): Promise<Ticket> {
-    return this.#ticket(await this.#get<RawIssue>(`${this.#repo}/issues/${number}`), null);
+    return this.#ticket(await this.#api.get<RawIssue>(`${this.#repo}/issues/${number}`), null);
   }
 
   async sprints(): Promise<string[]> {
     if (this.#config.project.number === null) return [];
-    const fields = await this.#all<RawField>(`${this.#project}/fields`);
+    const fields = await this.#api.all<RawField>(`${this.#project}/fields`);
     const field = fields.find((entry) => entry.name === this.#config.project.sprintField);
     return (field?.configuration?.iterations ?? []).map((entry) => plain(entry.title) ?? '').filter(Boolean);
   }
 
   async #createIssue(input: { type: IssueType | typeof TASK_TYPE; title: string; body: string; parent: number | null }): Promise<RawIssue> {
     // Fehlt der Issue Type, trägt ein Label den Typ (ISS-003). GitHub würde ihn sonst still verwerfen.
-    const types = await this.#get<{ name: string }[]>(`${this.#repo}/issue-types`).catch(() => []);
+    const types = await this.#api.get<{ name: string }[]>(`${this.#repo}/issue-types`).catch(() => []);
     const type = types.find((entry) => entry.name.toLowerCase() === input.type.toLowerCase())?.name;
-    const issue = await this.#send<RawIssue>('POST', `${this.#repo}/issues`, {
+    const issue = await this.#api.send<RawIssue>('POST', `${this.#repo}/issues`, {
       title: input.title,
       body: input.body,
       ...(type ? { type } : { labels: [input.type.toLowerCase()] }),
     });
     if (input.parent !== null) {
-      await this.#send('POST', `${this.#repo}/issues/${input.parent}/sub_issues`, { sub_issue_id: issue.id });
+      await this.#api.send('POST', `${this.#repo}/issues/${input.parent}/sub_issues`, { sub_issue_id: issue.id });
     }
     return issue;
   }
@@ -187,7 +164,7 @@ export class GitHubBacklog implements Backlog {
   }
 
   async openTasks(parent: number): Promise<number[]> {
-    const issues = await this.#all<RawIssue>(`${this.#repo}/issues/${parent}/sub_issues`);
+    const issues = await this.#api.all<RawIssue>(`${this.#repo}/issues/${parent}/sub_issues`);
     return issues.filter((issue) => issue.state === 'open' && isTask(issue)).map((issue) => issue.number);
   }
 
@@ -198,7 +175,7 @@ export class GitHubBacklog implements Backlog {
   }
 
   async updateContent(number: number, content: { title: string; body: string }): Promise<void> {
-    await this.#send('PATCH', `${this.#repo}/issues/${number}`, content);
+    await this.#api.send('PATCH', `${this.#repo}/issues/${number}`, content);
   }
 
   async #setField(number: number, pick: (view: ProjectView) => { field: RawField; value: string | null }): Promise<void> {
@@ -207,9 +184,9 @@ export class GitHubBacklog implements Backlog {
     let item = view.items.get(number)?.id;
     if (item === undefined) {
       const { owner, name } = this.#config.repository;
-      item = (await this.#send<{ id: number }>('POST', `${this.#project}/items`, { type: 'Issue', owner, repo: name, number })).id;
+      item = (await this.#api.send<{ id: number }>('POST', `${this.#project}/items`, { type: 'Issue', owner, repo: name, number })).id;
     }
-    await this.#send('PATCH', `${this.#project}/items/${item}`, { fields: [{ id: field.id, value }] });
+    await this.#api.send('PATCH', `${this.#project}/items/${item}`, { fields: [{ id: field.id, value }] });
   }
 
   setStatus(number: number, status: Status): Promise<void> {
@@ -230,15 +207,15 @@ export class GitHubBacklog implements Backlog {
   }
 
   async setAssignees(number: number, logins: string[]): Promise<void> {
-    await this.#send('PATCH', `${this.#repo}/issues/${number}`, { assignees: logins });
+    await this.#api.send('PATCH', `${this.#repo}/issues/${number}`, { assignees: logins });
   }
 
   async addLabel(number: number, label: string): Promise<void> {
-    await this.#send('POST', `${this.#repo}/issues/${number}/labels`, { labels: [label] });
+    await this.#api.send('POST', `${this.#repo}/issues/${number}/labels`, { labels: [label] });
   }
 
   async close(number: number, reason: 'completed' | 'not_planned'): Promise<void> {
-    await this.#send('PATCH', `${this.#repo}/issues/${number}`, { state: 'closed', state_reason: reason });
+    await this.#api.send('PATCH', `${this.#repo}/issues/${number}`, { state: 'closed', state_reason: reason });
   }
 
   async lastEditor(number: number): Promise<string | null> {
@@ -247,7 +224,7 @@ export class GitHubBacklog implements Backlog {
       userContentEdits(first:20){nodes{editedAt editor{login}}}
       timelineItems(last:1,itemTypes:[RENAMED_TITLE_EVENT]){nodes{... on RenamedTitleEvent{createdAt actor{login}}}}}}}`;
     const { owner, name } = this.#config.repository;
-    const result = JSON.parse(await this.#gh(['api', 'graphql', '--input', '-'], JSON.stringify({ query, variables: { owner, name, number } }))) as {
+    const result = (await this.#api.send('POST', 'graphql', { query, variables: { owner, name, number } })) as {
       data: { repository: { issue: {
         userContentEdits: { nodes: { editedAt: string; editor: { login: string } | null }[] } | null;
         timelineItems: { nodes: { createdAt: string; actor: { login: string } | null }[] };
@@ -264,13 +241,13 @@ export class GitHubBacklog implements Backlog {
     interface RawPull { number: number; html_url: string; title: string; state: string; merged_at: string | null; head: { ref: string; sha: string; repo: { full_name: string } | null } }
     const { owner, name } = this.#config.repository;
     const full = `${owner}/${name}`.toLowerCase();
-    const pulls = await this.#all<RawPull>(`${this.#repo}/pulls?state=all&sort=created&direction=desc`);
+    const pulls = await this.#api.all<RawPull>(`${this.#repo}/pulls?state=all&sort=created&direction=desc`);
     // Nur Branches aus diesem Repository: Ein Fork könnte denselben Namen tragen.
     const pull = pulls.find((entry) => entry.head.ref.startsWith(branchPrefix) && entry.head.repo?.full_name.toLowerCase() === full);
     if (!pull) return null;
     const [runs, reviews] = await Promise.all([
-      this.#get<{ check_runs: { name: string; status: string; conclusion: string | null; html_url: string | null }[] }>(`${this.#repo}/commits/${pull.head.sha}/check-runs?per_page=100`),
-      this.#all<{ user: { login: string } | null; state: string; commit_id: string }>(`${this.#repo}/pulls/${pull.number}/reviews`),
+      this.#api.get<{ check_runs: RawCheckRun[] }>(`${this.#repo}/commits/${pull.head.sha}/check-runs?per_page=100`),
+      this.#api.all<{ user: { login: string } | null; state: string; commit_id: string }>(`${this.#repo}/pulls/${pull.number}/reviews`),
     ]);
     const latest = new Map<string, string>();
     for (const review of reviews) {
@@ -287,7 +264,7 @@ export class GitHubBacklog implements Backlog {
       state: pull.merged_at ? 'gemergt' : pull.state === 'open' ? 'offen' : 'geschlossen',
       checks: runs.check_runs.map((run): Check => ({
         name: run.name,
-        state: run.status !== 'completed' ? 'läuft' : run.conclusion === 'success' ? 'bestanden' : run.conclusion === 'neutral' || run.conclusion === 'skipped' ? 'neutral' : 'fehlgeschlagen',
+        state: checkState(run),
         url: run.html_url,
       })),
       approvedBy: by('APPROVED'),

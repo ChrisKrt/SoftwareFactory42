@@ -68,32 +68,40 @@ export async function readHistory(root: string, limit: number): Promise<History>
   return { branch, total: Number(total), commits: log.split('\n').filter(Boolean).map(parse), remote, ahead: ahead!, behind: behind! };
 }
 
+/** Änderungen je Datei. `args` ist ein `git`-Befehl, der einen Diff ausgibt, samt Commits. */
+export async function readChanges(root: string, [command, ...args]: [string, ...string[]]): Promise<CommitFile[]> {
+  const options = ['--no-renames', '--no-ext-diff', '--no-textconv', '--no-color'];
+  const [numbers, patch] = await Promise.all([
+    git(root, [command, ...options, '--numstat', '-z', ...args]),
+    git(root, [command, ...options, '--patch', ...args]),
+  ]);
+  const patches = patch.split(/^(?=diff --git )/m).filter((part) => part.startsWith('diff --git '));
+  let shown = 0;
+  return numbers.split('\0').filter((entry) => entry.trim()).map((entry, index) => {
+    const [added, deleted, path] = entry.trimStart().split('\t') as [string, string, string];
+    const change = patches[index]?.replace(/^[\s\S]*?(?=^@@ |$(?![\s\S]))/m, '').trimEnd() ?? '';
+    return { path, added: added === '-' ? null : Number(added), deleted: deleted === '-' ? null : Number(deleted), patch: change.length > MAX_PATCH || (shown += change.length) > MAX_PATCHES ? null : change };
+  });
+}
+
 /** `hash` muss ein vollständiger Commit-Hash sein, das prüft der Aufrufer. */
 export async function readCommit(root: string, hash: string): Promise<CommitDetail | null> {
   if (!await git(root, ['cat-file', '-e', `${hash}^{commit}`]).then(() => true, () => false)) return null;
-  // Merges zeigen, was sie gegenüber dem ersten Parent ändern.
-  const diff = ['show', '--first-parent', '-m', '--format=', '--no-renames', '--no-ext-diff', '--no-textconv', '--no-color'];
-  const [head, body, numbers, patch] = await Promise.all([
+  const [head, body, files] = await Promise.all([
     git(root, ['show', '--no-patch', `--format=${FORMAT}`, hash]),
     git(root, ['show', '--no-patch', '--format=%b', hash]),
-    git(root, [...diff, '--numstat', '-z', hash]),
-    git(root, [...diff, '--patch', hash]),
+    // Merges zeigen, was sie gegenüber dem ersten Parent ändern.
+    readChanges(root, ['show', '--first-parent', '-m', '--format=', hash]),
   ]);
-  const patches = patch.split(/^(?=diff --git )/m).filter((part) => part.startsWith('diff --git '));
   const paragraphs = body.replaceAll('\r\n', '\n').trim().split(/\n{2,}/);
   const last = paragraphs.at(-1)!.split('\n');
   const trailers = last.every((line) => TRAILER.test(line)) ? last : [];
   if (trailers.length) paragraphs.pop();
-  let shown = 0;
   return {
     ...parse(head),
     body: paragraphs.join('\n\n'),
     // Adressen gehören nicht in die Oberfläche.
     trailers: trailers.map((line) => line.replace(/\s*<[^<>]*@[^<>]*>/, '')),
-    files: numbers.split('\0').filter((entry) => entry.trim()).map((entry, index) => {
-      const [added, deleted, path] = entry.trimStart().split('\t') as [string, string, string];
-      const change = patches[index]?.replace(/^[\s\S]*?(?=^@@ |$(?![\s\S]))/m, '').trimEnd() ?? '';
-      return { path, added: added === '-' ? null : Number(added), deleted: deleted === '-' ? null : Number(deleted), patch: change.length > MAX_PATCH || (shown += change.length) > MAX_PATCHES ? null : change };
-    }),
+    files,
   };
 }

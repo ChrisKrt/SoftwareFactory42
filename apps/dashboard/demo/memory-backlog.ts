@@ -2,12 +2,14 @@ import type { IssueType, PullRequestRef, Status, Ticket } from '@factory/workflo
 import type { Backlog, PullRequestStatus } from '../server/backlog.ts';
 import type { Submitter } from '../server/github.ts';
 
+export const DEMO_AGENT = 'demo-agent[bot]';
+
 /** GitHub-Ersatz im Speicher für Demo und Tests. */
 export class MemoryBacklog implements Backlog {
   readonly tickets = new Map<number, Ticket>();
   /** Tasks stehen wie in GitHub nicht in `list`. */
   readonly tasks = new Map<number, { title: string; parent: number; status: Status | null; open: boolean }>();
-  readonly pulls: (PullRequestStatus & { branch: string; body: string })[] = [];
+  readonly pulls: (PullRequestStatus & { branch: string; body: string; author: string })[] = [];
   readonly editors = new Map<number, string>();
   person = 'demo-person';
   /** Zum Nachstellen von GitHub-Fehlern. */
@@ -57,10 +59,10 @@ export class MemoryBacklog implements Backlog {
   async lastEditor(number: number) { return this.editors.get(number) ?? null; }
   async pullRequest(branchPrefix: string) { return this.pulls.findLast((pull) => pull.branch.startsWith(branchPrefix)) ?? null; }
 
-  async createPull(input: { branch: string; title: string; body: string }): Promise<PullRequestRef> {
+  async createPull(input: { branch: string; title: string; body: string; author?: string }): Promise<PullRequestRef> {
     const number = this.#next();
     const url = `https://github.com/demo/demo/pull/${number}`;
-    this.pulls.push({ number, url, title: input.title, state: 'offen', branch: input.branch, body: input.body, checks: [{ name: 'test', state: 'bestanden', url: null }], approvedBy: [], changesRequestedBy: [] });
+    this.pulls.push({ number, url, title: input.title, state: 'offen', branch: input.branch, body: input.body, author: input.author ?? DEMO_AGENT, checks: [{ name: 'test', state: 'bestanden', url: null }], approvedBy: [], changesRequestedBy: [] });
     return { number, url };
   }
 

@@ -7,6 +7,7 @@ import type { CommitDetail, History } from '../../server/history.ts';
 import type { Workflow } from '../../server/workflows.ts';
 import type { PullRequestStatus } from '../../server/backlog.ts';
 import type { ContextInput } from '../../server/conversations.ts';
+import type { PullDetail, PullSummary, ReviewInput } from '../../server/pull-requests.ts';
 import type { SpecHit, SpecPage } from '../../server/spec.ts';
 import { applyLanguage, t } from './i18n.ts';
 
@@ -74,6 +75,11 @@ export const api = {
   answer: (run: string, id: string, answer: HumanAnswer) => request<object>('POST', `/runs/${run}/answers/${id}`, answer),
   conversationAction: (id: string, action: 'retry' | 'stop' | 'end' | 'note') => request<object>('POST', `/conversations/${id}/${action}`),
   submitNote: (id: string, note: Note) => request<PullRequestRef>('POST', `/conversations/${id}/pull-request`, note),
+  pullRequests: () => request<PullSummary[]>('GET', '/pull-requests'),
+  pullRequestDetail: (number: number) => request<PullDetail>('GET', `/pull-requests/${number}`),
+  reviewPullRequest: (number: number, review: ReviewInput) => request<object>('POST', `/pull-requests/${number}/reviews`, review),
+  replyToComment: (number: number, comment: number, body: string) => request<object>('POST', `/pull-requests/${number}/comments/${comment}/replies`, { body }),
+  mergePullRequest: (number: number, head: string, exception: boolean) => request<object>('POST', `/pull-requests/${number}/merge`, { head, exception }),
   harness: () => request<Harness>('GET', '/harness'),
   harnessFile: (path: string) => request<{ path: string; text: string }>('GET', `/harness/file?path=${encodeURIComponent(path)}`),
   history: (limit: number) => request<History>('GET', `/git?limit=${limit}`),
@@ -90,6 +96,8 @@ export interface Shared {
   conversations: ConversationState[] | null;
   /** Alle Seiten der Spezifikation. */
   pages: SpecHit[] | null;
+  /** Offene und zuletzt erledigte Pull Requests. */
+  pulls: PullSummary[] | null;
   connected: boolean;
   error: string | null;
   reload(): Promise<void>;
@@ -114,6 +122,7 @@ export function useSharedState(): Shared {
   const [runs, setRuns] = useState<RunState[] | null>(null);
   const [conversations, setConversations] = useState<ConversationState[] | null>(null);
   const [pages, setPages] = useState<SpecHit[] | null>(null);
+  const [pulls, setPulls] = useState<PullSummary[] | null>(null);
   const [connected, setConnected] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(0);
@@ -121,6 +130,7 @@ export function useSharedState(): Shared {
   const reload = useCallback(async () => {
     const ticket = ++latest.current;
     void api.searchSpec('').then(setPages, () => {});
+    void api.pullRequests().then((result) => { if (ticket === latest.current) setPulls(result); }, () => {});
     try {
       const next = await api.overview();
       if (ticket !== latest.current) return;
@@ -159,7 +169,7 @@ export function useSharedState(): Shared {
     return () => clearTimeout(timer);
   }, [outcomes, reload]);
 
-  return { overview, runs, conversations, pages, connected, error, reload };
+  return { overview, runs, conversations, pages, pulls, connected, error, reload };
 }
 
 /** Führt eine Aktion aus und hält Ladezustand und Fehlermeldung für die Oberfläche. */

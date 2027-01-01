@@ -7,6 +7,7 @@ import { ChatProvider, useChat } from './chat-state.tsx';
 import { CommitPage, GitPage } from './git.tsx';
 import { HarnessPage, HarnessTree, harnessLabel } from './harness.tsx';
 import { PipelineTree, PipelinesPage } from './pipelines.tsx';
+import { PullRequestList, PullRequestPage, PullRequestTree, pullIcon } from './pull-requests.tsx';
 import { QuickOpen } from './quick-open.tsx';
 import { RunList, RunPage, RunTree } from './run.tsx';
 import { toggleScheme, useScheme } from './scheme.ts';
@@ -26,6 +27,7 @@ const AREAS: { id: Area; label: string; icon: string; page(id: string | undefine
   { id: 'backlog', label: 'Backlog', icon: 'project', page: () => <Board />, side: BacklogTree },
   { id: 'spezifikation', label: t('Spezifikation', 'Specification'), icon: 'book', page: (id) => <SpecificationPage id={id ?? null} />, side: SpecificationTree },
   { id: 'laeufe', label: t('Läufe', 'Runs'), icon: 'run-all', page: (id) => (id ? <RunPage key={id} id={id} /> : <RunList />), side: RunTree },
+  { id: 'pull-requests', label: 'Pull Requests', icon: 'git-pull-request', page: (id) => (id ? <PullRequestPage key={id} number={Number(id)} /> : <PullRequestList />), side: PullRequestTree },
   { id: 'git', label: 'Git', icon: 'source-control', page: (id) => (id ? <CommitPage key={id} hash={id} /> : <GitPage />) },
   { id: 'pipelines', label: 'Pipelines', icon: 'type-hierarchy', page: (id) => <PipelinesPage id={id ?? null} />, side: PipelineTree },
   { id: 'harness', label: 'Harness', icon: 'robot', page: (id) => <HarnessPage id={id ?? null} />, side: HarnessTree },
@@ -40,13 +42,17 @@ function Editor() {
 }
 
 function useTabInfo() {
-  const { pages, overview, runs } = useShared();
+  const { pages, overview, runs, pulls } = useShared();
   return (path: string): { icon: string; label: string; detail: string } => {
     const [area, id] = path.split('/');
     if (area === 'spezifikation') return id ? { icon: 'markdown', label: id, detail: pages?.find((page) => page.id === id)?.title ?? '' } : { icon: 'book', label: t('Spezifikation', 'Specification'), detail: '' };
     if (area === 'tickets') {
       const ticket = overview?.tickets.find((entry) => entry.number === Number(id));
       return { icon: TYPE_ICON[ticket?.type ?? ''] ?? 'issues', label: `#${id}`, detail: ticket ? plainTitle(ticket.title) : '' };
+    }
+    if (area === 'pull-requests' && id) {
+      const pull = pulls?.find((entry) => entry.number === Number(id));
+      return { icon: pull ? pullIcon(pull) : 'git-pull-request', label: `PR #${id}`, detail: pull?.title ?? '' };
     }
     if (area === 'laeufe') {
       const run = runs?.find((entry) => entry.id === id);

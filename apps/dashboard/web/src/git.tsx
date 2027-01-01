@@ -4,7 +4,7 @@ import { api, useShared } from './api.ts';
 import { locale, t } from './i18n.ts';
 import { layoutCommits } from './lanes.ts';
 import type { GraphRow } from './lanes.ts';
-import { Code, Markdown } from './markdown.tsx';
+import { Code, Markdown, TicketLink } from './markdown.tsx';
 import { Icon } from './ui.tsx';
 import { useLoad } from './use-load.ts';
 
@@ -30,7 +30,7 @@ export function splitBody(body: string): { text: string; tasks: { id: string; ti
   return { text: rest.join('\n').trim(), tasks };
 }
 
-const CommitType = ({ type }: { type: string | null }) => (type ? <span className="commit-type" data-type={type.toLowerCase()}>{type}</span> : null);
+export const CommitType = ({ type }: { type: string | null }) => (type ? <span className="commit-type" data-type={type.toLowerCase()}>{type}</span> : null);
 
 function Graph({ row, width, head }: { row: GraphRow; width: number; head: boolean }) {
   const middle = ROW / 2;
@@ -42,13 +42,6 @@ function Graph({ row, width, head }: { row: GraphRow; width: number; head: boole
       <circle data-lane={row.column % 4} data-head={head || undefined} cx={x(row.column)} cy={middle} r={head ? 5.5 : 4.5} />
     </svg>
   );
-}
-
-/** Führt zum Ticket im Dashboard, sonst zu GitHub. */
-function TicketLink({ number }: { number: number }) {
-  const { overview } = useShared();
-  if (overview?.tickets.some((ticket) => ticket.number === number)) return <a href={`#/tickets/${number}`}>#{number}</a>;
-  return overview && !overview.demo ? <a href={`https://github.com/${overview.repository}/issues/${number}`} target="_blank" rel="noreferrer">#{number}</a> : <span>#{number}</span>;
 }
 
 const STEP = 100;
@@ -130,7 +123,7 @@ function Parents({ parents }: { parents: Commit['parents'] }) {
   return <p className="small">{parents.length > 1 ? t('Führt zusammen:', 'Merges:') : t('Davor:', 'Previous:')} {parents.map((hash) => <a key={hash} className="parent" href={`#/git/${hash}`}><code>{hash.slice(0, 7)}</code></a>)}</p>;
 }
 
-const Changes = ({ added, deleted }: { added: number; deleted: number }) => <span className="changes"><span className="sr">{t(`${added} Zeilen neu, ${deleted} entfernt`, `${added} lines added, ${deleted} removed`)}</span><span aria-hidden="true" data-sign="+">+{added}</span><span aria-hidden="true" data-sign="-">−{deleted}</span></span>;
+export const Changes = ({ added, deleted }: { added: number; deleted: number }) => <span className="changes"><span className="sr">{t(`${added} Zeilen neu, ${deleted} entfernt`, `${added} lines added, ${deleted} removed`)}</span><span aria-hidden="true" data-sign="+">+{added}</span><span aria-hidden="true" data-sign="-">−{deleted}</span></span>;
 
 function FileChange({ file }: { file: CommitFile }) {
   const [open, setOpen] = useState(false);

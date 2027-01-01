@@ -92,7 +92,7 @@ function Messages({ onRetry }: { onRetry(): void }) {
         <p className="sr" role="status">{answering ? t('Die KI antwortet.', 'The AI is answering.') : messages[last]?.from === 'ki' ? t('Die Antwort ist fertig.', 'The answer is complete.') : ''}</p>
         {error && <div className="error" role="alert">{error}{messages[last]?.from === 'person' && status === 'bereit' && <button type="button" onClick={onRetry}><Icon name="refresh" /> {t('Erneut versuchen', 'Try again')}</button>}</div>}
         {(note || pullRequest) && (
-          <div className="card note"><Icon name={pullRequest ? 'git-pull-request' : 'note'} /><span><strong>{note?.title ?? t('Notiz', 'Note')}</strong>{pullRequest ? <>{t('Eingereicht als', 'Submitted as')} <a href={pullRequest.url} target="_blank" rel="noreferrer">Pull Request #{pullRequest.number}</a></> : t('Entwurf, noch nicht eingereicht', 'Draft, not submitted yet')}</span><a className="button" href={`#/notiz/${conversation.id}`}>{pullRequest ? t('Ansehen', 'View') : t('Prüfen', 'Review')}</a></div>
+          <div className="card note"><Icon name={pullRequest ? 'git-pull-request' : 'note'} /><span><strong>{note?.title ?? t('Notiz', 'Note')}</strong>{pullRequest ? <>{t('Eingereicht als', 'Submitted as')} <a href={`#/pull-requests/${pullRequest.number}`}>Pull Request #{pullRequest.number}</a></> : t('Entwurf, noch nicht eingereicht', 'Draft, not submitted yet')}</span><a className="button" href={`#/notiz/${conversation.id}`}>{pullRequest ? t('Ansehen', 'View') : t('Prüfen', 'Review')}</a></div>
         )}
       </div>
     </div>
@@ -101,20 +101,22 @@ function Messages({ onRetry }: { onRetry(): void }) {
 
 function Welcome() {
   const { context, setText, refine } = useChat();
-  const { overview, pages } = useShared();
+  const { overview, pages, pulls } = useShared();
   const [ref] = context;
-  const suggestions = ref?.kind === 'seite'
+  const suggestions = ref?.kind === 'pull-request'
+    ? [ref.lines ? t('Erkläre die markierten Zeilen und was daran schiefgehen kann.', 'Explain the selected lines and what could go wrong.') : t('Was ändert dieser Pull Request, und was davon ist am riskantesten?', 'What does this pull request change, and which part is the riskiest?'), t('Was sollte ich vor der Freigabe noch selbst prüfen?', 'What should I check myself before approving?'), t('Passt die Änderung zur Spezifikation? Was müsste dort angepasst werden?', 'Does the change match the specification? What would need to be updated there?')]
+    : ref?.kind === 'seite'
     ? [ref.lines ? t('Erkläre die markierten Zeilen mit einem Beispiel.', 'Explain the selected lines with an example.') : t('Fasse diese Seite in drei Sätzen zusammen.', 'Summarize this page in three sentences.'), t('Was ist hier noch offen oder widersprüchlich?', 'What is still open or contradictory here?'), t('Zeig die Zusammenhänge als Diagramm.', 'Show the relationships as a diagram.')]
     : ref ? [t('Was fehlt diesem Ticket bis „Ready“?', 'What does this ticket need to be “Ready”?'), t('Welche Seiten der Spezifikation betrifft es?', 'Which specification pages does it affect?'), t('Welche Risiken siehst du?', 'What risks do you see?')]
       : [t('Wo widerspricht sich die Spezifikation?', 'Where does the specification contradict itself?'), t('Was sollte ich als Nächstes umsetzen?', 'What should I implement next?'), t('Zeig den Ablauf eines Features als Diagramm.', 'Show the flow of a feature as a diagram.')];
-  const name = ref?.kind === 'seite' ? pages?.find((entry) => entry.id === ref.id)?.title : overview?.tickets.find((entry) => ref && entry.number === ref.number)?.title;
+  const name = ref?.kind === 'seite' ? pages?.find((entry) => entry.id === ref.id)?.title : ref?.kind === 'pull-request' ? pulls?.find((entry) => entry.number === ref.number)?.title : overview?.tickets.find((entry) => ref && entry.number === ref.number)?.title;
   return (
     <div className="messages welcome">
       <Icon name="comment-discussion" />
       <h3>{refine === null ? t('Frag die KI', 'Ask the AI') : t(`Refinement von #${refine}`, `Refinement of #${refine}`)}</h3>
       {refine === null ? (
         <>
-          <p>{ref ? <>{t('Sie kennt', 'It knows')} <strong>{shortLabel(ref)} {name && plainTitle(name)}</strong>{t(', weil es gerade offen ist.', ' because it is open right now.')}</> : t('Öffne eine Seite oder ein Ticket, dann kennt sie es automatisch.', 'Open a page or ticket and it knows about it automatically.')} {t('Markiere Zeilen, um gezielt darüber zu sprechen.', 'Select lines to talk about them specifically.')}</p>
+          <p>{ref ? <>{t('Sie kennt', 'It knows')} <strong>{shortLabel(ref)} {name && plainTitle(name)}</strong>{t(', weil es gerade offen ist.', ' because it is open right now.')}</> : t('Öffne eine Seite, ein Ticket oder einen Pull Request, dann kennt sie es automatisch.', 'Open a page, ticket or pull request and it knows about it automatically.')} {t('Markiere Zeilen, um gezielt darüber zu sprechen.', 'Select lines to talk about them specifically.')}</p>
           <ul>{suggestions.map((entry) => <li key={entry}><button type="button" onClick={() => { setText(entry); document.getElementById('chat-eingabe')?.focus(); }}>{entry}</button></li>)}</ul>
         </>
       ) : <RefineNotice ticket={refine} />}
@@ -241,7 +243,7 @@ interface Choice { key: string; icon: string; label: string; detail: string; run
 function Composer({ onStop, onNote }: { onStop(): void; onNote(): void }) {
   const chat = useChat();
   const { conversation, text, setText, refine, setRefine, pinned, togglePin, followEditor, setFollowEditor, context, sending, error, send, show } = chat;
-  const { overview, pages } = useShared();
+  const { overview, pages, pulls } = useShared();
   const { focus } = useWorkbench();
   const input = useRef<HTMLTextAreaElement>(null);
   const [cursor, setCursor] = useState(0);
@@ -271,6 +273,7 @@ function Composer({ onStop, onNote }: { onStop(): void; onNote(): void }) {
     choices = [
       ...(pages ?? []).map((page): Choice => ({ key: page.id, icon: 'markdown', label: page.id, detail: page.title, run: () => attach({ kind: 'seite', id: page.id, lines: null }) })),
       ...(overview?.tickets ?? []).map((ticket): Choice => ({ key: `t${ticket.number}`, icon: 'issues', label: `#${ticket.number}`, detail: plainTitle(ticket.title), run: () => attach({ kind: 'ticket', number: ticket.number }) })),
+      ...(pulls ?? []).map((pull): Choice => ({ key: `p${pull.number}`, icon: 'git-pull-request', label: `PR #${pull.number}`, detail: pull.title, run: () => attach({ kind: 'pull-request', number: pull.number, lines: null }) })),
     ].filter((entry) => `${entry.label} ${entry.detail}`.toLowerCase().includes(word)).slice(0, 8);
   }
   const chosen = Math.min(cursor, choices.length - 1);
@@ -336,7 +339,7 @@ function NoteForm({ conversation: { id, pullRequest, status }, note }: { convers
     <div className="page wide">
       <h1>{t('Notiz für die Spezifikation', 'Note for the specification')}</h1>
       {pullRequest
-        ? <p className="lead" role="status">{t('Die Notiz ist eingereicht:', 'The note has been submitted:')} <a href={pullRequest.url} target="_blank" rel="noreferrer">Pull Request #{pullRequest.number}</a>. {t('Nach dem Merge liegt sie in der Inbox der Spezifikation.', 'After the merge it is in the inbox of the specification.')}</p>
+        ? <p className="lead" role="status">{t('Die Notiz ist eingereicht:', 'The note has been submitted:')} <a href={`#/pull-requests/${pullRequest.number}`}>Pull Request #{pullRequest.number}</a>. {t('Nach dem Merge liegt sie in der Inbox der Spezifikation.', 'After the merge it is in the inbox of the specification.')}</p>
         : <p className="lead">{t('Prüfe den Entwurf und reiche ihn als Pull Request ein. Die Seiten der Spezifikation ändern sich erst danach, mit dem Capture.', 'Review the draft and submit it as a pull request. The specification pages only change afterwards, with the capture.')}</p>}
       <form className="stack" onSubmit={(event) => { event.preventDefault(); void perform(() => api.submitNote(id, { title, markdown })); }}>
         <label>{t('Titel', 'Title')}<input required maxLength={120} readOnly={pullRequest !== null} value={title} onChange={(event) => setTitle(event.target.value)} /></label>

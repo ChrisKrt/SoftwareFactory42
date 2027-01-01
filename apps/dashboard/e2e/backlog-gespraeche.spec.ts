@@ -94,7 +94,7 @@ test('schaltet Sprache und Farben um und bedient sich mit der Tastatur', async (
   await expect(page.getByRole('navigation', { name: 'Main areas' }).getByRole('button', { name: 'Specification' })).toBeVisible();
 
   await page.keyboard.press('Control+p');
-  await page.getByRole('combobox', { name: 'Search for a page, ticket or run' }).fill('fr-002');
+  await page.getByRole('combobox', { name: 'Search for a page, ticket, pull request or run' }).fill('fr-002');
   // Nach dem Sprachwechsel lädt die Seite neu, die Treffer kommen erst mit der Seitenliste.
   await expect(page.getByRole('option', { name: /FR-002/ })).toBeVisible();
   await page.keyboard.press('Enter');

@@ -7,7 +7,7 @@ const CHECKS = { läuft: t('läuft', 'running'), bestanden: t('bestanden', 'pass
 
 const STATES: Record<string, string> = { offen: t('offen', 'open'), gemergt: t('gemergt', 'merged'), geschlossen: t('geschlossen', 'closed') };
 
-/** Zeigt den PR aus GitHub. Einen Merge-Knopf gibt es absichtlich nicht (CON-002). */
+/** Stand des PR zum Run. Review und Merge liegen im Bereich Pull Requests. */
 export function PullRequestPanel({ feature, onCompleted }: { feature: number; onCompleted(): Promise<void> }) {
   const [pull, setPull] = useState<PullRequestStatus | null | undefined>(undefined);
   const [result, setResult] = useState<string | null>(null);
@@ -26,7 +26,7 @@ export function PullRequestPanel({ feature, onCompleted }: { feature: number; on
       {pull === null && <p className="empty">{t('Noch kein Pull Request', 'No pull request yet')}</p>}
       {pull && (
         <>
-          <p><a href={pull.url} target="_blank" rel="noreferrer">#{pull.number} {pull.title}</a> <span className="pill">{STATES[pull.state] ?? pull.state}</span></p>
+          <p><a href={`#/pull-requests/${pull.number}`}>#{pull.number} {pull.title}</a> <span className="pill">{STATES[pull.state] ?? pull.state}</span></p>
           <dl>
             <dt>Checks</dt>
             <dd>{pull.checks.length ? <ul>{pull.checks.map((check) => <li key={check.name} data-state={check.state}>{check.url ? <a href={check.url} target="_blank" rel="noreferrer">{check.name}</a> : check.name}: {CHECKS[check.state]}</li>)}</ul> : t('Keine gemeldet', 'None reported')}</dd>
@@ -34,7 +34,7 @@ export function PullRequestPanel({ feature, onCompleted }: { feature: number; on
             <dd>{pull.approvedBy.join(', ') || t('Noch keine für den aktuellen Stand', 'None yet for the current state')}</dd>
             {pull.changesRequestedBy.length > 0 && <><dt>{t('Änderungen verlangt', 'Changes requested')}</dt><dd>{pull.changesRequestedBy.join(', ')}</dd></>}
           </dl>
-          {pull.state === 'offen' && <p className="small">{t('Prüfe den PR in GitHub, gib ihn frei und nutze dort „Rebase and merge“.', 'Review the PR on GitHub, approve it and use “Rebase and merge” there.')}</p>}
+          {pull.state === 'offen' && <p className="small">{t('Öffne ihn, um die Änderungen zu prüfen, freizugeben und zu mergen.', 'Open it to review the changes, approve and merge.')}</p>}
           {pull.state === 'gemergt' && !result && <button type="button" className="primary" disabled={busy} onClick={() => void perform(async () => {
             const { closed, remaining } = await api.completeFeature(feature);
             const list = (numbers: number[]) => numbers.map((number) => `#${number}`).join(', ');

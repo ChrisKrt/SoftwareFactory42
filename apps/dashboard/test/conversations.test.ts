@@ -140,6 +140,19 @@ test('gibt der KI die markierten Zeilen und den neuesten Commit', async () => {
   await expect(created.conversations.say(id, say('x', { kind: 'seite', id: 'FR-999', lines: null }))).rejects.toThrow('FR-999 gibt es nicht');
 });
 
+test('bespricht einen Pull Request mit Diff und markierten Zeilen, ohne ihn anzufassen', async () => {
+  const prompts: string[] = [];
+  const created = await demo(script(async (task) => { prompts.push(task.prompt); return 'Ich gebe frei.'; }));
+  const { agent } = await created.pullStore.seed();
+  const at = { side: 'RIGHT' as const, line: 1 };
+  const { id } = await created.conversations.startDiscussion(say('Passt das?', { kind: 'pull-request', number: agent, lines: { path: 'src/title.js', from: at, to: at } }));
+  expect((await settled(created, id)).messages[0]!.context).toMatchObject([{ kind: 'pull-request', number: agent, title: 'fix(#5): Lange Titel laufen aus der Karte' }]);
+  expect(prompts[0]).toContain('<markiert>\nsrc/title.js, Zeilen 1:\n+const LIMIT = 80;');
+  expect(prompts[0]).toContain('Freigeben, kommentieren und mergen kannst du nicht');
+  expect(await created.pulls.get(agent)).toMatchObject({ state: 'offen', reviews: [] });
+  await expect(created.conversations.say(id, say('x', { kind: 'pull-request', number: 999, lines: null }))).rejects.toThrow('#999 gibt es nicht');
+});
+
 test('reicht das Ergebnis einer Diskussion erst nach Freigabe als PR in die Inbox ein', async () => {
   const created = await demo();
   const { conversations, backlog, origin, root } = created;

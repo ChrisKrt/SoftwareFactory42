@@ -6,8 +6,8 @@ import { afterAll, expect, test } from 'vitest';
 import { createDemo } from '../demo/create-demo.ts';
 import { createServer } from '../server/http.ts';
 
-const { factory, conversations, specification, folder, backlog } = await createDemo({ delay: 0 });
-const app = await createServer(factory, specification, join(folder, 'kein-build'), conversations);
+const { factory, conversations, pulls, pullStore, specification, folder, backlog } = await createDemo({ delay: 0 });
+const app = await createServer(factory, specification, join(folder, 'kein-build'), conversations, pulls);
 afterAll(async () => {
   factory.close();
   await conversations.close();
@@ -85,4 +85,19 @@ test('spricht AG-UI so, dass der offizielle Client die Antwort samt Formular ver
   expect(newMessages.filter((entry) => entry.role === 'tool').length).toBeGreaterThan(0);
   expect(newMessages.find((entry) => entry.role === 'activity')).toMatchObject({ activityType: 'a2ui-surface', content: { a2ui_operations: [{ version: '1.0' }] } });
   expect(agent.state).toMatchObject({ id: agent.threadId, status: 'bereit' });
+});
+
+test('prüft Review und Merge über die API', async () => {
+  const { agent, own } = await pullStore.seed();
+  const post = (url: string, payload: object, custom: Record<string, string> = headers) => app.inject({ method: 'POST', url: `/api/pull-requests/${url}`, headers: custom, payload });
+  const { head } = (await app.inject({ url: `/api/pull-requests/${own}`, headers })).json();
+  expect((await post(`${own}/merge`, { head, exception: true }, { host: 'localhost:4242' })).statusCode).toBe(403);
+  expect((await post(`${own}/merge`, { head: 'main', exception: true })).statusCode).toBe(400);
+  expect((await post(`${own}/merge`, { head })).statusCode).toBe(400);
+  expect((await post(`${own}/merge`, { head, exception: false })).statusCode).toBe(409);
+  expect((await post(`${agent}/merge`, { head, exception: true })).statusCode).toBe(409);
+  expect((await post(`${agent}/reviews`, { event: 'bypass', body: '', head, comments: [] })).statusCode).toBe(400);
+  expect(pullStore.merged).toEqual([]);
+  expect((await post(`${own}/merge`, { head, exception: true })).statusCode).toBe(200);
+  expect((await app.inject({ url: '/api/pull-requests', headers })).json().find((pull: { number: number }) => pull.number === own).state).toBe('gemergt');
 });
