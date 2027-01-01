@@ -42,7 +42,7 @@ const PATTERNS: [HarnessKind, RegExp][] = [
   ['mcp', /^(\.github\/|\.vscode\/)?\.?mcp\.json$/],
   ['settings', /^factory\.config\.json$|^\.claude\/settings\.json$|^\.github\/copilot\/.+|^\.github\/workflows\/copilot-setup-steps\.ya?ml$/],
 ];
-/** AGENTS.md übergibt projectInstructions(), die Konfiguration liest das Dashboard. Alles andere lädt heute niemand. */
+/** AGENTS.md liest projectInstructions() aus dem Start-Commit, die Konfiguration liest das Dashboard. Alles andere lädt heute niemand. */
 const USED = new Set(['AGENTS.md', 'factory.config.json']);
 
 /**

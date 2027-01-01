@@ -107,6 +107,19 @@ test('die KI liest einen sauberen Stand ohne lokale Dateien und verschwindet dan
   await expect(access(folder)).rejects.toThrow();
 });
 
+test('ein Gespräch nutzt die Regeln aus dem Commit, nicht aus der Arbeitskopie', async () => {
+  const seen: string[] = [];
+  const created = await demo(script(async (task) => { seen.push(task.instructions); await writeFile(join(task.worktree, 'AGENTS.md'), 'Geändert'); return 'x'; }));
+  await writeFile(join(created.root, 'AGENTS.md'), 'Regeln');
+  await git(created.root, ['add', '--all']);
+  await git(created.root, ['commit', '-qm', 'Regeln']);
+  const { id } = await created.conversations.startDiscussion(say('Frage'));
+  await settled(created, id);
+  await created.conversations.say(id, say('Weiter'));
+  await settled(created, id);
+  expect(seen).toEqual(['Regeln', 'Regeln']);
+});
+
 test('prüft Quellen und Formulare der KI und meldet eine leere Antwort', async () => {
   const form = '```a2ui\n{"version":"1.0","createSurface":{"surfaceId":"x","components":[]}}\n```';
   const answers = [`Siehe [[FR-001]], FR-999 und ISO-8601.\n${form}\n\`\`\`a2ui\nkaputt\n\`\`\``, ''];

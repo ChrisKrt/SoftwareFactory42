@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { sandboxFor, sandboxProblem } from "./copilot.ts";
 import { isolate, message } from "./isolation.ts";
+import { watchProtected } from "./policy.ts";
 
 export interface SandboxedCommand {
   /** Läuft in der Shell des Systems: bash, unter Windows PowerShell. */
@@ -32,6 +33,7 @@ const UNUSED = { name: "unbenutzt", type: "anthropic" as const, baseUrl: "http:/
  */
 export async function runSandboxed({ command, worktree, signal }: SandboxedCommand): Promise<CommandResult> {
   if (signal?.aborted) return { status: "aborted", output: "" };
+  const violated = watchProtected(worktree);
   const isolation = isolate();
   const client = new CopilotClient({
     mode: "empty",
@@ -65,6 +67,8 @@ export async function runSandboxed({ command, worktree, signal }: SandboxedComma
     if (typeof result.exitCode !== "number") {
       return { status: "failed", output: result.output, error: result.error ?? "Der Befehl lieferte keinen Exit-Code." };
     }
+    const violation = violated();
+    if (violation !== undefined) return { status: "failed", output: result.output, error: violation };
     return { status: "completed", exitCode: result.exitCode, output: result.output };
   } catch (error) {
     return signal?.aborted ? { status: "aborted", output: "" } : { status: "failed", output: "", error: message(error) };

@@ -97,7 +97,7 @@ Der Feature-Lauf füllt [`feature.md`](../../.github/PULL_REQUEST_TEMPLATE/featu
 
 Drei Bereiche zeigen das Repository selbst. Alle lesen nur den letzten Commit, keine ungespeicherten oder persönlichen Dateien.
 
-- **Harness:** die eingebauten Agenten mit Auftrag und Rechten, dazu Instructions, Agent-Dateien, Skills, Prompts, Hooks, MCP-Server und Einstellungen. An jeder Datei steht, ob die Factory sie lädt. Das sind heute nur `AGENTS.md` im Hauptordner und `factory.config.json`. Ändert sich das in `packages/agent-runtime`, muss `USED` in `server/harness.ts` mit.
+- **Harness:** die eingebauten Agenten mit Auftrag und Rechten, dazu Instructions, Agent-Dateien, Skills, Prompts, Hooks, MCP-Server und Einstellungen. An jeder Datei steht, ob die Factory sie lädt. Das sind heute nur `AGENTS.md` im Hauptordner und `factory.config.json`. `AGENTS.md` gilt in der Fassung des Start-Commits, und Agenten können den Harness nicht ändern. Arbeiten daran macht deshalb die Person selbst. Ändert sich das in `packages/agent-runtime`, muss `USED` in `server/harness.ts` mit.
 - **Git:** `main` mit seinen Commits, Tasks und Änderungen. Der Abstand zu GitHub wird bei jedem Laden geprüft, geholt wird nichts.
 - **Pipelines:** jeder Workflow unter `.github/workflows` als Graph aus Auslösern, Jobs und Schritten.
 

@@ -1,4 +1,5 @@
-import { lstatSync, readdirSync, readlinkSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { AgentResult, AgentTask, Denial, Phase } from "./contract.ts";
 
@@ -19,6 +20,8 @@ export function mayChange(phase: Phase): boolean {
 const PROTECTED = [
   ".git", ".claude", ".copilot", ".mcp.json", ".vscode",
   ".github/hooks", ".github/copilot", ".github/mcp.json",
+  // Regeln, Agenten und Skills des Projekts. Kein Agent ändert seine eigenen Vorgaben.
+  "AGENTS.md", ".github/agents", ".github/skills",
 ];
 
 /** Geschützte Pfade im Worktree, für die Sandbox der Shell-Befehle. */
@@ -26,18 +29,41 @@ export function protectedPaths(worktree: string): string[] {
   return PROTECTED.map((entry) => path.join(worktree, entry));
 }
 
-/** Leere Dateien und Ordner zählen nicht: Aus ihnen führt niemand etwas aus. */
-function hasContent(file: string): boolean {
+/**
+ * Kennzeichnet den Inhalt einer Datei oder eines Ordners. Leeres zählt wie Fehlendes: Aus ihm führt niemand
+ * etwas aus, und die Sandbox legt selbst leere Platzhalter an.
+ */
+function fingerprint(file: string): string {
   const stat = lstatSync(file, { throwIfNoEntry: false });
-  if (stat === undefined) return false;
-  if (stat.isDirectory()) return readdirSync(file).some((entry) => hasContent(path.join(file, entry)));
-  return stat.isSymbolicLink() || stat.size > 0;
+  if (stat === undefined) return "";
+  const hash = (content: string | Buffer) => createHash("sha256").update(content).digest("hex");
+  if (stat.isSymbolicLink()) return `link ${hash(readlinkSync(file))}`;
+  if (stat.isDirectory()) {
+    // Ein ganzes Repository ist zu groß. Im Worktree eines Features ist .git eine Datei.
+    if (path.basename(file) === ".git") return "repository";
+    const entries = readdirSync(file).sort().map((entry) => [entry, fingerprint(path.join(file, entry))]).filter(([, content]) => content !== "");
+    return entries.length > 0 ? hash(JSON.stringify(entries)) : "";
+  }
+  return stat.size === 0 ? "" : hash(stat.isFile() ? readFileSync(file) : "keine Datei");
 }
 
 function isProtected(relative: string): boolean {
   const parts = relative.toLowerCase().split(path.sep);
   const normalized = parts.join("/");
-  return parts.includes(".git") || PROTECTED.some((entry) => normalized === entry || normalized.startsWith(`${entry}/`));
+  return parts.includes(".git") || PROTECTED.map((entry) => entry.toLowerCase()).some((entry) => normalized === entry || normalized.startsWith(`${entry}/`));
+}
+
+/**
+ * Die Sandbox des Copilot SDK sperrt nur Pfade, die es schon gibt, und unter Windows lässt sich ein Ordner
+ * darüber umbenennen, etwa .github. Vor einem Befehl aufgerufen, nennt das Ergebnis deshalb danach,
+ * welche geschützte Konfiguration er angelegt, geändert oder entfernt hat.
+ */
+export function watchProtected(worktree: string): () => string | undefined {
+  const before = protectedPaths(worktree).map((file) => ({ file, content: fingerprint(file) }));
+  return () => {
+    const changed = before.filter(({ file, content }) => fingerprint(file) !== content).map(({ file }) => path.relative(worktree, file));
+    return changed.length > 0 ? `Ein Befehl hat geschützte Konfiguration angelegt oder geändert: ${changed.join(", ")}. Bitte prüfen und zurücksetzen.` : undefined;
+  };
 }
 
 /** Löst Symlinks auf, auch wenn das Ziel selbst noch nicht existiert. */
@@ -85,22 +111,19 @@ export class Gate {
   readonly #task: AgentTask;
   readonly #answers = new Map<string, Promise<boolean>>();
 
-  readonly #missing: string[];
+  readonly #violation: () => string | undefined;
 
   constructor(task: AgentTask) {
     this.#task = task;
-    this.#missing = protectedPaths(task.worktree).filter((file) => !hasContent(file));
+    this.#violation = watchProtected(task.worktree);
   }
 
-  /**
-   * Die Sandbox des Copilot SDK sperrt nur Pfade, die es schon gibt. Hat ein Shell-Befehl
-   * geschützte Konfiguration neu angelegt, gilt der Run deshalb als gescheitert.
-   */
+  /** Hat ein Shell-Befehl geschützte Konfiguration angelegt oder geändert, gilt der Run als gescheitert. */
   result(status: AgentResult["status"], text: string, error?: string): AgentResult {
-    const created = this.#missing.filter(hasContent).map((file) => path.relative(this.#task.worktree, file));
-    if (created.length > 0 && status !== "aborted") {
+    const violation = this.#violation();
+    if (violation !== undefined && status !== "aborted") {
       status = "failed";
-      error = [error, `Ein Befehl hat geschützte Konfiguration angelegt: ${created.join(", ")}. Bitte prüfen und entfernen.`].filter(Boolean).join("\n");
+      error = [error, violation].filter(Boolean).join("\n");
     }
     return { status, text, denials: this.denials, ...(error === undefined ? {} : { error }) };
   }
@@ -133,7 +156,7 @@ export class Gate {
       if (process.platform === "win32" && isAmbiguousOnWindows(file)) return "Der Pfad ist unter Windows mehrdeutig.";
       const relative = relativeInside(worktree, file);
       if (relative === undefined) return "Der Pfad liegt außerhalb des Worktrees.";
-      if (action.kind === "write" && isProtected(relative)) return "Git- und Agentenkonfiguration ist geschützt.";
+      if (action.kind === "write" && isProtected(relative)) return "Git- und Agentenkonfiguration samt Regeln und Skills des Projekts ist geschützt.";
     }
     return undefined;
   }

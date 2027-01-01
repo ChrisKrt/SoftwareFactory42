@@ -18,6 +18,8 @@ export interface AgentTask {
   role: string;
   worktree: string;
   prompt: string;
+  /** Regeln des Projekts aus dem Start-Commit, nicht aus dem Worktree. Leer, wenn es keine gibt. */
+  instructions: string;
   /** JSON-Schema, dem das Ergebnis entsprechen muss. null: Das Ergebnis ist freier Text. */
   outputSchema: Record<string, unknown> | null;
   signal: AbortSignal;

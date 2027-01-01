@@ -5,7 +5,7 @@ import { FeatureRun, LOCK_LABEL, OBSOLETE_LABEL, inInbox, isContentLocked, mayEd
 import type { AgentRuntime, HumanAnswer, IssueType, Language, PlanningMode, RunState, Status, Ticket, TicketPermissions, Violable } from '@factory/workflow';
 import type { Backlog, PullRequestStatus } from './backlog.ts';
 import type { FactoryConfig } from './config.ts';
-import { GitWorkspace, checkoutState, slug } from './git.ts';
+import { GitWorkspace, checkoutState, projectInstructions, slug } from './git.ts';
 import type { CheckoutState, RunCommand } from './git.ts';
 import type { Submitter } from './github.ts';
 import type { Models } from './models.ts';
@@ -275,6 +275,7 @@ export class Factory {
 
     const { language } = this;
     const pullRequestTemplate = await this.#featureTemplate(language);
+    const instructions = await projectInstructions(root, checkout.commit);
 
     const id = randomUUID();
     const branch = `feature/${number}-${slug(feature.title)}-${id.slice(0, 6)}`;
@@ -297,6 +298,7 @@ export class Factory {
         planning,
         language,
         pullRequestTemplate,
+        instructions,
         workspace,
         runtime,
         pullRequests: submitter,

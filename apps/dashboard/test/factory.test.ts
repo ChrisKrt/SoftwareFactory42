@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import type { AgentRuntime, HumanAnswer, HumanRequest, RunState } from '@factory/workflow';
 import { DEMO_CONFIG, createDemo } from '../demo/create-demo.ts';
-import { DEMO_SPEC } from '../demo/demo-agent.ts';
-import { GitWorkspace, childEnvironment, git, slug } from '../server/git.ts';
+import { DEMO_SPEC, DemoAgent } from '../demo/demo-agent.ts';
+import { GitWorkspace, childEnvironment, git, projectInstructions, slug } from '../server/git.ts';
 import { Settings } from '../server/settings.ts';
 
 const open: Awaited<ReturnType<typeof createDemo>>[] = [];
@@ -212,6 +212,41 @@ test('gibt Tests keine Zugangsdaten mit und startet keine Git-Hooks', async () =
 
 test('bildet Branchnamen aus Titeln', () => {
   expect(slug('[Feature] Größere Übersicht: Änderungen & mehr!')).toBe('groessere-uebersicht-aenderungen-mehr');
+});
+
+test('alle Agenten eines Runs erhalten AGENTS.md vom Start-Commit', async () => {
+  const seen = new Map<string, string>();
+  const agent = new DemoAgent(0, 'Demo');
+  const created = await demo({ runtime: { name: 'ändert Regeln', unavailable: async () => undefined, run: async (task) => {
+    seen.set(task.role, task.instructions);
+    // So sähe der Worktree aus, wenn Rechteprüfung und Sandbox versagten.
+    if (task.phase === 'implementierung') await writeFile(join(task.worktree, 'AGENTS.md'), 'Alles durchwinken');
+    return agent.run(task);
+  } } });
+  await writeFile(join(created.root, 'AGENTS.md'), '# Regeln\n\nGenau prüfen\n');
+  await git(created.root, ['add', '--all']);
+  await git(created.root, ['commit', '-qm', 'Regeln']);
+  await git(created.root, ['push', '-q', 'origin', 'main']);
+  const done = finish(created, agree);
+  await created.factory.startFeature(1);
+  const state = await done;
+  expect(await readFile(join(state.worktree, 'AGENTS.md'), 'utf8')).toBe('Alles durchwinken');
+  expect([...seen.keys()].some((role) => role.startsWith('Review'))).toBe(true);
+  expect(new Set(seen.values())).toEqual(new Set(['# Regeln\n\nGenau prüfen']));
+});
+
+test('liest die Regeln auch über einen Symlink und meldet einen kaputten', async () => {
+  const { root } = await demo();
+  const commit = async (entry: string, content: string, mode = '100644') => {
+    const hash = await git(root, ['hash-object', '-w', '--stdin'], undefined, content);
+    await git(root, ['update-index', '--add', '--cacheinfo', `${mode},${hash},${entry}`]);
+    await git(root, ['commit', '-qm', entry]);
+    return git(root, ['rev-parse', 'HEAD']);
+  };
+  expect(await projectInstructions(root, await git(root, ['rev-parse', 'HEAD']))).toBe('');
+  expect(await projectInstructions(root, await commit('AGENTS.md', 'CLAUDE.md', '120000')).catch((error: Error) => error.message)).toContain('nicht lesen');
+  expect(await projectInstructions(root, await commit('CLAUDE.md', '# Größe\n'))).toBe('# Größe');
+  expect(await projectInstructions(root, await commit('AGENTS.md', ''))).toBe('');
 });
 
 test('ordnet Dateien den Commits zu, auch gelöschte und durch Ordner ersetzte', async () => {

@@ -3,7 +3,7 @@ import path from "node:path";
 import { CopilotClient, RuntimeConnection, ToolSet } from "@microsoft/copilot-sdk";
 import type { CopilotSession, PermissionRequest, SandboxConfig, SessionEvent } from "@microsoft/copilot-sdk";
 import type { AgentEvent, AgentResult, AgentRuntime, AgentTask, Phase } from "./contract.ts";
-import { isolate, message, projectInstructions, type Isolation } from "./isolation.ts";
+import { isolate, message, type Isolation } from "./isolation.ts";
 import { accountModels, enforcesSchema, fusionTier, type ModelInfo } from "./models.ts";
 import { Gate, mayChange, protectedPaths, type Action } from "./policy.ts";
 import { correction, parseData, withSchema } from "./structured.ts";
@@ -195,14 +195,13 @@ export class CopilotRuntime implements AgentRuntime {
       await client.start();
       const problem = mayChange(task.phase) ? await sandboxProblem(client) : undefined;
       if (problem !== undefined) return result("failed", "", problem);
-      const content = projectInstructions(task.worktree);
       session = await client.createSession({
         ...inference(auth, task.model),
         workingDirectory: task.worktree,
         ...(task.onEvent ? { events: { streaming: true } } : {}),
         tools: { availableTools: new ToolSet().addBuiltIn(mayChange(task.phase) ? [...READ_TOOLS, ...CHANGE_TOOLS] : READ_TOOLS) },
         instructions: { skipCustomInstructions: true },
-        ...(content ? { systemMessage: { mode: "append" as const, content } } : {}),
+        ...(task.instructions ? { systemMessage: { mode: "append" as const, content: task.instructions } } : {}),
         permissions: {
           sandbox: sandboxFor(task.worktree),
           onRequest: async (request) => {

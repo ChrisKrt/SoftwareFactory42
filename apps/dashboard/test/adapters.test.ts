@@ -170,13 +170,13 @@ describe('GitHub', () => {
 });
 
 describe('Agentenruntime', () => {
-  const task = { phase: 'tests', role: 'R', worktree: '/w', prompt: 'p', outputSchema: { type: 'object' }, signal: new AbortController().signal, confirmShell: async () => true } as const;
+  const task = { phase: 'tests', role: 'R', worktree: '/w', prompt: 'p', instructions: 'Regeln', outputSchema: { type: 'object' }, signal: new AbortController().signal, confirmShell: async () => true } as const;
   const sdk = (result: Partial<AgentResult>, seen: SdkTask[] = []) => new SdkAgentRuntime({ unavailable: async () => undefined, run: async (input) => { seen.push(input); return { status: 'completed', text: '', denials: [], ...result }; } }, 'm');
 
   test('übersetzt Auftrag und Ergebnis', async () => {
     const seen: SdkTask[] = [];
     expect(await sdk({ data: { ok: 1 } }, seen).run(task)).toEqual({ ok: 1 });
-    expect(seen[0]).toMatchObject({ phase: 'implementation', model: 'm', schema: { type: 'object' } });
+    expect(seen[0]).toMatchObject({ phase: 'implementation', instructions: 'Regeln', model: 'm', schema: { type: 'object' } });
     expect(await seen[0]!.approveShell!('ls')).toBe(true);
   });
 

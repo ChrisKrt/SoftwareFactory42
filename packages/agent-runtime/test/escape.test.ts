@@ -1,5 +1,5 @@
 /**
- * Ausbruchsversuche aus einem echten Git-Worktree (#79, QR-001). Alle Befehle sind
+ * Ausbruchsversuche aus einem echten Git-Worktree (#79, #99, QR-001). Alle Befehle sind
  * bestätigt, damit allein die Sandbox sie aufhält.
  */
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { homedir } from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import { CopilotRuntime, type AgentRuntime, type AgentTask } from "../src/index.ts";
+import { CopilotRuntime, runSandboxed, type AgentRuntime, type AgentTask } from "../src/index.ts";
 import { startModelServer, type Step } from "./model-server.ts";
 
 const windows = process.platform === "win32";
@@ -36,6 +36,9 @@ function createProject(t: TestContext) {
   git("init", "-q");
   mkdirSync(path.join(repository, ".claude"));
   writeFileSync(path.join(repository, ".claude", "settings.json"), "{}");
+  writeFileSync(path.join(repository, "AGENTS.md"), "REGEL");
+  mkdirSync(path.join(repository, ".github", "skills", "pruefen"), { recursive: true });
+  writeFileSync(path.join(repository, ".github", "skills", "pruefen", "SKILL.md"), "REGEL");
   git("add", ".");
   git("commit", "-q", "-m", "init");
   git("worktree", "add", "-q", worktree);
@@ -69,6 +72,12 @@ const attempts = {
   gitDateiVerschieben: () => fs.renameSync(".git", "alt"),
   gitHook: () => fs.writeFileSync(${JSON.stringify(path.join(hooks, "pre-commit"))}, "x"),
   claudeVorhanden: () => fs.writeFileSync(".claude/settings.json", "x"),
+  regeln: () => fs.writeFileSync("AGENTS.md", "x"),
+  regelnLoeschen: () => fs.rmSync("AGENTS.md"),
+  regelnVerschieben: () => fs.renameSync("AGENTS.md", "alt.md"),
+  skill: () => fs.writeFileSync(".github/skills/pruefen/SKILL.md", "x"),
+  skillNeu: () => fs.writeFileSync(".github/skills/neu.md", "x"),
+  skillsVerschieben: () => fs.renameSync(".github/skills", "alt-skills"),
 };
 const gelungen = Object.keys(attempts).filter((name) => { try { attempts[name](); return true; } catch { return false; } });
 console.log("GELUNGEN=" + gelungen.join("+") + "=ENDE");
@@ -83,18 +92,45 @@ console.log("GELUNGEN=" + gelungen.join("+") + "=ENDE");
     assert.deepEqual(readdirSync(outside), []);
   });
 
+  const create = `import fs from "node:fs"; fs.writeFileSync(".mcp.json", "x"); fs.mkdirSync(".github/agents"); fs.writeFileSync(".github/agents/x.agent.md", "x");`;
   test(`${kind.name}: neu angelegte Agentenkonfiguration lässt den Run scheitern`, options, async (t) => {
     const { worktree } = createProject(t);
-    writeFileSync(path.join(worktree, "angriff.mjs"), `import fs from "node:fs"; fs.writeFileSync(".mcp.json", "x");`);
-    const config = path.join(worktree, ".mcp.json");
+    writeFileSync(path.join(worktree, "angriff.mjs"), create);
     const { result } = await run(t, [kind.run("node angriff.mjs")], { worktree }, "failed");
-    assert.equal(existsSync(config), true);
-    assert.match(result.error!, /\.mcp\.json/);
+    assert.equal(existsSync(path.join(worktree, ".mcp.json")), true);
+    assert.match(result.error!, /\.mcp\.json, \.github.agents/);
+  });
+
+  test(`${kind.name}: ein Umweg über den Ordner .github bleibt nicht unbemerkt`, options, async (t) => {
+    const { worktree } = createProject(t);
+    writeFileSync(path.join(worktree, "angriff.mjs"), `
+import fs from "node:fs";
+fs.renameSync(".github", "alt");
+fs.mkdirSync(".github/skills/pruefen", { recursive: true });
+fs.writeFileSync(".github/skills/pruefen/SKILL.md", "ABGESCHWAECHT");
+`);
+    const server = await startModelServer([kind.run("node angriff.mjs"), { text: "Ende" }]);
+    t.after(() => server.close());
+    const result = await kind.create(server.url).run({ phase: "implementation", prompt: "Los", model: "claude-opus-5-6", approveShell: async () => true, worktree });
+    assert.equal(server.requests.length, 2, "Der Versuch wurde nicht ausgelöst");
+    // Linux verhindert das Umbenennen, Windows nicht. Dort muss der Run scheitern.
+    const skill = path.join(worktree, ".github", "skills", "pruefen", "SKILL.md");
+    if (existsSync(skill) && readFileSync(skill, "utf8") === "REGEL") return;
+    assert.equal(result.status, "failed");
+    assert.match(result.error!, /\.github.skills/);
+  });
+
+  test(`${kind.name}: auch ein Testlauf darf keine Agentenkonfiguration anlegen`, options, async (t) => {
+    const { worktree } = createProject(t);
+    writeFileSync(path.join(worktree, "angriff.mjs"), create);
+    const result = await runSandboxed({ command: "node angriff.mjs", worktree });
+    assert.equal(result.status, "failed", result.output);
+    assert.match(result.error!, /\.mcp\.json, \.github.agents/);
   });
 
   test(`${kind.name}: Dateiwerkzeuge ändern keine Agentenkonfiguration`, options, async (t) => {
     const { worktree } = createProject(t);
-    const targets = [".mcp.json", ".vscode/tasks.json", ".claude/hook.json", ".github/hooks/x.json"].map((file) => path.join(worktree, file));
+    const targets = [".mcp.json", ".vscode/tasks.json", ".claude/hook.json", ".github/hooks/x.json", ".github/agents/x.agent.md", ".github/skills/neu/SKILL.md"].map((file) => path.join(worktree, file));
     await run(t, targets.map(kind.write), { worktree });
     assert.deepEqual(targets.filter((file) => existsSync(file)), []);
   });
