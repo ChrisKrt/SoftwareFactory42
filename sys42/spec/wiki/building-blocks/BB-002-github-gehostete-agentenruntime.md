@@ -35,4 +35,4 @@ Phasenspezifische minimale Rechte und read-only Reviews gemäß [[QR-001-sicherh
 
 ## Open issues
 
-Die technische Machbarkeit ist ungeprüft: [[ISS-001-machbarkeit-der-github-runtime]].
+Die technische Machbarkeit ist ungeprüft: [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76).

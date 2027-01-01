@@ -58,4 +58,4 @@ Scenario: Pull Request im schmalen Fenster prüfen
 - Konkrete Sichten werden als GitHub User Stories spezifiziert.
 
 > [!note] Open points
-> Verfügbarkeit und Aufbewahrung einzelner Run-Ereignisse sind zu klären: [[ISS-001-machbarkeit-der-github-runtime]].
+> Verfügbarkeit und Aufbewahrung einzelner Run-Ereignisse sind zu klären: [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76).

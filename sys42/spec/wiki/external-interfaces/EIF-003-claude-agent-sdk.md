@@ -37,4 +37,4 @@ flows:
 **Kontext.** [[CTX-001-systemkontext-factory-dashboard]].
 
 > [!note] Open points
-> Technische Durchsetzung: [[ISS-005-machbarkeit-der-lokalen-runtime]].
+> Technische Durchsetzung: [Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79).

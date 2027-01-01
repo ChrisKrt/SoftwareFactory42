@@ -6,7 +6,7 @@ status: draft
 created: 2027-01-01
 updated: 2027-01-01
 sources: ["[[SRC-001-software-factory-konzept]]", "[[SRC-002-auftrag-zur-agentenruntime]]"]
-related: ["[[ISS-005-machbarkeit-der-lokalen-runtime]]"]
+related: []
 tags: [building-block]
 parent:
 drivers: ["[[QR-001-sicherheit-und-rechte]]"]
@@ -42,6 +42,6 @@ Sie erhält denselben Auftrag wie der Cloud-Weg und nutzt nur Werkzeuge, Skills 
 
 ## Open issues
 
-Der Nachweis der Machbarkeit ist noch unvollständig: [[ISS-005-machbarkeit-der-lokalen-runtime]].
+Der Nachweis der Machbarkeit ist noch unvollständig: [Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79).
 
 MCP-Server und Skills des Repositories werden noch nicht geladen. [[FR-003-feature-delegieren]] verlangt sie.

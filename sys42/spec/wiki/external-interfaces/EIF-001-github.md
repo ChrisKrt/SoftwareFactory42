@@ -38,4 +38,4 @@ flows:
 **Kontext.** [[CTX-001-systemkontext-factory-dashboard]].
 
 > [!note] Open points
-> APIs und Rechte: [[ISS-001-machbarkeit-der-github-runtime]], [[ISS-003-github-konfiguration]].
+> APIs und Rechte: [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76), [[ISS-003-github-konfiguration]].

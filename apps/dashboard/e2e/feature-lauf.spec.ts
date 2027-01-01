@@ -68,6 +68,6 @@ test('durchsucht die Spezifikation und folgt Verweisen', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Seiten' }).getByRole('link', { name: /FR-003/ }).click();
   await expect(page.getByRole('heading', { name: 'Feature delegieren' })).toBeVisible();
   await accessible(page);
-  await page.getByRole('article').getByRole('link', { name: /ISS-005/ }).first().click();
-  await expect(page.getByRole('heading', { name: 'Machbarkeit der lokalen Runtime' })).toBeVisible();
+  await page.getByRole('article').getByRole('link', { name: /BB-003/ }).first().click();
+  await expect(page.getByRole('heading', { name: 'Lokale Agentenruntime' })).toBeVisible();
 });

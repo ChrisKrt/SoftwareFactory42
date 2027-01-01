@@ -17,4 +17,4 @@ testable: false
 
 **Ziel.** Die tägliche Arbeit soll über eine tablet-first gestaltete, zugängliche Oberfläche möglich sein. UI/UX und Accessibility werden in geeigneten Reviews berücksichtigt.
 
-**Offen.** Ein konkreter Accessibility-Standard, Nutzungsszenarien und messbare Schwellenwerte sind nicht entschieden. Daher noch kein verifizierbares Qualitätsszenario: [[ISS-004-messbare-qualitatsziele]].
+**Offen.** Ein konkreter Accessibility-Standard, Nutzungsszenarien und messbare Schwellenwerte sind nicht entschieden. Daher noch kein verifizierbares Qualitätsszenario: [Ticket #78](https://github.com/ChrisKrt/SoftwareFactory42/issues/78).

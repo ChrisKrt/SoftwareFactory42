@@ -9,7 +9,7 @@ Nach [[DR-002-aufteilung-zwischen-spezifikation-und-github]]:
 - „Spezifikation“ heißt der Inhalt, „systems42“ nur der Standard, nach dem sie aufgebaut ist ([[DT-003-spezifikation]]).
 - Im Wiki stehen funktionale Anforderungen nur bis zur Feature-Ebene. User Stories, Bugs und Chores werden nicht als Wiki-Seiten angelegt.
 - Priorität und Release eines Features werden nur im Wiki geändert; Status, Sprint, Zuweisung und Arbeitsreihenfolge nur im GitHub Project.
-- Offene Fragen und Notizen sind Tickets ohne Status in der Inbox ([[DR-007-inbox-als-tickets-ohne-status]]). Neue `ISS-*`-Seiten werden nicht angelegt, `sys42/spec/inbox/` bleibt leer. Bestehende offene `ISS-*`-Seiten gelten, bis sie als Tickets angelegt sind.
+- Offene Fragen und Notizen sind Tickets ohne Status in der Inbox ([[DR-007-inbox-als-tickets-ohne-status]]). Neue `ISS-*`-Seiten werden nicht angelegt, `sys42/spec/inbox/` bleibt leer. Übrig ist nur die beantwortete [[ISS-003-github-konfiguration]].
 
 ## Änderungen auf `main`
 

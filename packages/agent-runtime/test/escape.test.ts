@@ -1,5 +1,5 @@
 /**
- * Ausbruchsversuche aus einem echten Git-Worktree (ISS-005, QR-001). Alle Befehle sind
+ * Ausbruchsversuche aus einem echten Git-Worktree (#79, QR-001). Alle Befehle sind
  * bestätigt, damit allein die Sandbox sie aufhält.
  */
 import assert from "node:assert/strict";
