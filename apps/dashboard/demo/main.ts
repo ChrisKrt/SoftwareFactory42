@@ -1,14 +1,16 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createServer } from '../server/http.ts';
+import { addModelRoutes } from '../server/model-routes.ts';
 import { addRepositoryRoutes } from '../server/repository-routes.ts';
 import { createDemo } from './create-demo.ts';
 
-const { factory, conversations, pulls, pullStore, specification, folder } = await createDemo({ delay: Number(process.env.DEMO_DELAY ?? 1200), sandboxed: process.env.DEMO_SANDBOXED === '1' });
+const { factory, conversations, models, pulls, pullStore, specification, folder } = await createDemo({ delay: Number(process.env.DEMO_DELAY ?? 1200), sandboxed: process.env.DEMO_SANDBOXED === '1' });
 await pullStore.seed();
 const app = await createServer(factory, specification, join(import.meta.dirname, '../web/dist'), conversations, pulls);
 // Wie die Spezifikation: Gezeigt wird das echte Repository der Factory.
 addRepositoryRoutes(app, join(import.meta.dirname, '../../..'));
+addModelRoutes(app, models);
 const port = Number(process.env.PORT ?? 4243);
 await app.listen({ host: '127.0.0.1', port });
 console.log(`Factory Dashboard, Demo ohne GitHub und KI: http://localhost:${port}`);

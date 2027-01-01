@@ -16,7 +16,7 @@ const windows = process.platform === "win32";
 const kinds = [
   {
     name: "Copilot SDK",
-    create: (baseUrl: string): AgentRuntime => new CopilotRuntime({ kind: "anthropic", apiKey: "test", baseUrl }),
+    create: (baseUrl: string): AgentRuntime => new CopilotRuntime({ kind: "provider", type: "anthropic", apiKey: "test", baseUrl }),
     write: (file: string): Step => ({ tool: "create", input: { path: file, file_text: "x" } }),
     run: (command: string): Step => ({ tool: windows ? "powershell" : "bash", input: { command, description: "Test" } }),
   },

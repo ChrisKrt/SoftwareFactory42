@@ -26,7 +26,7 @@ interface Kind {
 const kinds: Kind[] = [
   {
     name: "Copilot SDK",
-    create: (baseUrl) => new CopilotRuntime({ kind: "anthropic", apiKey: API_KEY, baseUrl }),
+    create: (baseUrl) => new CopilotRuntime({ kind: "provider", type: "anthropic", apiKey: API_KEY, baseUrl }),
     read: (file) => ({ tool: "view", input: { path: file } }),
     write: (file, content) => ({ tool: "create", input: { path: file, file_text: content } }),
     run: (command) => ({ tool: windows ? "powershell" : "bash", input: { command, description: "Test" } }),

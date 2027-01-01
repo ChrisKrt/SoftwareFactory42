@@ -7,6 +7,8 @@ export type AgentPhase = 'planung' | 'planreview' | 'tests' | 'implementierung' 
 export type AgentEvent =
   | { type: 'message' }
   | { type: 'text'; delta: string }
+  /** Welches Modell geantwortet hat, falls die Runtime es nennt. */
+  | { type: 'model'; model: string }
   | { type: 'tool'; id: string; name: string; input: Record<string, unknown> }
   | { type: 'tool-end'; id: string; ok: boolean };
 

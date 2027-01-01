@@ -17,7 +17,7 @@ function createWorktree(t: TestContext, script: string) {
   return { root, worktree };
 }
 
-const problem = await new CopilotRuntime({ kind: "anthropic", apiKey: "test" }).unavailable("implementation");
+const problem = await new CopilotRuntime({ kind: "provider", type: "anthropic", baseUrl: "http://127.0.0.1:1", apiKey: "test" }).unavailable("implementation");
 // Nur Windows darf ohne Sandbox dastehen, und nur dort entfallen die Tests mit Grund.
 if (process.platform !== "win32") assert.equal(problem, undefined);
 const skip = problem ?? false;

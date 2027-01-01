@@ -8,7 +8,7 @@ import { loadConfig } from '../server/config.ts';
 import type { FactoryConfig } from '../server/config.ts';
 import { AppSubmitter, GitHubBacklog } from '../server/github.ts';
 import { parseJUnit } from '../server/junit.ts';
-import { SdkAgentRuntime, createRuntime } from '../server/runtime.ts';
+import { SdkAgentRuntime, createSource } from '../server/runtime.ts';
 import { Specification } from '../server/spec.ts';
 
 const root = join(import.meta.dirname, '../../..');
@@ -127,12 +127,13 @@ describe('Agentenruntime', () => {
 
   test('läuft über die Anmeldung bei gh, ohne Schlüssel für die Claude API', async () => {
     const copilot = { ...config, agent: { runtime: 'copilot', model: 'm' } } as const;
-    expect(await createRuntime(copilot, {}, async () => 'gho_x')).toMatchObject({ name: 'Copilot SDK mit m' });
-    expect(await createRuntime(copilot, { COPILOT_GITHUB_TOKEN: 'x' }, async () => { throw new Error('nicht gefragt'); })).toMatchObject({ name: 'Copilot SDK mit m' });
+    expect((await createSource(copilot, {}, async () => 'gho_x')).runtime('m')).toMatchObject({ name: 'Copilot SDK mit m' });
+    expect((await createSource(copilot, {}, async () => 'gho_x')).runtime('fusion')).toMatchObject({ name: 'Copilot SDK mit Copilot Fusion' });
+    expect((await createSource(copilot, { COPILOT_GITHUB_TOKEN: 'x' }, async () => { throw new Error('nicht gefragt'); })).runtime('m')).toMatchObject({ name: 'Copilot SDK mit m' });
   });
 
   test('nennt fehlende Zugangsdaten, statt die Runtime zu wechseln', async () => {
-    const create = (runtime: FactoryConfig['agent']['runtime'], env: NodeJS.ProcessEnv) => createRuntime({ ...config, agent: { runtime, model: 'm' } }, env, async () => undefined);
+    const create = async (runtime: FactoryConfig['agent']['runtime'], env: NodeJS.ProcessEnv) => (await createSource({ ...config, agent: { runtime, model: 'm' } }, env, async () => undefined)).runtime('m');
     expect(await create('copilot', { ANTHROPIC_API_KEY: 'x' })).toContain('gh auth login');
     expect(await create('copilot-anthropic', { COPILOT_GITHUB_TOKEN: 'x' })).toContain('ANTHROPIC_API_KEY');
     expect(await create('claude', { COPILOT_GITHUB_TOKEN: 'x' })).toContain('ANTHROPIC_API_KEY');

@@ -2,7 +2,7 @@
   "repository": { "owner": "ChrisKrt", "name": "SoftwareFactory42" },
   "project": { "owner": "ChrisKrt", "ownerType": "user", "number": 11 },
   "roles": { "productOwners": ["ChrisKrt"], "architectureLeads": ["ChrisKrt"] },
-  "agent": { "runtime": "copilot", "model": "claude-sonnet-5.6" },
+  "agent": { "runtime": "copilot", "model": "fusion" },
   "planning": "mit-review",
   "setupCommand": ["npm", "run", "setup"],
   "testCommand": "node node_modules/vitest/vitest.mjs run --reporter=junit --outputFile={report}",

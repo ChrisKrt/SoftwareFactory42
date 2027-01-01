@@ -8,6 +8,9 @@ import type { Workflow } from '../../server/workflows.ts';
 import type { PullRequestStatus } from '../../server/backlog.ts';
 import type { ContextInput } from '../../server/conversations.ts';
 import type { PullDetail, PullSummary, ReviewInput } from '../../server/pull-requests.ts';
+import type { ModelCatalog } from '../../server/models.ts';
+import type { ProviderInput } from '../../server/providers.ts';
+import type { ModelUse } from '../../server/settings.ts';
 import type { SpecHit, SpecPage } from '../../server/spec.ts';
 import { applyLanguage, t } from './i18n.ts';
 
@@ -65,6 +68,11 @@ export type TicketChange =
 export const api = {
   setLanguage: (language: Language) => request<object>('PUT', '/language', { language }),
   overview: () => request<Overview>('GET', '/overview'),
+  models: (refresh: boolean) => request<ModelCatalog>('GET', `/models${refresh ? '?neu=1' : ''}`),
+  selectModel: (use: ModelUse, model: string) => request<object>('PUT', '/models/selection', { use, model }),
+  saveProvider: (provider: ProviderInput) => request<object>('POST', '/providers', provider),
+  discoverModels: (provider: ProviderInput) => request<string[]>('POST', '/providers/models', provider),
+  removeProvider: (id: string) => request<object>('DELETE', `/providers/${id}`),
   createTicket: (ticket: { type: string; title: string; body: string; parent: number | null }) => request<Ticket>('POST', '/tickets', ticket),
   changeTicket: (number: number, change: TicketChange) => request<object>('PATCH', `/tickets/${number}`, change),
   obsolete: (number: number, copy: boolean) => request<{ replacement: Ticket | null }>('POST', `/tickets/${number}/obsolete`, { copy }),
@@ -98,9 +106,13 @@ export interface Shared {
   pages: SpecHit[] | null;
   /** Offene und zuletzt erledigte Pull Requests. */
   pulls: PullSummary[] | null;
+  /** Wählbare Modelle und eigene Anbieter. */
+  models: ModelCatalog | null;
   connected: boolean;
   error: string | null;
   reload(): Promise<void>;
+  /** `refresh` fragt auch GitHub neu, sonst gilt dessen Liste zehn Minuten. */
+  reloadModels(refresh?: boolean): Promise<void>;
 }
 
 const SharedContext = createContext<Shared | null>(null);
@@ -123,14 +135,17 @@ export function useSharedState(): Shared {
   const [conversations, setConversations] = useState<ConversationState[] | null>(null);
   const [pages, setPages] = useState<SpecHit[] | null>(null);
   const [pulls, setPulls] = useState<PullSummary[] | null>(null);
+  const [models, setModels] = useState<ModelCatalog | null>(null);
   const [connected, setConnected] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(0);
 
+  const reloadModels = useCallback((refresh = false) => api.models(refresh).then(setModels, () => {}), []);
   const reload = useCallback(async () => {
     const ticket = ++latest.current;
     void api.searchSpec('').then(setPages, () => {});
     void api.pullRequests().then((result) => { if (ticket === latest.current) setPulls(result); }, () => {});
+    void reloadModels();
     try {
       const next = await api.overview();
       if (ticket !== latest.current) return;
@@ -141,7 +156,7 @@ export function useSharedState(): Shared {
     } catch (cause) {
       if (ticket === latest.current) setError((cause as Error).message);
     }
-  }, []);
+  }, [reloadModels]);
 
   useEffect(() => {
     void reload();
@@ -169,7 +184,7 @@ export function useSharedState(): Shared {
     return () => clearTimeout(timer);
   }, [outcomes, reload]);
 
-  return { overview, runs, conversations, pages, pulls, connected, error, reload };
+  return { overview, runs, conversations, pages, pulls, models, connected, error, reload, reloadModels };
 }
 
 /** Führt eine Aktion aus und hält Ladezustand und Fehlermeldung für die Oberfläche. */

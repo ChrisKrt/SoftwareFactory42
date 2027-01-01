@@ -6,6 +6,7 @@ import { ChatPanel, NotePage, useOpenDraftedNote } from './chat.tsx';
 import { ChatProvider, useChat } from './chat-state.tsx';
 import { CommitPage, GitPage } from './git.tsx';
 import { HarnessPage, HarnessTree, harnessLabel } from './harness.tsx';
+import { ModelsPage } from './models.tsx';
 import { PipelineTree, PipelinesPage } from './pipelines.tsx';
 import { PullRequestList, PullRequestPage, PullRequestTree, pullIcon } from './pull-requests.tsx';
 import { QuickOpen } from './quick-open.tsx';
@@ -37,6 +38,7 @@ function Editor() {
   const { path } = useWorkbench();
   const [area, id] = path.split('/').map(decodeURIComponent);
   if (area === 'tickets') return <TicketPage number={Number(id)} />;
+  if (area === 'modelle') return <ModelsPage />;
   if (area === 'notiz' && id) return <NotePage id={id} />;
   return (AREAS.find((entry) => entry.id === area) ?? AREAS[0]!).page(id);
 }
@@ -58,6 +60,7 @@ function useTabInfo() {
       const run = runs?.find((entry) => entry.id === id);
       return { icon: 'run-all', label: id ? `Run${run ? ` #${run.feature.number}` : ''}` : t('Läufe', 'Runs'), detail: run ? plainTitle(run.feature.title) : '' };
     }
+    if (area === 'modelle') return { icon: 'sparkle', label: t('Modelle', 'Models'), detail: '' };
     if (area === 'notiz') return { icon: 'note', label: t('Notiz', 'Note'), detail: '' };
     if (area === 'git' && id) return { icon: 'git-commit', label: id.slice(0, 7), detail: '' };
     if (area === 'harness' && id) return { icon: 'robot', label: harnessLabel(decodeURIComponent(id)), detail: '' };
@@ -152,7 +155,7 @@ function Workbench() {
         {problems > 0 && <a href="#/backlog"><Icon name="warning" /> {problems} {problems === 1 ? t('Hinweis', 'notice') : t('Hinweise', 'notices')}</a>}
         {waiting.map((run) => <button key={run.id} type="button" className="attention" onClick={() => open(`laeufe/${run.id}`)}><Icon name="bell-dot" /> {t(`#${run.feature.number} wartet auf dich`, `#${run.feature.number} is waiting for you`)}</button>)}
         <span className="push">{conversation?.status === 'antwortet' && <><Icon name="loading" spin /> {t('KI antwortet', 'AI is answering')}</>}</span>
-        {overview && <span><Icon name="sparkle" /> {overview.runtime.name ?? t('KI nicht verfügbar', 'AI unavailable')}</span>}
+        {overview && <a href="#/modelle" title={t('Modelle verwalten', 'Manage models')}><Icon name="sparkle" /> {overview.chat.name ?? t('KI nicht verfügbar', 'AI unavailable')}</a>}
         {overview && <span><Icon name="github" /> {overview.login}</span>}
       </footer>
       {searching && <QuickOpen onClose={() => setSearching(false)} />}

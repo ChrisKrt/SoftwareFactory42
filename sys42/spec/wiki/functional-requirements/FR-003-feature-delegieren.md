@@ -28,9 +28,11 @@ Ein Feature soll mit seinem gesamten Story-Kontext kontrolliert bearbeitet werde
 
 ## Requirement
 
-Eine Person wählt ein Feature mit Child-Stories und startet die Bearbeitung mit „Lokal ausführen“ (Claude über eine der Anbindungen aus [[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]], Sandbox, bestätigte Shell-Befehle; erstes Inkrement) oder „An Cloud delegieren“ (später). Vor dem Dispatch prüft das Dashboard den lokalen `main`-Stand; ein veralteter oder dirty Checkout blockiert. Pull und Bereinigung erfolgen durch die Person.
+Eine Person wählt ein Feature mit Child-Stories und startet die Bearbeitung mit „Lokal ausführen“ (ein Modell über eine der Anbindungen aus [[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]], Sandbox, bestätigte Shell-Befehle; erstes Inkrement) oder „An Cloud delegieren“ (später). Vor dem Dispatch prüft das Dashboard den lokalen `main`-Stand; ein veralteter oder dirty Checkout blockiert. Pull und Bereinigung erfolgen durch die Person.
 
 Beim Start wählt die Person den Umfang der Planung: Plan und Planreview, nur Plan oder keines von beiden. Die Voreinstellung steht in der Konfiguration des Repositories und lautet zunächst Plan und Planreview. Test first, Reviews, Sandbox und menschliche Freigabe lassen sich nicht überspringen.
+
+Beim Start wählt die Person auch das Modell. Es gilt für alle Phasen des Runs, unabhängig vom Modell des Chats.
 
 Der Start setzt Parent und startbereite Child-Stories auf `Doing` und ist der handelnden Person zugeordnet. Übergeben werden Issue-IDs, verknüpfte systems42-Pfade, Repository-Instructions/Skills und der geprüfte `main`-Commit. Agenten lesen die Quellen selbst und nutzen nur, was das Repository vorgibt. Ein benötigtes, nicht verfügbares Tool führt zu einem sichtbaren Abbruch.
 

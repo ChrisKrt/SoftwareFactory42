@@ -1,9 +1,10 @@
-import { ClaudeRuntime, CopilotRuntime, mayChange } from '@factory/agent-runtime';
+import { ClaudeRuntime, CopilotRuntime, copilotModels, mayChange } from '@factory/agent-runtime';
 import type { AgentRuntime as SdkRuntime, Phase as SdkPhase } from '@factory/agent-runtime';
 import type { AgentPhase, AgentRuntime, AgentTask } from '@factory/workflow';
 import { isAbsolute, relative } from 'node:path';
 import type { FactoryConfig } from './config.ts';
 import { exec } from './exec.ts';
+import type { ModelSource } from './models.ts';
 
 const PHASES: Record<AgentPhase, SdkPhase> = {
   planung: 'planning',
@@ -31,8 +32,8 @@ export class SdkAgentRuntime implements AgentRuntime {
   readonly #runtime: SdkRuntime;
   readonly #model: string;
 
-  constructor(runtime: SdkRuntime, model: string) {
-    this.name = `${runtime.id === 'copilot' ? 'Copilot SDK' : 'Claude Agent SDK'} mit ${model}`;
+  constructor(runtime: SdkRuntime, model: string, label = model) {
+    this.name = `${runtime.id === 'copilot' ? 'Copilot SDK' : 'Claude Agent SDK'} mit ${label}`;
     this.#runtime = runtime;
     this.#model = model;
   }
@@ -65,14 +66,30 @@ async function githubLogin(): Promise<string | undefined> {
   return result?.code === 0 ? result.stdout.trim() || undefined : undefined;
 }
 
-/** Liefert die konfigurierte Runtime oder den Grund, warum sie fehlt. Es gibt keinen stillen Ersatz. */
-export async function createRuntime(config: FactoryConfig, env: NodeJS.ProcessEnv = process.env, login = githubLogin): Promise<AgentRuntime | string> {
+const FUSION: Record<string, string> = { fusion: 'Copilot Fusion', 'fusion:high': 'Copilot Fusion High', 'fusion:max': 'Copilot Fusion Max' };
+
+/** Die Anbindung aus der Konfiguration mit ihren Modellen. Fehlt der Zugang, nennt sie den Grund statt eines Ersatzes. */
+export async function createSource(config: FactoryConfig, env: NodeJS.ProcessEnv = process.env, login = githubLogin): Promise<ModelSource> {
   const { runtime, model } = config.agent;
   if (runtime === 'copilot') {
     const token = env.COPILOT_GITHUB_TOKEN || (await login());
-    return token ? new SdkAgentRuntime(new CopilotRuntime({ kind: 'github', token }), model) : 'Für GitHub Copilot fehlt die Anmeldung. Führe „gh auth login“ aus und starte das Dashboard neu.';
+    const problem = 'Für GitHub Copilot fehlt die Anmeldung. Führe „gh auth login“ aus und starte das Dashboard neu.';
+    return {
+      name: 'GitHub Copilot',
+      runtime: (id) => (token ? new SdkAgentRuntime(new CopilotRuntime({ kind: 'github', token }), id, FUSION[id] ?? id) : problem),
+      list: async () => {
+        if (!token) throw new Error(problem);
+        return copilotModels(token);
+      },
+    };
   }
   const apiKey = env.ANTHROPIC_API_KEY;
-  if (!apiKey) return `Für "runtime": "${runtime}" fehlt ANTHROPIC_API_KEY.`;
-  return new SdkAgentRuntime(runtime === 'claude' ? new ClaudeRuntime({ apiKey }) : new CopilotRuntime({ kind: 'anthropic', apiKey }), model);
+  return {
+    name: 'Claude API',
+    runtime: (id) => {
+      if (!apiKey) return `Für "runtime": "${runtime}" fehlt ANTHROPIC_API_KEY.`;
+      return new SdkAgentRuntime(runtime === 'claude' ? new ClaudeRuntime({ apiKey }) : new CopilotRuntime({ kind: 'provider', type: 'anthropic', baseUrl: 'https://api.anthropic.com', apiKey }), id);
+    },
+    list: async () => [{ id: model, name: model }],
+  };
 }

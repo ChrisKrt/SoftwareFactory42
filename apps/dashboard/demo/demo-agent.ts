@@ -114,10 +114,11 @@ flowchart LR
  * Der Ablauf zeigt je einen Umlauf im Planreview und in der Review-Schleife.
  */
 export class DemoAgent implements AgentRuntime {
-  readonly name = 'Demo-Drehbuch (keine KI)';
+  readonly name: string;
   readonly #delay: number;
 
-  constructor(delay: number) {
+  constructor(delay: number, model: string) {
+    this.name = `Demo-Drehbuch ohne KI mit ${model}`;
     this.#delay = delay;
   }
 

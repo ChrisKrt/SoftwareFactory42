@@ -48,6 +48,8 @@ export interface Answer {
   rejected: Rejection[];
   surfaces: Surface[];
   steps: AgentStep[];
+  /** Modell, das geantwortet hat. Bei einer automatischen Auswahl ein anderes als das gewählte. */
+  model?: string | null;
 }
 
 export interface ConversationMessage extends Answer {
@@ -90,7 +92,8 @@ export interface ConversationOptions {
   topic: ConversationTopic;
   startedBy: string;
   commit: string;
-  agent: string;
+  /** Name der KI, die als Nächstes antwortet. */
+  agent(): string;
   respond(messages: readonly ConversationMessage[], signal: AbortSignal): Promise<Answer>;
   onChange(state: ConversationState): void;
   /** Gespeicherter Stand aus einem früheren Lauf des Dashboards. */
@@ -142,9 +145,10 @@ export class Conversation {
 
   #answer(): Promise<void> {
     return this.work(async (signal) => {
+      const author = this.#options.agent();
       const answer = await this.#options.respond(this.#state.messages, signal);
       // Auch nach einem Abbruch zeigen: Änderungen an Tickets können schon geschrieben sein.
-      this.#state.messages.push({ at: new Date().toISOString(), from: 'ki', author: this.#options.agent, context: [], ...answer });
+      this.#state.messages.push({ at: new Date().toISOString(), from: 'ki', author, context: [], ...answer });
     });
   }
 
