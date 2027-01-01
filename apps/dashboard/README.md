@@ -60,6 +60,14 @@ Die KI liest in beiden Fällen nur eine saubere Kopie des aktuellen Commits und 
 
 Beim Start eines Features wählst du unter „Planung“, ob der Run mit Plan und Planreview, nur mit Plan oder ganz ohne Planung läuft. Die Voreinstellung steht als `planning` in `factory.config.json`: `mit-review`, `ohne-review` oder `ohne`. Ohne Plan leitet der Implementierungsagent das Vorgehen selbst ab und stellt fachliche Fragen, bevor er die Tests schreibt. Test first Gate, alle zwölf Reviews, Sandbox und deine Freigabe bleiben in jedem Fall.
 
+## Harness, Git und Pipelines
+
+Drei Bereiche zeigen das Repository selbst. Alle lesen nur den letzten Commit, keine ungespeicherten oder persönlichen Dateien.
+
+- **Harness:** die eingebauten Agenten mit Auftrag und Rechten, dazu Instructions, Agent-Dateien, Skills, Prompts, Hooks, MCP-Server und Einstellungen. An jeder Datei steht, ob die Factory sie lädt. Das sind heute nur `AGENTS.md` im Hauptordner und `factory.config.json`. Ändert sich das in `packages/agent-runtime`, muss `USED` in `server/harness.ts` mit.
+- **Git:** `main` mit seinen Commits, Tasks und Änderungen. Der Abstand zu GitHub wird bei jedem Laden geprüft, geholt wird nichts.
+- **Pipelines:** jeder Workflow unter `.github/workflows` als Graph aus Auslösern, Jobs und Schritten.
+
 ## Festlegungen, die die Spezifikation offen lässt
 
 - Schlägt beim Start ein Statuswechsel fehl, nimmt das Dashboard die vorherigen zurück und verwirft den Worktree.

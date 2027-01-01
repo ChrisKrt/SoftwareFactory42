@@ -2,7 +2,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useState } from 'r
 import type { ContextInput } from '../../server/conversations.ts';
 
 /** Hauptbereiche in der Aktivitätsleiste, zugleich erster Teil des Pfads. Ein neuer Bereich braucht hier den Namen und in app.tsx einen Eintrag in AREAS. */
-const AREAS = ['backlog', 'spezifikation', 'laeufe'] as const;
+const AREAS = ['backlog', 'spezifikation', 'laeufe', 'git', 'pipelines', 'harness'] as const;
 export type Area = (typeof AREAS)[number];
 /** `vorschau` wird vom nächsten geöffneten Dokument ersetzt, wie in VS Code. */
 export interface Tab { path: string; vorschau: boolean }

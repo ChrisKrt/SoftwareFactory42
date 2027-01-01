@@ -10,3 +10,4 @@ export * from './refinement.ts';
 export * from './conversation.ts';
 export * from './conversation-prompts.ts';
 export { jsonSchema } from './contracts.ts';
+export { samplePrompts } from './prompt-samples.ts';

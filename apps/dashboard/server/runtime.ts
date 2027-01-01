@@ -1,4 +1,4 @@
-import { ClaudeRuntime, CopilotRuntime } from '@factory/agent-runtime';
+import { ClaudeRuntime, CopilotRuntime, mayChange } from '@factory/agent-runtime';
 import type { AgentRuntime as SdkRuntime, Phase as SdkPhase } from '@factory/agent-runtime';
 import type { AgentPhase, AgentRuntime, AgentTask } from '@factory/workflow';
 import { isAbsolute, relative } from 'node:path';
@@ -21,6 +21,9 @@ const PHASES: Record<AgentPhase, SdkPhase> = {
 function shorten(input: Record<string, unknown>, worktree: string): Record<string, unknown> {
   return Object.fromEntries(Object.entries(input).map(([key, value]) => [key, typeof value === 'string' && isAbsolute(value) && !relative(worktree, value).startsWith('..') ? relative(worktree, value).replaceAll('\\', '/') || '.' : value]));
 }
+
+/** Was ein Agent in dieser Phase darf, wie es packages/agent-runtime durchsetzt. */
+export const agentAccess = (phase: AgentPhase) => ({ writes: mayChange(PHASES[phase]) });
 
 /** Übersetzt zwischen dem Ablauf und @factory/agent-runtime. */
 export class SdkAgentRuntime implements AgentRuntime {

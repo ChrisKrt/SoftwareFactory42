@@ -1,0 +1,111 @@
+/* Harness */
+.state { display: inline-flex; flex: none; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.state .codicon { font-size: 14px; }
+.state[data-used="true"] { color: var(--good); }
+.used-dot { flex: none; width: 7px; height: 7px; margin-left: auto; border: 1px solid var(--line-strong); border-radius: 50%; }
+.used-dot[data-used="true"] { border-color: var(--good); background: var(--good); }
+.harness-list { display: grid; border-top: 1px solid var(--line); }
+.harness-list > li { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.1fr); gap: 4px 12px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.harness-list > li > .codicon { padding-top: 3px; color: var(--link); font-size: 18px; }
+.harness-list > li[data-empty] > .codicon { color: var(--muted); }
+.harness-list > li > div p { color: var(--muted); }
+.harness-list ul { display: grid; align-content: start; gap: 2px; }
+.harness-list ul li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; line-height: 24px; }
+.harness-list ul a { overflow-wrap: anywhere; }
+.facts { display: grid; gap: 1px; }
+.facts > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.facts dt { color: var(--muted); }
+.prompt { padding: 16px 18px; border: 1px solid var(--line); border-radius: 6px; background: var(--chrome); line-height: 1.6; }
+.skill-head { margin-bottom: 24px; }
+.skill-head a { margin-left: 6px; text-decoration: underline; }
+
+/* Git */
+.git-page h1, .commit-meta, .commit-meta a { display: flex; align-items: center; gap: 8px; }
+.git-page h1 .codicon { font-size: 22px; }
+.in-sync .codicon { color: var(--good); vertical-align: -3px; }
+.commits li { display: grid; grid-template-columns: auto 72px minmax(0, 1fr) 90px 142px 62px; align-items: center; gap: 0 10px; height: 38px; padding-right: 10px; border-radius: var(--radius); }
+.commits li:hover { background: var(--hover); }
+.commit-graph { display: block; }
+.commit-graph path { fill: none; stroke-width: 2; }
+.commit-graph circle { stroke: var(--editor); stroke-width: 2; }
+.commit-graph [data-lane="0"] { --lane: var(--link); }
+.commit-graph [data-lane="1"] { --lane: var(--purple); }
+.commit-graph [data-lane="2"] { --lane: var(--warn); }
+.commit-graph [data-lane="3"] { --lane: var(--good); }
+.commit-graph path { stroke: var(--lane); }
+.commit-graph circle { fill: var(--lane); }
+.commit-graph circle[data-head] { fill: var(--editor); stroke: var(--lane); stroke-width: 3; }
+.commit-type { --tone: var(--muted); justify-self: start; max-width: 100%; overflow: hidden; padding: 0 7px; border-radius: 4px; background: color-mix(in srgb, var(--tone) 14%, transparent); color: var(--tone); font: 600 11px/19px var(--mono); text-overflow: ellipsis; }
+.commit-type[data-type="feat"] { --tone: var(--link); }
+.commit-type[data-type="fix"] { --tone: var(--bad); }
+.commit-type[data-type="chore"] { --tone: var(--warn); }
+.commit-title { display: flex; grid-column: 3; align-items: center; gap: 8px; min-width: 0; }
+.commit-title > a:not([target]) { overflow: hidden; color: var(--strong); text-overflow: ellipsis; white-space: nowrap; }
+.commit-title > a[href^="#/tickets/"] { flex: none; color: var(--link); }
+.ref { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 0 7px; border: 1px solid var(--link); border-radius: 10px; color: var(--link); font-size: 11px; line-height: 18px; }
+.ref .codicon { font-size: 12px; }
+.commit-author, .commits time, .commits code { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.commits time { font-variant-numeric: tabular-nums; text-align: right; }
+.more { justify-self: start; }
+.editor-body:has(.git-page, .commit-page) { container-type: inline-size; }
+@container (max-width: 760px) {
+  .commits li { grid-template-columns: auto 72px minmax(0, 1fr) 96px; }
+  .commit-author, .commits code, .commits time span { display: none; }
+}
+@container (max-width: 480px) {
+  .git-page { padding: 16px 12px 48px; }
+  .commits li { grid-template-columns: auto minmax(0, 1fr); }
+  .commits .commit-type, .commits time { display: none; }
+  .commit-title { grid-column: 2; }
+}
+.commit-meta { flex-wrap: wrap; gap: 4px 14px; color: var(--muted); }
+.trailers { display: grid; }
+.parent { margin-right: 8px; }
+.tasks { display: grid; gap: 4px; }
+.tasks li { display: flex; align-items: baseline; gap: 8px; }
+.tasks .codicon { align-self: center; color: var(--good); }
+.files h2 { display: flex; align-items: center; gap: 12px; padding-bottom: 8px; }
+.files details { border-top: 1px solid var(--line); }
+.files .row { padding: 0 4px; }
+.files .row-text { font-family: var(--mono); font-size: 12px; }
+.files .code { margin: 4px 0 14px; }
+.changes { display: inline-flex; flex: none; gap: 8px; margin-left: auto; font: 12px var(--mono); }
+.changes [data-sign="+"] { color: var(--good); }
+.changes [data-sign="-"] { color: var(--bad); }
+
+/* Pipelines */
+.pipeline { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 18px 18px var(--chrome); }
+.pipeline-canvas { position: relative; display: flex; align-items: center; gap: 64px; width: max-content; min-width: 100%; padding: 36px 32px; }
+.pipeline-canvas > svg { position: absolute; inset: 0; pointer-events: none; }
+.pipeline-canvas path { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
+.pipeline-canvas path[data-active] { stroke: var(--link); stroke-width: 2; }
+.pipeline-canvas marker path { stroke: context-stroke; }
+.pipeline-column { position: relative; display: grid; gap: 28px; }
+.trigger { display: flex; gap: 10px; align-items: start; min-width: 150px; max-width: 230px; padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: 22px; background: var(--raised); }
+.trigger .codicon { padding-top: 2px; color: var(--purple); }
+.trigger span { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.start { flex: none; width: 10px; height: 10px; margin: 0 -24px; border-radius: 50%; background: var(--line-strong); }
+.job { display: grid; gap: 8px; justify-items: stretch; align-content: start; width: 264px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--raised); text-align: left; }
+.job:hover:not(:disabled) { border-color: var(--link); background: var(--raised); }
+.job[aria-pressed="true"] { border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
+.job[data-matrix] { box-shadow: 5px 5px 0 -1px var(--raised), 5px 5px 0 0 var(--line-strong); }
+.job[data-matrix][aria-pressed="true"] { box-shadow: 0 0 0 1px var(--link), 6px 6px 0 -1px var(--raised), 6px 6px 0 0 var(--link); }
+.job-head { display: flex; align-items: center; gap: 8px; }
+.job-head .codicon { color: var(--link); }
+.job-head strong { overflow: hidden; font-size: 14px; text-overflow: ellipsis; }
+.job-head .pill { margin-left: auto; }
+.job-note { display: flex; gap: 6px; color: var(--warn); font-size: 12px; overflow-wrap: anywhere; }
+.job-note .codicon { font-size: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chips span { max-width: 100%; overflow: hidden; padding: 0 7px; border-radius: 4px; background: var(--soft); color: var(--muted); font: 11px/19px var(--mono); text-overflow: ellipsis; }
+.job-steps { display: grid; padding-top: 8px; border-top: 1px solid var(--line); }
+.job-step { position: relative; overflow: hidden; padding-left: 18px; font-size: 12px; line-height: 23px; text-overflow: ellipsis; white-space: nowrap; }
+.job-step::before { content: ""; position: absolute; top: 8px; left: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
+.job-step[data-optional]::before { border: 1.5px solid var(--line-strong); background: var(--raised); }
+.job-step:not(:last-child)::after { content: ""; position: absolute; top: 16px; bottom: -7px; left: 5px; width: 1px; background: var(--line-strong); }
+.job-details { display: grid; gap: 8px; max-width: 860px; }
+.job-details ol { display: grid; }
+.job-details li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.job-details li > div { display: grid; gap: 4px; }
+.job-details h3 { font-size: 13px; overflow-wrap: anywhere; }
+.step-number { color: var(--muted); font-size: 12px; line-height: 20px; text-align: right; font-variant-numeric: tabular-nums; }
