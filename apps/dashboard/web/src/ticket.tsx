@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ISSUE_TYPES, PLANNING_MODES } from '@factory/workflow/model';
+import { ISSUE_TYPES, PLANNING_MODES, inInbox } from '@factory/workflow/model';
 import type { IssueType, PlanningMode } from '@factory/workflow/model';
 import type { TicketView } from '../../server/factory.ts';
 import { familyOf, refinementProblem } from '@factory/workflow/refinement';
@@ -25,6 +25,7 @@ function Ticket({ ticket }: { ticket: TicketView }) {
   const { busy, error, perform } = useAction();
   const [editing, setEditing] = useState(false);
   const [assignees, setAssignees] = useState(ticket.assignees.join(', '));
+  const undecided = inInbox(ticket);
   const change = (action: () => Promise<unknown>) => perform(async () => { await action(); await reload(); });
   const active = runs?.find((run) => run.outcome === 'läuft' && (run.feature.number === ticket.number || run.stories.some((story) => story.number === ticket.number)));
 
@@ -43,7 +44,7 @@ function Ticket({ ticket }: { ticket: TicketView }) {
       ) : (
         <>
           <h1>{plainTitle(ticket.title)}</h1>
-          <div className="fields">
+          {undecided ? <Decision ticket={ticket} busy={busy} change={change} /> : <div className="fields">
             <label>Status
               <select value={ticket.status ?? ''} disabled={busy || ticket.permissions.statuses.length === 0} onChange={(event) => void change(() => api.changeTicket(ticket.number, { kind: 'status', status: event.target.value }))}>
                 {ticket.status === null && <option value="">{t('Ohne Status', 'No status')}</option>}
@@ -60,11 +61,11 @@ function Ticket({ ticket }: { ticket: TicketView }) {
               <label>{t('Zuständig', 'Assignees')}<input value={assignees} placeholder={t('GitHub-Namen', 'GitHub names')} onChange={(event) => setAssignees(event.target.value)} /></label>
               <button type="submit" disabled={busy || assignees === ticket.assignees.join(', ')}>{t('Zuweisen', 'Assign')}</button>
             </form>
-          </div>
-          {ticket.missing.length > 0 && ticket.open && <div className="hint"><strong>{t('Für „Ready“ fehlt noch:', 'Still missing for “Ready”:')}</strong><ul>{ticket.missing.map((text) => <li key={text}>{text}</li>)}</ul></div>}
+          </div>}
+          {ticket.missing.length > 0 && ticket.open && !undecided && <div className="hint"><strong>{t('Für „Ready“ fehlt noch:', 'Still missing for “Ready”:')}</strong><ul>{ticket.missing.map((text) => <li key={text}>{text}</li>)}</ul></div>}
           {ticket.locked && ticket.open && <p className="hint">{ticket.permissions.editContent ? t('Der Inhalt ist gesperrt. Du darfst ihn trotzdem ändern.', 'The content is locked. You may still change it.') : t('Der Inhalt ist gesperrt. Ändern dürfen ihn nur Product Owner und Architecture Lead.', 'The content is locked. Only the product owner and architecture lead may change it.')}</p>}
-          {ticket.type === 'Feature' && <FeaturePanel ticket={ticket} running={active?.id ?? null} />}
-          <Refinement ticket={ticket} running={active !== undefined} />
+          {ticket.type === 'Feature' && !undecided && <FeaturePanel ticket={ticket} running={active?.id ?? null} />}
+          {!undecided && <Refinement ticket={ticket} running={active !== undefined} />}
           <Markdown text={ticket.body || t('_Keine Beschreibung_', '_No description_')} />
           <footer>
             <button type="button" disabled={busy || !ticket.permissions.editContent} onClick={() => { setEditing(true); pin(); }}><Icon name="edit" /> {t('Bearbeiten', 'Edit')}</button>
@@ -79,6 +80,51 @@ function Ticket({ ticket }: { ticket: TicketView }) {
         </>
       )}
     </article>
+  );
+}
+
+/** Ein Ticket der Inbox wird Arbeit im Backlog oder mit Begründung geschlossen. */
+function Decision({ ticket, busy, change }: { ticket: TicketView; busy: boolean; change(action: () => Promise<unknown>): Promise<boolean> }) {
+  const [type, setType] = useState<IssueType | ''>(ticket.type ?? '');
+  const [parent, setParent] = useState('');
+  const [reason, setReason] = useState<string | null>(null);
+  return (
+    <section className="panel" aria-label={t('Entscheidung', 'Decision')}>
+      <h2>{t('In der Inbox: Was wird daraus?', 'In the inbox: what becomes of it?')}</h2>
+      {reason === null ? (
+        <form className="stack" onSubmit={(event) => { event.preventDefault(); void change(() => api.acceptTicket(ticket.number, type, parent && type !== 'Feature' ? Number(parent) : null)); }}>
+          <div className="fields">
+            <label>{t('Typ', 'Type')}
+              <select required value={type} disabled={busy || ticket.type !== null} onChange={(event) => setType(event.target.value as IssueType)}>
+                <option value="" disabled>{t('Typ wählen', 'Choose a type')}</option>
+                {ISSUE_TYPES.map((entry) => <option key={entry}>{entry}</option>)}
+              </select>
+            </label>
+            {type !== '' && type !== 'Feature' && ticket.parent === null && <ParentSelect value={parent} onChange={setParent} />}
+          </div>
+          <footer><button type="submit" className="primary" disabled={busy || !type}>{t('Ins Backlog übernehmen', 'Move to backlog')}</button><button type="button" disabled={busy} onClick={() => setReason('')}>{t('Ablehnen …', 'Reject …')}</button></footer>
+        </form>
+      ) : (
+        <form className="stack" onSubmit={(event) => { event.preventDefault(); void change(() => api.rejectTicket(ticket.number, reason)); }}>
+          <label>{t('Begründung', 'Reason')}<textarea autoFocus required rows={4} maxLength={4000} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+          <p className="small">{t('Die Begründung steht danach als Kommentar am Ticket in GitHub.', 'The reason is then added to the ticket on GitHub as a comment.')}</p>
+          <footer><button type="submit" className="primary" disabled={busy || !reason.trim()}>{t('Mit Begründung ablehnen', 'Reject with reason')}</button><button type="button" disabled={busy} onClick={() => setReason(null)}>{t('Abbrechen', 'Cancel')}</button></footer>
+        </form>
+      )}
+    </section>
+  );
+}
+
+function ParentSelect({ value, onChange }: { value: string; onChange(value: string): void }) {
+  const { overview } = useShared();
+  const features = overview?.tickets.filter((ticket) => ticket.type === 'Feature' && ticket.open) ?? [];
+  return (
+    <label>Feature
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">{t('Ohne Feature', 'No feature')}</option>
+        {features.map((feature) => <option key={feature.number} value={feature.number}>#{feature.number} {feature.title}</option>)}
+      </select>
+    </label>
   );
 }
 
@@ -173,45 +219,39 @@ function ContentForm({ initial, busy, warning, onSave, onCancel }: { initial: { 
 
 /** Dieselben Abschnitte wie die Formulare unter .github/ISSUE_TEMPLATE. */
 const TEMPLATES: Record<IssueType, string> = {
-  Feature: '### Gemeinsamer Nutzen\n\n\n\n### Verknüpfte systems42-Anforderungen\n\n- FR-',
-  'User Story': '### Persona / Rolle\n\n\n\n### User Story\n\nAls \nmöchte ich \ndamit \n\n### Verknüpfte systems42-Anforderungen\n\n- FR-\n\n### Akzeptanzkriterien (Gherkin)\n\nScenario: \n  Given \n  When \n  Then \n\n### Abuse Story 1\n\n\n\n### Abuse Story 2\n\n\n\n### Threat Model\n\n',
+  Feature: '### Gemeinsamer Nutzen\n\n\n\n### Verknüpfte Anforderungen der Spezifikation\n\n- FR-',
+  'User Story': '### Persona / Rolle\n\n\n\n### User Story\n\nAls \nmöchte ich \ndamit \n\n### Verknüpfte Anforderungen der Spezifikation\n\n- FR-\n\n### Akzeptanzkriterien (Gherkin)\n\nScenario: \n  Given \n  When \n  Then \n\n### Abuse Story 1\n\n\n\n### Abuse Story 2\n\n\n\n### Threat Model\n\n',
   Bug: '### Beobachtetes Verhalten\n\n\n\n### Erwartetes Verhalten\n\n\n\n### Reproduktionsschritte\n\n1. ',
   Chore: '### Aufgabe\n\n\n\n### Begründung\n\n',
 };
 
-export function NewTicket({ onClose }: { onClose(): void }) {
-  const { overview, reload } = useShared();
+/** `inbox` beginnt ohne Typ: Was daraus wird, entscheidet sich später. */
+export function NewTicket({ inbox = false, onClose }: { inbox?: boolean; onClose(): void }) {
+  const { reload } = useShared();
   const { busy, error, perform } = useAction();
-  const [type, setType] = useState<IssueType>('User Story');
+  const [type, setType] = useState<IssueType | ''>(inbox ? '' : 'User Story');
   const [title, setTitle] = useState('');
   const [parent, setParent] = useState('');
-  const [body, setBody] = useState(TEMPLATES['User Story']);
-  const features = overview?.tickets.filter((ticket) => ticket.type === 'Feature' && ticket.open) ?? [];
+  const [body, setBody] = useState(inbox ? '' : TEMPLATES['User Story']);
+  const templateOf = (entry: IssueType | '') => (entry ? TEMPLATES[entry] : '');
   return (
     <Dialog title={t('Neues Ticket', 'New ticket')} onClose={onClose}>
       <form className="stack" onSubmit={(event) => {
         event.preventDefault();
         void perform(async () => {
-          await api.createTicket({ type, title, body, parent: type !== 'Feature' && parent ? Number(parent) : null });
+          await api.createTicket({ type: type || null, title, body, parent: type && type !== 'Feature' && parent ? Number(parent) : null });
           await reload();
         }).then((done) => done && onClose());
       }}>
         <div className="fields">
           <label>{t('Typ', 'Type')}
             <select value={type} onChange={(event) => {
-              const next = event.target.value as IssueType;
-              if (body === TEMPLATES[type]) setBody(TEMPLATES[next]);
+              const next = event.target.value as IssueType | '';
+              if (body === templateOf(type)) setBody(templateOf(next));
               setType(next);
-            }}>{ISSUE_TYPES.map((entry) => <option key={entry}>{entry}</option>)}</select>
+            }}><option value="">{t('Noch offen (Inbox)', 'Undecided (inbox)')}</option>{ISSUE_TYPES.map((entry) => <option key={entry}>{entry}</option>)}</select>
           </label>
-          {type !== 'Feature' && (
-            <label>Feature
-              <select value={parent} onChange={(event) => setParent(event.target.value)}>
-                <option value="">{t('Ohne Feature', 'No feature')}</option>
-                {features.map((feature) => <option key={feature.number} value={feature.number}>#{feature.number} {feature.title}</option>)}
-              </select>
-            </label>
-          )}
+          {type !== '' && type !== 'Feature' && <ParentSelect value={parent} onChange={setParent} />}
         </div>
         <label>{t('Titel', 'Title')}<input required value={title} onChange={(event) => setTitle(event.target.value)} /></label>
         <label>{t('Beschreibung', 'Description')}<textarea rows={16} value={body} onChange={(event) => setBody(event.target.value)} /></label>

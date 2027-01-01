@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { inInbox } from '@factory/workflow/model';
 import { applyLanguage, language, t } from './i18n.ts';
 import { SharedProvider, api, useAction, useShared, useSharedState } from './api.ts';
 import { BacklogTree, Board } from './board.tsx';
@@ -9,13 +10,14 @@ import { HarnessPage, HarnessTree, harnessLabel } from './harness.tsx';
 import { ModelsPage } from './models.tsx';
 import { PipelineTree, PipelinesPage } from './pipelines.tsx';
 import { PullRequestList, PullRequestPage, PullRequestTree, pullIcon } from './pull-requests.tsx';
+import { InboxPage } from './inbox.tsx';
 import { QuickOpen } from './quick-open.tsx';
 import { RunList, RunPage, RunTree } from './run.tsx';
 import { toggleScheme, useScheme } from './scheme.ts';
 import { SpecificationPage, SpecificationTree } from './specification.tsx';
 import { TicketPage } from './ticket.tsx';
 import { Icon, IconButton, TYPE_ICON, plainTitle } from './ui.tsx';
-import { Sash, WorkbenchProvider, open, useWorkbench } from './workbench.tsx';
+import { Sash, WorkbenchProvider, areaOf, open, useWorkbench } from './workbench.tsx';
 import type { Area } from './workbench.tsx';
 
 export function App() {
@@ -25,6 +27,7 @@ export function App() {
 
 /** `page` zeigt den Editor, `side` die Seitenleiste. Ohne `side` nutzt der Bereich die ganze Breite. */
 const AREAS: { id: Area; label: string; icon: string; page(id: string | undefined): React.ReactNode; side?: React.ComponentType }[] = [
+  { id: 'inbox', label: 'Inbox', icon: 'inbox', page: () => <InboxPage /> },
   { id: 'backlog', label: 'Backlog', icon: 'project', page: () => <Board />, side: BacklogTree },
   { id: 'spezifikation', label: t('Spezifikation', 'Specification'), icon: 'book', page: (id) => <SpecificationPage id={id ?? null} />, side: SpecificationTree },
   { id: 'laeufe', label: t('Läufe', 'Runs'), icon: 'run-all', page: (id) => (id ? <RunPage key={id} id={id} /> : <RunList />), side: RunTree },
@@ -40,7 +43,7 @@ function Editor() {
   if (area === 'tickets') return <TicketPage number={Number(id)} />;
   if (area === 'modelle') return <ModelsPage />;
   if (area === 'notiz' && id) return <NotePage id={id} />;
-  return (AREAS.find((entry) => entry.id === area) ?? AREAS[0]!).page(id);
+  return AREAS.find((entry) => entry.id === areaOf(path))!.page(id);
 }
 
 function useTabInfo() {
@@ -94,6 +97,7 @@ function Workbench() {
   const [searching, setSearching] = useState(false);
   useOpenDraftedNote();
   const waiting = runs?.filter((run) => run.waiting.length) ?? [];
+  const undecided = overview?.tickets.filter(inInbox).length ?? 0;
   const problems = overview ? overview.notices.length + overview.checkout.problems.length + (overview.runtime.problem ? 1 : 0) : 0;
   const area = AREAS.find((entry) => entry.id === view)!;
   const Side = layout.sideOpen ? area.side : undefined;
@@ -129,7 +133,7 @@ function Workbench() {
       </header>
 
       <nav className="activity" aria-label={t('Hauptbereiche', 'Main areas')}>{AREAS.map((entry) => (
-        <button key={entry.id} type="button" aria-current={view === entry.id ? 'page' : undefined} title={entry.label} onClick={() => show(entry.id)}><Icon name={entry.icon} /><span className="sr">{entry.label}</span>{entry.id === 'laeufe' && waiting.length > 0 && <span className="badge"><span aria-hidden="true">{waiting.length}</span><span className="sr">{t(`, ${waiting.length} offene Rückfragen`, `, ${waiting.length} open questions`)}</span></span>}</button>
+        <button key={entry.id} type="button" aria-current={view === entry.id ? 'page' : undefined} title={entry.label} onClick={() => show(entry.id)}><Icon name={entry.icon} /><span className="sr">{entry.label}</span>{entry.id === 'laeufe' && waiting.length > 0 && <span className="badge"><span aria-hidden="true">{waiting.length}</span><span className="sr">{t(`, ${waiting.length} offene Rückfragen`, `, ${waiting.length} open questions`)}</span></span>}{entry.id === 'inbox' && undecided > 0 && <span className="badge"><span aria-hidden="true">{undecided}</span><span className="sr">{t(`, ${undecided} offen`, `, ${undecided} undecided`)}</span></span>}</button>
       ))}</nav>
 
       {Side && (

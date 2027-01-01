@@ -69,7 +69,7 @@ export async function createDemo(options: { delay: number; sandboxed?: boolean; 
   }
 
   const backlog = new MemoryBacklog();
-  backlog.add({ type: 'Feature', title: '[Feature] Stories suchen und filtern', status: 'Ready', sprint: 'Sprint 1', body: '### Gemeinsamer Nutzen\n\nStories schnell finden.\n\n### Verknüpfte systems42-Anforderungen\n\n- FR-001' });
+  backlog.add({ type: 'Feature', title: '[Feature] Stories suchen und filtern', status: 'Ready', sprint: 'Sprint 1', body: '### Gemeinsamer Nutzen\n\nStories schnell finden.\n\n### Verknüpfte Anforderungen der Spezifikation\n\n- FR-001' });
   backlog.add({ type: 'User Story', title: '[Story] Stories nach Text durchsuchen', status: 'Ready', sprint: 'Sprint 1', parent: 1, body: storyBody('Als entwickelnde Person möchte ich Stories durchsuchen, damit ich sie schnell finde.', `Scenario: Suche findet passende Stories
   Given zwei Stories im Backlog
   When ich nach "run" suche
@@ -86,6 +86,7 @@ Scenario: Suche ohne Treffer
   backlog.add({ type: 'User Story', title: '[Story] Suche speichern', parent: 1, body: '### User Story\n\nAls entwickelnde Person möchte ich eine Suche speichern.' });
   backlog.add({ type: 'Bug', title: 'Lange Titel laufen aus der Karte', status: 'Ready', sprint: 'Sprint 2' });
   backlog.add({ type: 'Chore', title: 'Abhängigkeiten aktualisieren', status: 'Done', open: false });
+  backlog.add({ type: null, status: null, title: 'Soll die Suche auch Kommentare finden?', body: 'Kam im Review auf. FR-001 legt den Umfang der Suche nicht fest.' });
 
   const settings = await Settings.load(null);
   const models = new Models({

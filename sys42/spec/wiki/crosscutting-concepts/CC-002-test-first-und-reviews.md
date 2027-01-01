@@ -34,7 +34,7 @@ Die Linsen sind Verhalten und Schnittstellen, betroffene Aufrufer, Design und Ko
 
 **Integration.** Der finale PR entsteht erst nach den Agenten-Reviews; mindestens eine menschliche Freigabe und erforderliche grüne Checks sind Pflicht. [[CON-002-geschutzte-integration]].
 
-Die Beschreibung folgt der Vorlage unter `.github/PULL_REQUEST_TEMPLATE/`, je eine für Features, Bugs und Chores. Bei Features nennt sie Beschreibung, Schritte zum Nachvollziehen mit den Kriterien im Wortlaut, Screenshots mit Erklärung, kritischste Änderung, technisch noch zu Prüfendes, Annahmen des Agenten und Anpassungen an sys42. Trifft ein Abschnitt nicht zu, sagt er das. Geänderte und entfernte bestehende Kriterien ermittelt die Factory selbst und stellt sie mit vorher und nachher voran.
+Die Beschreibung folgt der Vorlage unter `.github/PULL_REQUEST_TEMPLATE/`, je eine für Features, Bugs und Chores. Bei Features nennt sie Beschreibung, Schritte zum Nachvollziehen mit den Kriterien im Wortlaut, Screenshots mit Erklärung, kritischste Änderung, technisch noch zu Prüfendes, Annahmen des Agenten und Anpassungen an der Spezifikation. Trifft ein Abschnitt nicht zu, sagt er das. Geänderte und entfernte bestehende Kriterien ermittelt die Factory selbst und stellt sie mit vorher und nachher voran.
 
 Der PR nennt außerdem betroffene Tickets und Anforderungen, Abweichungen bzw. fehlgeschlagene Akzeptanztests, Blast Radius, Risk Score und eine knappe Zusammenfassung der Reviews, Tests und offenen nicht blockierenden Findings. Der Risk Score ersetzt weder menschliche Entscheidung noch Security-Gate.
 

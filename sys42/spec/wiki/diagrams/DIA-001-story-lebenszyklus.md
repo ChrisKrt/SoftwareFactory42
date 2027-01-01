@@ -19,6 +19,10 @@ Die belegten Statusübergänge und der separate Obsolete-Fall; weitere zulässig
 
 ```mermaid
 stateDiagram-v2
+    state "Inbox (ohne Status)" as Inbox
+    [*] --> Inbox: Frage, Idee oder Meldung
+    Inbox --> Backlog: Typ wählen und übernehmen
+    Inbox --> [*]: mit Begründung ablehnen
     Backlog --> Ready: Refinement abgeschlossen
     Ready --> Doing: Feature starten
     Doing --> Ready: Arbeit zurückstellen

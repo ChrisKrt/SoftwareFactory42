@@ -10,8 +10,8 @@ What was wrong, what caused it, what is different now? Name the bug and its task
 
 <!-- factory:kriterium
 Exactly one of these:
-- An existing criterion failed: quote it and say where it is (story or sys42 page).
-- No criterion covered the bug: the new Gherkin criterion. It is also in sys42 and has a test that failed before the fix.
+- An existing criterion failed: quote it and say where it is (story or specification page).
+- No criterion covered the bug: the new Gherkin criterion. It is also in the specification and has a test that failed before the fix.
 -->
 
 ## Steps to reproduce by hand
@@ -44,7 +44,7 @@ What did tests and reviews not cover, and how can it be checked?
 What was not in the ticket or the specification and had to be assumed?
 -->
 
-## Changes to sys42
+## Changes to the specification
 
 <!-- factory:sys42
 Pages changed in this pull request, with the reason: missing Gherkin criteria, missing business invariants, terms. Changed or removed existing criteria come first, with before and after. Then what remains open.

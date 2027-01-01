@@ -49,6 +49,15 @@ test('meldet Regelverstöße und ungültige Eingaben verständlich', async () =>
   expect(backlog.tickets.get(2)!.sprint).toBe('Sprint 2');
 });
 
+test('verlangt in der Inbox einen Typ zum Übernehmen und eine Begründung zum Ablehnen', async () => {
+  const post = (action: string, payload: object) => app.inject({ method: 'POST', url: `/api/tickets/7/${action}`, headers, payload });
+  expect((await post('accept', { type: null, parent: null })).json().error).toBe('Wähle einen Typ.');
+  expect((await post('reject', { reason: ' ' })).json().error).toBe('Die Begründung fehlt.');
+  expect(backlog.tickets.get(7)).toMatchObject({ open: true, status: null });
+  expect((await post('accept', { type: 'Chore', parent: null })).statusCode).toBe(200);
+  expect(backlog.tickets.get(7)).toMatchObject({ type: 'Chore', status: 'Backlog' });
+});
+
 test('nimmt beim Start nur einen bekannten Umfang der Planung an', async () => {
   const start = (payload: object) => app.inject({ method: 'POST', url: '/api/features/1/start', headers, payload });
   const wrong = await start({ planning: 'egal' });

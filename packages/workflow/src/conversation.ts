@@ -1,4 +1,4 @@
-import type { IssueType, PullRequestRef } from './model.ts';
+import type { IssueType, TicketRef } from './model.ts';
 import type { DiffLines } from './patch.ts';
 
 export interface Question {
@@ -43,7 +43,7 @@ export type Surface = Record<string, unknown>;
 export interface Answer {
   text: string;
   questions: Question[];
-  /** IDs von systems42-Seiten. */
+  /** IDs von Seiten der Spezifikation. */
   sources: string[];
   changes: TicketChange[];
   rejected: Rejection[];
@@ -80,9 +80,10 @@ export interface ConversationState {
   status: 'antwortet' | 'bereit' | 'beendet';
   messages: ConversationMessage[];
   error: string | null;
-  /** Entwurf oder eingereichte Fassung des Ergebnisses. */
+  /** Entwurf oder abgelegte Fassung des Ergebnisses. */
   note: Note | null;
-  pullRequest: PullRequestRef | null;
+  /** Ticket in der Inbox, das aus der Notiz entstanden ist. */
+  ticket: TicketRef | null;
 }
 
 /** Regelverstoß im Gespräch. Die Meldung geht an die Person. */
@@ -111,11 +112,12 @@ export class Conversation {
     this.#options = options;
     const { id, topic, startedBy, commit, restored } = options;
     if (restored) {
-      this.#state = structuredClone(restored);
+      // Älteren Ständen fehlt `ticket`.
+      this.#state = { ...structuredClone(restored), ticket: restored.ticket ?? null };
       if (restored.status === 'antwortet') Object.assign(this.#state, { status: 'bereit', error: 'Das Dashboard wurde beendet, während die KI gearbeitet hat.' });
       return;
     }
-    this.#state = { id, topic, startedBy, commit, startedAt: new Date().toISOString(), status: 'bereit', messages: [], error: null, note: null, pullRequest: null };
+    this.#state = { id, topic, startedBy, commit, startedAt: new Date().toISOString(), status: 'bereit', messages: [], error: null, note: null, ticket: null };
   }
 
   get state(): ConversationState {
@@ -176,8 +178,8 @@ export class Conversation {
     this.#changed();
   }
 
-  setPullRequest(pullRequest: PullRequestRef): void {
-    this.#state.pullRequest = pullRequest;
+  setTicket(ticket: TicketRef): void {
+    this.#state.ticket = ticket;
     this.#changed();
   }
 

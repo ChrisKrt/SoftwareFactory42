@@ -24,12 +24,16 @@ export interface Backlog {
   list(): Promise<Ticket[]>;
   get(number: number): Promise<Ticket>;
   sprints(): Promise<string[]>;
-  create(input: { type: IssueType; title: string; body: string; parent: number | null }): Promise<Ticket>;
+  /** Ohne Typ landet das Ticket ohne Status in der Inbox, sonst im Backlog. */
+  create(input: { type: IssueType | null; title: string; body: string; parent: number | null }): Promise<Ticket>;
   /** Legt eine Task als Sub-Issue an. Tasks fehlen in `list`, weil sie keine Arbeitspakete sind. */
   createTask(parent: number, title: string): Promise<number>;
   /** Offene Tasks eines Tickets. */
   openTasks(parent: number): Promise<number[]>;
   updateContent(number: number, content: { title: string; body: string }): Promise<void>;
+  setType(number: number, type: IssueType): Promise<void>;
+  setParent(number: number, parent: number): Promise<void>;
+  comment(number: number, body: string): Promise<void>;
   setStatus(number: number, status: Status): Promise<void>;
   setSprint(number: number, sprint: string | null): Promise<void>;
   setAssignees(number: number, logins: string[]): Promise<void>;

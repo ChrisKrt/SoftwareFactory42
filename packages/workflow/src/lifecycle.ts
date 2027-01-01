@@ -1,4 +1,4 @@
-import { LOCK_LABEL, OBSOLETE_LABEL } from './model.ts';
+import { LOCK_LABEL, OBSOLETE_LABEL, inInbox } from './model.ts';
 import type { Status, Ticket } from './model.ts';
 import { readiness } from './story.ts';
 
@@ -35,8 +35,8 @@ const TRANSITIONS: Record<Status, Status[]> = {
 
 /** Erlaubte Statuswechsel von Hand. Features und Stories erreichen `Doing` nur über „Feature starten“. */
 export function allowedStatuses(ticket: Ticket): Status[] {
-  if (!ticket.open) return [];
-  if (ticket.status === null) return ['Backlog'];
+  // Aus der Inbox führt nur Übernehmen oder Ablehnen.
+  if (!ticket.open || ticket.status === null) return [];
   const delegated = ticket.type === 'Feature' || ticket.type === 'User Story';
   return TRANSITIONS[ticket.status].filter((next) => {
     if (next === 'Doing' && delegated && ticket.status === 'Ready') return false;
@@ -48,7 +48,7 @@ export function allowedStatuses(ticket: Ticket): Status[] {
 export function permissionsFor(ticket: Ticket, login: string, roles: RoleAssignment): TicketPermissions {
   return {
     editContent: ticket.open && (!isContentLocked(ticket) || mayEditLockedContent(login, roles)),
-    markObsolete: ticket.open && !ticket.labels.includes(OBSOLETE_LABEL),
+    markObsolete: ticket.open && !inInbox(ticket) && !ticket.labels.includes(OBSOLETE_LABEL),
     statuses: allowedStatuses(ticket),
   };
 }

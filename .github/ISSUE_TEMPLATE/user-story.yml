@@ -9,7 +9,7 @@ body:
 
         Story-Inhalte sind bis `Doing` bearbeitbar. Danach dürfen nur Product Owner oder Architecture Lead sie ändern; eine solche Änderung invalidiert einen laufenden Agenten-Run.
 
-        Verwende die Begriffe aus dem systems42-Domänenbegriffsverzeichnis. Vor Produktcode müssen alle Akzeptanzkriterien durch ausführbare Tests abgedeckt sein.
+        Verwende die Begriffe aus dem Domänenbegriffsverzeichnis der Spezifikation. Vor Produktcode müssen alle Akzeptanzkriterien durch ausführbare Tests abgedeckt sein.
 
   - type: input
     id: persona
@@ -33,12 +33,12 @@ body:
       required: true
 
   - type: textarea
-    id: systems42_refs
+    id: spec_refs
     attributes:
-      label: Verknüpfte systems42-Anforderungen
+      label: Verknüpfte Anforderungen der Spezifikation
       description: IDs oder Links zu relevanten Anforderungen. Wenn keine zutreffen, schreibe warum.
       placeholder: |
-        - REQ-...
+        - FR-...
     validations:
       required: true
 

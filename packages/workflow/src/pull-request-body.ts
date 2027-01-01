@@ -37,7 +37,7 @@ const DE = {
   planning: { 'mit-review': 'mit Plan und Planreview', 'ohne-review': 'mit Plan, Planreview übersprungen', ohne: 'Plan und Planreview übersprungen' },
   status: { bestanden: 'bestanden', fehlgeschlagen: 'fehlgeschlagen', 'nicht ausführbar': 'nicht ausführbar' },
   change: { neu: 'neu', geändert: 'geändert', entfernt: 'entfernt' },
-  noRefs: 'keine Verknüpfung', startedBy: 'Gestartet und verantwortet von', plan: 'Planung',
+  spec: 'Spezifikation', noRefs: 'keine Verknüpfung', startedBy: 'Gestartet und verantwortet von', plan: 'Planung',
   start: 'Anwendung starten', noStart: 'Der Agent nennt keine Schritte zum Starten.', criteria: 'Akzeptanzkriterien im Wortlaut der Stories',
   noVisible: 'Keine sichtbare Änderung.', noReason: 'Der Agent nennt keinen Grund.', noImage: 'Bild fehlt', unknownProblem: 'nicht aufgenommen',
   blast: 'Blast Radius', risk: 'Risk Score', riskNote: 'von 10 (Einschätzung des Agenten, keine Freigabe)',
@@ -53,7 +53,7 @@ const EN: typeof DE = {
   planning: { 'mit-review': 'with plan and plan review', 'ohne-review': 'with plan, plan review skipped', ohne: 'plan and plan review skipped' },
   status: { bestanden: 'passed', fehlgeschlagen: 'failed', 'nicht ausführbar': 'not runnable' },
   change: { neu: 'new', geändert: 'changed', entfernt: 'removed' },
-  noRefs: 'not linked', startedBy: 'Started and owned by', plan: 'Planning',
+  spec: 'Specification', noRefs: 'not linked', startedBy: 'Started and owned by', plan: 'Planning',
   start: 'Start the application', noStart: 'The agent names no steps to start it.', criteria: 'Acceptance criteria, word for word from the stories',
   noVisible: 'No visible change.', noReason: 'The agent gives no reason.', noImage: 'Picture missing', unknownProblem: 'not taken',
   blast: 'Blast radius', risk: 'Risk score', riskNote: 'out of 10 (the agent\'s estimate, not an approval)',
@@ -93,7 +93,7 @@ export function pullRequestBody({ state, result, assignment, template, changedTe
 
 - Feature: #${state.feature.number}
 ${state.stories.map((story) => [`- Story: #${story.number}`, ...story.tasks.map((task) => `  - Task: #${task.number} ${line(task.title)}`)].join('\n')).join('\n')}
-- systems42: ${refs.join(', ') || t.noRefs}
+- ${t.spec}: ${refs.join(', ') || t.noRefs}
 - ${t.startedBy}: ${state.startedBy}
 - ${t.plan}: ${t.planning[state.planning]}`,
 

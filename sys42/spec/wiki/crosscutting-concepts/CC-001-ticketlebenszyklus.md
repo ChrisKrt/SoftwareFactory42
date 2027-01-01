@@ -24,6 +24,8 @@ superseded-by:
 
 Features, User Stories, Bugs und Chores sind dauerhafte GitHub-Issues. Ein Feature gruppiert Stories; Bugs und Chores können unabhängig sein. Ein Chore ändert keine fachliche Logik.
 
+Offene Tickets ohne Project-Status liegen in der **Inbox**: Fragen, Ideen, Meldungen und Ergebnisse von Diskussionen, auch ohne Typ. Die Person macht daraus ein Feature, eine User Story, einen Bug oder ein Chore im `Backlog` oder lehnt sie mit Begründung ab ([[DR-007-inbox-als-tickets-ohne-status]]).
+
 Project-Status: `Backlog`, `Ready`, `Doing`, `In Review`, `Done`. `Ready` verlangt vollständiges Refinement und testbare Kriterien. Ab `Doing` sind Story-Inhalte gesperrt; nur Product Owner und Architecture Lead dürfen sie direkt ändern. Solche Änderungen invalidieren einen laufenden Run. Ein Rücksetzen auf `Ready` hebt die Inhaltssperre nicht auf.
 
 `Obsolete` ist kein eigener Project-Status: Issue schließen, `obsolete` kennzeichnen und bei Bedarf als neue Story kopieren. Änderungen außerhalb des Dashboards werden erkannt und protokolliert; nicht autorisierte Änderungen werden markiert, nicht still zurückgesetzt.

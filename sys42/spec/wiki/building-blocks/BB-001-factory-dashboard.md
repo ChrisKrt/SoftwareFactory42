@@ -23,7 +23,7 @@ superseded-by:
 
 ## Purpose / Responsibility
 
-Das lokale Dashboard bietet die tägliche Oberfläche für Backlog, systems42, Refinement, Dispatch und Run-Status. Der Aufbau folgt VS Code: Navigation links, Dokument in der Mitte, Chat rechts.
+Das lokale Dashboard bietet die tägliche Oberfläche für Inbox, Backlog, Spezifikation, Refinement, Dispatch und Run-Status. Der Aufbau folgt VS Code: Navigation links, Dokument in der Mitte, Chat rechts.
 
 ## Interfaces
 

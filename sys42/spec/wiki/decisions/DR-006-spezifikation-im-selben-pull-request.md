@@ -35,7 +35,7 @@ Beim Umsetzen fallen fehlende Gherkin-Kriterien, Business-Invarianten und Begrif
 
 ## Decision Outcome
 
-Gewählt: **Option 1**, für Features, Bugs und Chores. Die KI schlägt die Änderung vor, die Person gibt den PR frei. Notizen aus Diskussionen gehen weiter über die Inbox.
+Gewählt: **Option 1**, für Features, Bugs und Chores. Die KI schlägt die Änderung vor, die Person gibt den PR frei. Ergebnisse aus Diskussionen werden zuerst Tickets in der Inbox ([[DR-007-inbox-als-tickets-ohne-status]]).
 
 ### Consequences
 

@@ -144,18 +144,24 @@ export class GitHubBacklog implements Backlog {
     return (field?.configuration?.iterations ?? []).map((entry) => plain(entry.title) ?? '').filter(Boolean);
   }
 
-  async #createIssue(input: { type: IssueType | typeof TASK_TYPE; title: string; body: string; parent: number | null }): Promise<RawIssue> {
-    // Fehlt der Issue Type, trägt ein Label den Typ (ISS-003). GitHub würde ihn sonst still verwerfen.
+  /** null: Diesen Issue Type gibt es nicht, ein Label trägt den Typ (ISS-003). GitHub würde ihn sonst still verwerfen. */
+  async #issueType(type: string): Promise<string | null> {
     const types = await this.#api.get<{ name: string }[]>(`${this.#repo}/issue-types`).catch(() => []);
-    const type = types.find((entry) => entry.name.toLowerCase() === input.type.toLowerCase())?.name;
+    return types.find((entry) => entry.name.toLowerCase() === type.toLowerCase())?.name ?? null;
+  }
+
+  async #link(parent: number, id: number): Promise<void> {
+    await this.#api.send('POST', `${this.#repo}/issues/${parent}/sub_issues`, { sub_issue_id: id });
+  }
+
+  async #createIssue(input: { type: IssueType | typeof TASK_TYPE | null; title: string; body: string; parent: number | null }): Promise<RawIssue> {
+    const type = input.type && await this.#issueType(input.type);
     const issue = await this.#api.send<RawIssue>('POST', `${this.#repo}/issues`, {
       title: input.title,
       body: input.body,
-      ...(type ? { type } : { labels: [input.type.toLowerCase()] }),
+      ...(type ? { type } : input.type ? { labels: [input.type.toLowerCase()] } : {}),
     });
-    if (input.parent !== null) {
-      await this.#api.send('POST', `${this.#repo}/issues/${input.parent}/sub_issues`, { sub_issue_id: issue.id });
-    }
+    if (input.parent !== null) await this.#link(input.parent, issue.id);
     return issue;
   }
 
@@ -168,10 +174,31 @@ export class GitHubBacklog implements Backlog {
     return issues.filter((issue) => issue.state === 'open' && isTask(issue)).map((issue) => issue.number);
   }
 
-  async create(input: { type: IssueType; title: string; body: string; parent: number | null }): Promise<Ticket> {
+  async create(input: { type: IssueType | null; title: string; body: string; parent: number | null }): Promise<Ticket> {
     const issue = await this.#createIssue(input);
-    if (this.#config.project.number !== null) await this.setStatus(issue.number, 'Backlog');
-    return { ...this.#ticket(issue, null), type: input.type, parent: input.parent, status: this.#config.project.number === null ? null : 'Backlog' };
+    const status = this.#config.project.number === null || input.type === null ? null : 'Backlog';
+    if (status) await this.setStatus(issue.number, status);
+    else if (this.#config.project.number !== null) await this.#addItem(issue.number);
+    return { ...this.#ticket(issue, null), type: input.type, parent: input.parent, status };
+  }
+
+  async setType(number: number, wanted: IssueType): Promise<void> {
+    const type = await this.#issueType(wanted);
+    if (type) await this.#api.send('PATCH', `${this.#repo}/issues/${number}`, { type });
+    else await this.addLabel(number, wanted.toLowerCase());
+  }
+
+  async setParent(number: number, parent: number): Promise<void> {
+    await this.#link(parent, (await this.#api.get<RawIssue>(`${this.#repo}/issues/${number}`)).id);
+  }
+
+  async comment(number: number, body: string): Promise<void> {
+    await this.#api.send('POST', `${this.#repo}/issues/${number}/comments`, { body });
+  }
+
+  async #addItem(number: number): Promise<number> {
+    const { owner, name } = this.#config.repository;
+    return (await this.#api.send<{ id: number }>('POST', `${this.#project}/items`, { type: 'Issue', owner, repo: name, number })).id;
   }
 
   async updateContent(number: number, content: { title: string; body: string }): Promise<void> {
@@ -181,11 +208,7 @@ export class GitHubBacklog implements Backlog {
   async #setField(number: number, pick: (view: ProjectView) => { field: RawField; value: string | null }): Promise<void> {
     const view = await this.#projectView();
     const { field, value } = pick(view);
-    let item = view.items.get(number)?.id;
-    if (item === undefined) {
-      const { owner, name } = this.#config.repository;
-      item = (await this.#api.send<{ id: number }>('POST', `${this.#project}/items`, { type: 'Issue', owner, repo: name, number })).id;
-    }
+    const item = view.items.get(number)?.id ?? await this.#addItem(number);
     await this.#api.send('PATCH', `${this.#project}/items/${item}`, { fields: [{ id: field.id, value }] });
   }
 

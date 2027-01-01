@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { LENSES, allowedStatuses, applyTests, criteriaOf, isContentLocked, noProgress, permissionsFor, pullRequestGate, readiness, specReferences, testFirstGate, testsGreenGate } from '../src/index.ts';
+import { LENSES, allowedStatuses, applyTests, criteriaOf, inInbox, isContentLocked, noProgress, permissionsFor, pullRequestGate, readiness, specReferences, testFirstGate, testsGreenGate } from '../src/index.ts';
 import type { Criterion, Finding, ReviewRound, TestReport, Ticket } from '../src/index.ts';
 
 const body = (criteria: string) => ['Persona / Rolle', 'User Story', 'Abuse Story 1', 'Abuse Story 2', 'Threat Model']
@@ -23,7 +23,7 @@ describe('Story', () => {
     expect(readiness(ticket({ body: body('_No response_') }))).toEqual(['Kein Akzeptanzkriterium als Gherkin-Szenario']);
   });
 
-  test('findet verknüpfte systems42-IDs', () => {
+  test('findet verknüpfte IDs der Spezifikation', () => {
     expect(specReferences('FR-001, QR-002 und FR-001, nicht REQ-9')).toEqual(['FR-001', 'QR-002']);
   });
 });
@@ -46,6 +46,13 @@ describe('Ticketlebenszyklus', () => {
     expect(allowedStatuses(ticket())).toEqual(['Backlog']);
     expect(allowedStatuses(ticket({ type: 'Bug' }))).toEqual(['Backlog', 'Doing']);
     expect(allowedStatuses(ticket({ status: 'Backlog', body: '' }))).toEqual([]);
+  });
+
+  test('hält offene Tickets ohne Status in der Inbox, bis die Person entscheidet', () => {
+    expect(inInbox(ticket({ status: null }))).toBe(true);
+    expect(inInbox(ticket({ status: null, open: false }))).toBe(false);
+    expect(inInbox(ticket({ status: 'Backlog' }))).toBe(false);
+    expect(permissionsFor(ticket({ status: null }), 'Erik', roles)).toEqual({ editContent: true, markObsolete: false, statuses: [] });
   });
 });
 

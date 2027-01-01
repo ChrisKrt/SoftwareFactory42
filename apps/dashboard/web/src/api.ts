@@ -1,6 +1,6 @@
 import { createContext, use, useCallback, useEffect, useRef, useState } from 'react';
 import type { AGUIEvent } from '@ag-ui/core';
-import type { ConversationState, HumanAnswer, Language, Note, PlanningMode, PullRequestRef, RunState, Ticket } from '@factory/workflow';
+import type { ConversationState, HumanAnswer, Language, Note, PlanningMode, RunState, Ticket, TicketRef } from '@factory/workflow';
 import type { Overview } from '../../server/factory.ts';
 import type { Harness } from '../../server/harness.ts';
 import type { CommitDetail, History } from '../../server/history.ts';
@@ -73,8 +73,10 @@ export const api = {
   saveProvider: (provider: ProviderInput) => request<object>('POST', '/providers', provider),
   discoverModels: (provider: ProviderInput) => request<string[]>('POST', '/providers/models', provider),
   removeProvider: (id: string) => request<object>('DELETE', `/providers/${id}`),
-  createTicket: (ticket: { type: string; title: string; body: string; parent: number | null }) => request<Ticket>('POST', '/tickets', ticket),
+  createTicket: (ticket: { type: string | null; title: string; body: string; parent: number | null }) => request<Ticket>('POST', '/tickets', ticket),
   changeTicket: (number: number, change: TicketChange) => request<object>('PATCH', `/tickets/${number}`, change),
+  acceptTicket: (number: number, type: string, parent: number | null) => request<object>('POST', `/tickets/${number}/accept`, { type, parent }),
+  rejectTicket: (number: number, reason: string) => request<object>('POST', `/tickets/${number}/reject`, { reason }),
   obsolete: (number: number, copy: boolean) => request<{ replacement: Ticket | null }>('POST', `/tickets/${number}/obsolete`, { copy }),
   startFeature: (number: number, planning: PlanningMode) => request<RunState>('POST', `/features/${number}/start`, { planning }),
   completeFeature: (number: number) => request<{ closed: number[]; remaining: number[] }>('POST', `/features/${number}/complete`),
@@ -82,7 +84,7 @@ export const api = {
   cancelRun: (id: string) => request<object>('POST', `/runs/${id}/cancel`),
   answer: (run: string, id: string, answer: HumanAnswer) => request<object>('POST', `/runs/${run}/answers/${id}`, answer),
   conversationAction: (id: string, action: 'retry' | 'stop' | 'end' | 'note') => request<object>('POST', `/conversations/${id}/${action}`),
-  submitNote: (id: string, note: Note) => request<PullRequestRef>('POST', `/conversations/${id}/pull-request`, note),
+  submitNote: (id: string, note: Note) => request<TicketRef>('POST', `/conversations/${id}/ticket`, note),
   pullRequests: () => request<PullSummary[]>('GET', '/pull-requests'),
   pullRequestDetail: (number: number) => request<PullDetail>('GET', `/pull-requests/${number}`),
   reviewPullRequest: (number: number, review: ReviewInput) => request<object>('POST', `/pull-requests/${number}/reviews`, review),

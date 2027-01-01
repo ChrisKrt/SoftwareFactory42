@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { FeatureRun, LOCK_LABEL, OBSOLETE_LABEL, isContentLocked, mayEditLockedContent, permissionsFor, readiness, templatePath, templateProblems } from '@factory/workflow';
+import { FeatureRun, LOCK_LABEL, OBSOLETE_LABEL, inInbox, isContentLocked, mayEditLockedContent, permissionsFor, readiness, templatePath, templateProblems } from '@factory/workflow';
 import type { AgentRuntime, HumanAnswer, IssueType, Language, PlanningMode, RunState, Status, Ticket, TicketPermissions } from '@factory/workflow';
 import type { Backlog, PullRequestStatus } from './backlog.ts';
 import type { FactoryConfig } from './config.ts';
@@ -138,12 +138,41 @@ export class Factory {
     return ticket;
   }
 
-  async createTicket(input: { type: IssueType; title: string; body: string; parent: number | null }): Promise<Ticket> {
-    if (input.parent !== null) {
-      if (input.type === 'Feature') throw new RuleError('Ein Feature kann keinem Feature zugeordnet werden.');
-      if ((await this.#ticket(input.parent)).type !== 'Feature') throw new RuleError(`#${input.parent} ist kein Feature.`);
-    }
+  async createTicket(input: { type: IssueType | null; title: string; body: string; parent: number | null }): Promise<Ticket> {
+    await this.#checkParent(input.type, input.parent);
     return this.#options.backlog.create(input);
+  }
+
+  async #checkParent(type: IssueType | null, parent: number | null): Promise<void> {
+    if (parent === null) return;
+    if (type === null) throw new RuleError('Ein Ticket in der Inbox gehört noch zu keinem Feature.');
+    if (type === 'Feature') throw new RuleError('Ein Feature kann keinem Feature zugeordnet werden.');
+    if ((await this.#ticket(parent)).type !== 'Feature') throw new RuleError(`#${parent} ist kein Feature.`);
+  }
+
+  async #inboxTicket(number: number): Promise<Ticket> {
+    const ticket = await this.#ticket(number);
+    if (!inInbox(ticket)) throw new RuleError(`#${number} liegt nicht in der Inbox.`);
+    return ticket;
+  }
+
+  /** Macht aus einem Ticket der Inbox ein Arbeitspaket im Backlog. */
+  async acceptTicket(number: number, type: IssueType, parent: number | null): Promise<void> {
+    const { backlog } = this.#options;
+    const ticket = await this.#inboxTicket(number);
+    if (ticket.type !== null && ticket.type !== type) throw new RuleError(`#${number} hat schon den Typ „${ticket.type}“.`);
+    await this.#checkParent(type, parent);
+    if (ticket.type === null) await backlog.setType(number, type);
+    if (parent !== null && ticket.parent === null) await backlog.setParent(number, parent);
+    // Zuletzt: Scheitert ein Schritt davor, bleibt das Ticket in der Inbox und lässt sich erneut übernehmen.
+    await backlog.setStatus(number, 'Backlog');
+  }
+
+  async rejectTicket(number: number, reason: string): Promise<void> {
+    const { backlog } = this.#options;
+    await this.#inboxTicket(number);
+    await backlog.comment(number, `${this.language === 'en' ? '**Rejected.**' : '**Abgelehnt.**'} ${reason}`);
+    await backlog.close(number, 'not_planned');
   }
 
   async changeStatus(number: number, status: Status): Promise<void> {

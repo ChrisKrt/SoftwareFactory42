@@ -22,7 +22,7 @@ uses: ["[[RES-001-team-und-werkzeuge]]"]
 
 # Erstes Inkrement Factory Dashboard
 
-**Liefergegenstand.** Eigenständiges Dashboard für die Factory selbst und genau ein GitHub Project: Backlog bearbeiten, systems42 nutzen, Features lokal ausführen und Ergebnisse verfolgen. Claude ist über beide Anbindungen aus [[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]] nutzbar. „An Cloud delegieren“ aus [[FR-003-feature-delegieren]] gehört nicht zu diesem Inkrement.
+**Liefergegenstand.** Eigenständiges Dashboard für die Factory selbst und genau ein GitHub Project: Backlog bearbeiten, Spezifikation nutzen, Features lokal ausführen und Ergebnisse verfolgen. Claude ist über beide Anbindungen aus [[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]] nutzbar. „An Cloud delegieren“ aus [[FR-003-feature-delegieren]] gehört nicht zu diesem Inkrement.
 
 **Voraussetzungen.** [[ISS-005-machbarkeit-der-lokalen-runtime]] ist das harte Go/No-go für den lokalen Weg. [[ISS-003-github-konfiguration]] und [[ISS-002-cra-anwendbarkeit]] sind zu prüfen. [[ISS-001-machbarkeit-der-github-runtime]] blockiert nur die spätere Cloud-Delegation, nicht dieses Inkrement.
 

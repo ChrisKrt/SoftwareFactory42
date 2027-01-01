@@ -14,6 +14,7 @@ export function QuickOpen({ onClose }: { onClose(): void }) {
   useEffect(() => { if (!dialog.current!.open) dialog.current!.showModal(); }, []);
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const entries = [
+    { path: 'inbox', icon: 'inbox', label: 'Inbox', detail: t('Offene Entscheidungen', 'Undecided tickets') },
     { path: 'backlog', icon: 'project', label: 'Board', detail: 'Backlog' },
     ...(overview?.tickets ?? []).map((ticket) => ({ path: `tickets/${ticket.number}`, icon: TYPE_ICON[ticket.type ?? ''] ?? 'issues', label: `#${ticket.number} ${plainTitle(ticket.title)}`, detail: ticket.type ?? 'Ticket' })),
     ...(pulls ?? []).map((pull) => ({ path: `pull-requests/${pull.number}`, icon: pullIcon(pull), label: `PR #${pull.number} ${pull.title}`, detail: 'Pull Request' })),

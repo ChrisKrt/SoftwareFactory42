@@ -3,7 +3,7 @@ import type { DiffLines } from '@factory/workflow/patch';
 import type { ContextInput } from '../../server/conversations.ts';
 
 /** Hauptbereiche in der Aktivitätsleiste, zugleich erster Teil des Pfads. Ein neuer Bereich braucht hier den Namen und in app.tsx einen Eintrag in AREAS. */
-const AREAS = ['backlog', 'spezifikation', 'laeufe', 'pull-requests', 'git', 'pipelines', 'harness'] as const;
+const AREAS = ['inbox', 'backlog', 'spezifikation', 'laeufe', 'pull-requests', 'git', 'pipelines', 'harness'] as const;
 export type Area = (typeof AREAS)[number];
 /** `vorschau` wird vom nächsten geöffneten Dokument ersetzt, wie in VS Code. */
 export interface Tab { path: string; vorschau: boolean }

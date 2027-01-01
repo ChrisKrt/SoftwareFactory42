@@ -34,7 +34,7 @@ Beim Start wählt die Person den Umfang der Planung: Plan und Planreview, nur Pl
 
 Beim Start wählt die Person auch das Modell. Es gilt für alle Phasen des Runs, unabhängig vom Modell des Chats.
 
-Der Start setzt Parent und startbereite Child-Stories auf `Doing` und ist der handelnden Person zugeordnet. Übergeben werden Issue-IDs, verknüpfte systems42-Pfade, Repository-Instructions/Skills und der geprüfte `main`-Commit. Agenten lesen die Quellen selbst und nutzen nur, was das Repository vorgibt. Ein benötigtes, nicht verfügbares Tool führt zu einem sichtbaren Abbruch.
+Der Start setzt Parent und startbereite Child-Stories auf `Doing` und ist der handelnden Person zugeordnet. Übergeben werden Issue-IDs, verknüpfte Seiten der Spezifikation, Repository-Instructions/Skills und der geprüfte `main`-Commit. Agenten lesen die Quellen selbst und nutzen nur, was das Repository vorgibt. Ein benötigtes, nicht verfügbares Tool führt zu einem sichtbaren Abbruch.
 
 ## Hierarchy
 
