@@ -27,8 +27,8 @@ body:
   - type: textarea
     id: verification
     attributes:
-      label: Automatisierte Verifikation / Akzeptanzkriterien
-      description: Beschreibe ausführbare Checks und erwartete Ergebnisse. Kriterien müssen vor der Umsetzung automatisiert testbar sein.
+      label: Automatisierte Verifikation
+      description: Beschreibe ausführbare Checks und erwartete Ergebnisse. Akzeptanzkriterien gibt es nur an User Stories.
       placeholder: |
         - Check/Command:
         - Erwartetes Ergebnis:

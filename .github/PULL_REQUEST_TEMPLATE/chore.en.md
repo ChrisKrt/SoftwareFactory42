@@ -33,7 +33,7 @@ What was not in the ticket or the specification and had to be assumed?
 ## Changes to the specification
 
 <!-- factory:sys42
-Pages changed in this pull request, with the reason: missing Gherkin criteria, missing business invariants, terms. Changed or removed existing criteria come first, with before and after. Then what remains open.
+Pages changed in this pull request, with the reason: missing quality scenarios, missing business invariants, terms. Changed or removed existing scenarios come first, with before and after. Then what remains open.
 -->
 
 ## Evidence

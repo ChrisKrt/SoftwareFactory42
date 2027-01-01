@@ -6,18 +6,18 @@
 What was wrong, what caused it, what is different now? Name the bug and its tasks by number.
 -->
 
-## Acceptance criterion
+## Violated requirement and criterion
 
 <!-- factory:kriterium
-Exactly one of these:
-- An existing criterion failed: quote it and say where it is (story or specification page).
-- No criterion covered the bug: the new Gherkin criterion. It is also in the specification and has a test that failed before the fix.
+The violated user story (#number), quality requirement (QR-…) or both. Then exactly one of these:
+- An existing criterion failed: quote it.
+- No criterion covered the bug: the new one. It is in the user story as an acceptance criterion or on the QR-* page as a quality scenario, and has a test that failed before the fix.
 -->
 
 ## Steps to reproduce by hand
 
 <!-- factory:schritte
-How do you start the application, how did the bug show before, and how can you tell it is fixed? Use the wording of the acceptance criterion.
+How do you start the application, how did the bug show before, and how can you tell it is fixed? Use the wording of the criterion.
 -->
 
 ## Screenshots
@@ -47,7 +47,7 @@ What was not in the ticket or the specification and had to be assumed?
 ## Changes to the specification
 
 <!-- factory:sys42
-Pages changed in this pull request, with the reason: missing Gherkin criteria, missing business invariants, terms. Changed or removed existing criteria come first, with before and after. Then what remains open.
+Pages changed in this pull request, with the reason: missing quality scenarios, missing business invariants, terms. Changed or removed existing scenarios come first, with before and after. Then what remains open.
 -->
 
 ## Evidence

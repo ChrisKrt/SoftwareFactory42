@@ -1,6 +1,7 @@
 import { LOCK_LABEL, OBSOLETE_LABEL, inInbox } from './model.ts';
 import type { Status, Ticket } from './model.ts';
-import { readiness } from './story.ts';
+import { missingFor } from './story.ts';
+import type { Violable } from './story.ts';
 
 export interface RoleAssignment {
   productOwners: string[];
@@ -34,21 +35,21 @@ const TRANSITIONS: Record<Status, Status[]> = {
 };
 
 /** Erlaubte Statuswechsel von Hand. Features und Stories erreichen `Doing` nur über „Feature starten“. */
-export function allowedStatuses(ticket: Ticket): Status[] {
+export function allowedStatuses(ticket: Ticket, violable: Violable): Status[] {
   // Aus der Inbox führt nur Übernehmen oder Ablehnen.
   if (!ticket.open || ticket.status === null) return [];
   const delegated = ticket.type === 'Feature' || ticket.type === 'User Story';
   return TRANSITIONS[ticket.status].filter((next) => {
     if (next === 'Doing' && delegated && ticket.status === 'Ready') return false;
-    if (next === 'Ready' && ticket.type === 'User Story') return readiness(ticket).length === 0;
+    if (next === 'Ready' && ticket.status === 'Backlog') return missingFor(ticket, violable).length === 0;
     return true;
   });
 }
 
-export function permissionsFor(ticket: Ticket, login: string, roles: RoleAssignment): TicketPermissions {
+export function permissionsFor(ticket: Ticket, login: string, roles: RoleAssignment, violable: Violable): TicketPermissions {
   return {
     editContent: ticket.open && (!isContentLocked(ticket) || mayEditLockedContent(login, roles)),
     markObsolete: ticket.open && !inInbox(ticket) && !ticket.labels.includes(OBSOLETE_LABEL),
-    statuses: allowedStatuses(ticket),
+    statuses: allowedStatuses(ticket, violable),
   };
 }

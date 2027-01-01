@@ -35,10 +35,11 @@ Beim Umsetzen fallen fehlende Gherkin-Kriterien, Business-Invarianten und Begrif
 
 ## Decision Outcome
 
-Gewählt: **Option 1**, für Features, Bugs und Chores. Die KI schlägt die Änderung vor, die Person gibt den PR frei. Ergebnisse aus Diskussionen werden zuerst Tickets in der Inbox ([[DR-007-inbox-als-tickets-ohne-status]]).
+Gewählt: **Option 1**, für Features, Bugs und Chores. Ausgenommen sind Akzeptanzkriterien: Sie stehen nur in User Stories auf GitHub ([[DR-002-aufteilung-zwischen-spezifikation-und-github]]). Die KI schlägt die Änderung vor, die Person gibt den PR frei. Ergebnisse aus Diskussionen werden zuerst Tickets in der Inbox ([[DR-007-inbox-als-tickets-ohne-status]]).
 
 ### Consequences
 
 - Good: Code, Test und Spezifikation kommen gemeinsam auf `main`.
 - Good: Die Reihenfolge ist eindeutig: erst das Kriterium, dann der Test, dann der Code.
-- Bad: Ein Agent könnte ein Kriterium an seinen Code anpassen. Deshalb vergleicht die Factory die Seiten selbst und stellt geänderte und entfernte Kriterien im PR voran.
+- Bad: Neue Akzeptanzkriterien trägt die Person in der Story nach, sie liegen nicht im PR.
+- Bad: Ein Agent könnte ein Qualitätsszenario an seinen Code anpassen. Deshalb vergleicht die Factory die Seiten selbst und stellt geänderte und entfernte Szenarien im PR voran.

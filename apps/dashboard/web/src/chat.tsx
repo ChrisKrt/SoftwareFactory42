@@ -233,7 +233,7 @@ function Scope({ ticket, active }: { ticket: number; active: boolean }) {
     <section className="scope" aria-label={t('Tickets im Refinement', 'Tickets in this refinement')}>
       <p>{active ? t('Diese Tickets darf die KI ändern. Den Status änderst nur du.', 'The AI may change these tickets. Only you change their status.') : t('Tickets dieses Refinements', 'Tickets of this refinement')}</p>
       <ul>{entries.map((entry) => (
-        <li key={entry.number}><a href={`#/tickets/${entry.number}`}>#{entry.number} {plainTitle(entry.title)}</a>{entry.type === 'User Story' && <span className="small">{entry.missing.length ? t(`Für „Ready“ fehlen ${entry.missing.length} Angaben`, `${entry.missing.length} details missing for “Ready”`) : t('Vollständig für „Ready“', 'Complete for “Ready”')}</span>}</li>
+        <li key={entry.number}><a href={`#/tickets/${entry.number}`}>#{entry.number} {plainTitle(entry.title)}</a>{(entry.type === 'User Story' || entry.type === 'Bug') && <span className="small">{entry.missing.length ? t(`Für „Ready“ fehlen ${entry.missing.length} Angaben`, `${entry.missing.length} details missing for “Ready”`) : t('Vollständig für „Ready“', 'Complete for “Ready”')}</span>}</li>
       ))}</ul>
     </section>
   );

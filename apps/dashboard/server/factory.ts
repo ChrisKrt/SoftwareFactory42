@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { FeatureRun, LOCK_LABEL, OBSOLETE_LABEL, inInbox, isContentLocked, mayEditLockedContent, permissionsFor, readiness, templatePath, templateProblems } from '@factory/workflow';
-import type { AgentRuntime, HumanAnswer, IssueType, Language, PlanningMode, RunState, Status, Ticket, TicketPermissions } from '@factory/workflow';
+import { FeatureRun, LOCK_LABEL, OBSOLETE_LABEL, inInbox, isContentLocked, mayEditLockedContent, missingFor, permissionsFor, readiness, templatePath, templateProblems } from '@factory/workflow';
+import type { AgentRuntime, HumanAnswer, IssueType, Language, PlanningMode, RunState, Status, Ticket, TicketPermissions, Violable } from '@factory/workflow';
 import type { Backlog, PullRequestStatus } from './backlog.ts';
 import type { FactoryConfig } from './config.ts';
 import { GitWorkspace, checkoutState, slug } from './git.ts';
@@ -11,13 +11,14 @@ import type { Submitter } from './github.ts';
 import type { Models } from './models.ts';
 import { RuleError } from './rule-error.ts';
 import type { Settings } from './settings.ts';
+import { qualityIds } from './spec.ts';
 
 export { RuleError };
 
 export interface TicketView extends Ticket {
   permissions: TicketPermissions;
   locked: boolean;
-  /** Was bis `Ready` fehlt, nur bei User Stories. */
+  /** Was bis `Ready` fehlt, nur bei User Stories und Bugs. */
   missing: string[];
 }
 
@@ -91,6 +92,7 @@ export class Factory {
     const [login, tickets, sprints, notices, checkout, problem = null] = await Promise.all([
       backlog.login(), backlog.list(), backlog.sprints(), backlog.notices(), checkoutState(root), this.#runtimeProblem(runtime, false),
     ]);
+    const violable = await this.#violable(tickets);
     return {
       login,
       repository: `${config.repository.owner}/${config.repository.name}`,
@@ -105,9 +107,9 @@ export class Factory {
       planning: config.planning,
       tickets: tickets.map((ticket) => ({
         ...ticket,
-        permissions: permissionsFor(ticket, login, config.roles),
+        permissions: permissionsFor(ticket, login, config.roles, violable),
         locked: isContentLocked(ticket),
-        missing: ticket.type === 'User Story' ? readiness(ticket) : [],
+        missing: missingFor(ticket, violable),
       })),
     };
   }
@@ -133,9 +135,19 @@ export class Factory {
   // Backlog
 
   async #ticket(number: number): Promise<Ticket> {
-    const ticket = (await this.#options.backlog.list()).find((entry) => entry.number === number);
+    return (await this.#ticketWithRules(number)).ticket;
+  }
+
+  async #ticketWithRules(number: number): Promise<{ ticket: Ticket; violable: Violable }> {
+    const tickets = await this.#options.backlog.list();
+    const ticket = tickets.find((entry) => entry.number === number);
     if (!ticket) throw new RuleError(`Ticket #${number} gibt es nicht.`);
-    return ticket;
+    return { ticket, violable: await this.#violable(tickets) };
+  }
+
+  /** Was ein Bug verletzen kann: alle User Stories, auch erledigte, und die Qualitätsanforderungen im Checkout. */
+  async #violable(tickets: readonly Ticket[]): Promise<Violable> {
+    return { stories: new Set(tickets.filter((entry) => entry.type === 'User Story').map((entry) => entry.number)), qualities: await qualityIds(this.#options.root) };
   }
 
   async createTicket(input: { type: IssueType | null; title: string; body: string; parent: number | null }): Promise<Ticket> {
@@ -177,8 +189,8 @@ export class Factory {
 
   async changeStatus(number: number, status: Status): Promise<void> {
     const { backlog, config } = this.#options;
-    const ticket = await this.#ticket(number);
-    if (!permissionsFor(ticket, await backlog.login(), config.roles).statuses.includes(status)) {
+    const { ticket, violable } = await this.#ticketWithRules(number);
+    if (!permissionsFor(ticket, await backlog.login(), config.roles, violable).statuses.includes(status)) {
       throw new RuleError(`#${number} kann nicht von „${ticket.status ?? 'ohne Status'}“ auf „${status}“ wechseln.`);
     }
     if (this.#activeFor(number)) throw new RuleError(`Zu #${number} läuft ein Run. Brich ihn zuerst ab.`);
@@ -195,9 +207,9 @@ export class Factory {
 
   async editContent(number: number, content: { title: string; body: string }): Promise<void> {
     const { backlog, config } = this.#options;
-    const ticket = await this.#ticket(number);
+    const { ticket, violable } = await this.#ticketWithRules(number);
     const login = await backlog.login();
-    if (!permissionsFor(ticket, login, config.roles).editContent) {
+    if (!permissionsFor(ticket, login, config.roles, violable).editContent) {
       throw new RuleError('Der Inhalt ist gesperrt. Nur Product Owner und Architecture Lead dürfen ihn ändern.');
     }
     if (contentOf(ticket) === contentOf(content)) return;

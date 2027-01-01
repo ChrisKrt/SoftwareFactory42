@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Nach dem Erstellen: Issue Type auf `Bug` setzen und dem Factory-Project hinzufügen.
-        Verwende Begriffe aus dem Domänenbegriffsverzeichnis der Spezifikation. Akzeptanzkriterien müssen vor Produktcode automatisiert testbar sein.
+        Verwende Begriffe aus dem Domänenbegriffsverzeichnis der Spezifikation. Das Kriterium muss vor Produktcode automatisiert testbar sein.
 
   - type: textarea
     id: observed
@@ -21,6 +21,17 @@ body:
     attributes:
       label: Erwartetes Verhalten
       description: Was hätte stattdessen passieren sollen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: violated
+    attributes:
+      label: "Verletzt: User Story oder Qualitätsanforderung"
+      description: Die User Story (#Nummer), wenn sich die Anwendung anders verhält als vereinbart. Die Qualitätsanforderung (QR-…), wenn es um Sicherheit, Tempo, Bedienbarkeit oder Ähnliches geht. Beides ist möglich, ein Feature genügt nicht. Noch unklar? Schreibe „unklar“, geklärt wird es vor `Ready`.
+      placeholder: |
+        - #48
+        - QR-001
     validations:
       required: true
 
@@ -47,8 +58,8 @@ body:
   - type: textarea
     id: acceptance_criteria
     attributes:
-      label: Fix-Akzeptanzkriterien
-      description: Formuliere überprüfbare Kriterien, einschließlich einer Regressionserwartung.
+      label: Fehlgeschlagenes oder neues Kriterium
+      description: Schlug ein bestehendes Kriterium fehl, nenne es im Wortlaut. Sonst formuliere das neue, das die verletzte User Story als Akzeptanzkriterium oder die Qualitätsanforderung als messbares Szenario bekommt.
       placeholder: |
         Scenario: ...
           Given ...
@@ -60,7 +71,7 @@ body:
   - type: textarea
     id: spec_refs
     attributes:
-      label: Verknüpfte Anforderungen der Spezifikation (optional)
+      label: Weitere Anforderungen der Spezifikation (optional)
       description: IDs oder Links zu relevanten Anforderungen.
     validations:
       required: false

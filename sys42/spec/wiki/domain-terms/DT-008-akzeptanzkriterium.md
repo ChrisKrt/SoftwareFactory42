@@ -4,7 +4,7 @@ type: domain-term
 title: Akzeptanzkriterium
 status: draft
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 sources: ["[[SRC-001-software-factory-konzept]]"]
 related: []
 tags: [domain-term]
@@ -18,5 +18,7 @@ stereotype:
 # Akzeptanzkriterium
 
 **Definition.** Eine überprüfbare Bedingung, die erwartetes Verhalten einer [[DT-007-user-story]] beschreibt.
+
+Akzeptanzkriterien stehen nur in User Stories. Das neue Kriterium eines [[DT-011-bug|Bugs]] gehört zur verletzten Story. Qualitätsanforderungen (`QR-*`) haben stattdessen messbare Qualitätsszenarien.
 
 Jedes Kriterium ist vor dem ersten Produktcode einem ausführbaren automatisierten Test zuzuordnen.

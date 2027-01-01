@@ -24,7 +24,9 @@ superseded-by:
 
 **Test-first.** Vor dem ersten Produktcode ist jedes Story-Akzeptanzkriterium einem ausführbaren automatisierten Test zugeordnet und dieser ausgeführt. Fachlich erwartetes Fail ist erlaubt; technische Ausführbarkeit ist Pflicht. Vor PR-Abschluss müssen erforderliche Tests bestehen.
 
-**Kriterium vor Test vor Code.** Fehlt den verknüpften Seiten ein Gherkin-Kriterium, eine Business-Invariante oder ein Begriff, ergänzt der Implementierungsagent sie zuerst, schreibt dann den Test und danach den Code. Alles liegt im selben PR. Ein bestehendes Kriterium ändert er nur, wenn Ticket oder Person es verlangen. Ein Bug braucht ein neues Kriterium, außer ein bestehendes schlug fehl.
+**Kriterium vor Test vor Code.** Akzeptanzkriterien stehen nur in User Stories, nie auf Feature-Seiten der Spezifikation. Fehlt einer Story ein Kriterium, legt der Implementierungsagent es der Person vor. Stimmt sie zu, gilt es im Run, und sie trägt es in der Story nach. Fehlt der Spezifikation ein Qualitätsszenario, eine Business-Invariante oder ein Begriff, ergänzt der Agent sie zuerst, schreibt dann den Test und danach den Code. Alles liegt im selben PR. Bestehendes ändert er nur, wenn Ticket oder Person es verlangen.
+
+**Bugs.** Jeder Bug verletzt eine User Story, eine Qualitätsanforderung (`QR-*`) oder beides und verweist darauf. Schlug kein bestehendes Kriterium fehl, kommt ein neues hinzu: ein Akzeptanzkriterium an der Story oder ein messbares Qualitätsszenario auf der Seite `QR-*`. Passt nichts, entscheidet die Person, ob eine Story oder Qualitätsanforderung fehlt.
 
 **Review.** Pro codeverändernder Feature-, Bug- oder Chore-Änderung laufen je Runde zwölf read-only Review-Agenten gegen denselben Branch-Stand: elf parallel, Security/Trust zuletzt. Findings werden zugeordnet, nur der Implementierungsagent behebt sie; anschließend beginnt eine vollständige neue Runde. Es gibt keine feste Rundengrenze. Bei Stagnation oder Tool-Fehler erfolgt ein Handoff. Security-Blocker verhindern den finalen PR. Reine Dokumentations- und Metadatenänderungen erhalten passende Prüfungen.
 
@@ -34,7 +36,7 @@ Die Linsen sind Verhalten und Schnittstellen, betroffene Aufrufer, Design und Ko
 
 **Integration.** Der finale PR entsteht erst nach den Agenten-Reviews; mindestens eine menschliche Freigabe und erforderliche grüne Checks sind Pflicht. [[CON-002-geschutzte-integration]].
 
-Die Beschreibung folgt der Vorlage unter `.github/PULL_REQUEST_TEMPLATE/`, je eine für Features, Bugs und Chores. Bei Features nennt sie Beschreibung, Schritte zum Nachvollziehen mit den Kriterien im Wortlaut, Screenshots mit Erklärung, kritischste Änderung, technisch noch zu Prüfendes, Annahmen des Agenten und Anpassungen an der Spezifikation. Trifft ein Abschnitt nicht zu, sagt er das. Geänderte und entfernte bestehende Kriterien ermittelt die Factory selbst und stellt sie mit vorher und nachher voran.
+Die Beschreibung folgt der Vorlage unter `.github/PULL_REQUEST_TEMPLATE/`, je eine für Features, Bugs und Chores. Bei Features nennt sie Beschreibung, Schritte zum Nachvollziehen mit den Kriterien im Wortlaut, Screenshots mit Erklärung, kritischste Änderung, technisch noch zu Prüfendes, Annahmen des Agenten und Anpassungen an der Spezifikation. Trifft ein Abschnitt nicht zu, sagt er das. Geänderte und entfernte bestehende Qualitätsszenarien ermittelt die Factory selbst und stellt sie mit vorher und nachher voran.
 
 Der PR nennt außerdem betroffene Tickets und Anforderungen, Abweichungen bzw. fehlgeschlagene Akzeptanztests, Blast Radius, Risk Score und eine knappe Zusammenfassung der Reviews, Tests und offenen nicht blockierenden Findings. Der Risk Score ersetzt weder menschliche Entscheidung noch Security-Gate.
 

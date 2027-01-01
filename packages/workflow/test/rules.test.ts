@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { LENSES, allowedStatuses, applyTests, criteriaOf, inInbox, isContentLocked, noProgress, permissionsFor, pullRequestGate, readiness, specReferences, testFirstGate, testsGreenGate } from '../src/index.ts';
+import { LENSES, allowedStatuses, applyTests, criteriaOf, inInbox, isContentLocked, missingFor, noProgress, permissionsFor, pullRequestGate, readiness, specReferences, testFirstGate, testsGreenGate } from '../src/index.ts';
 import type { Criterion, Finding, ReviewRound, TestReport, Ticket } from '../src/index.ts';
 
 const body = (criteria: string) => ['Persona / Rolle', 'User Story', 'Abuse Story 1', 'Abuse Story 2', 'Threat Model']
@@ -8,6 +8,7 @@ const complete = body('Scenario: A\n  When x\n  Then y');
 const ticket = (changes: Partial<Ticket> = {}): Ticket => ({
   number: 7, title: 'T', body: complete, url: '', type: 'User Story', status: 'Ready', open: true, labels: [], assignees: [], parent: 1, sprint: null, ...changes,
 });
+const violable = { stories: new Set([2]), qualities: new Set(['QR-001']) };
 const roles = { productOwners: ['Petra'], architectureLeads: ['Arne'] };
 
 describe('Story', () => {
@@ -28,6 +29,30 @@ describe('Story', () => {
   });
 });
 
+describe('Bug', () => {
+  const bug = (violated: string) => ticket({ type: 'Bug', status: 'Backlog', body: `### Beobachtetes Verhalten\n\nSiehe #2 und QR-001\n\n### Verletzt: User Story oder Qualitätsanforderung\n\n${violated}` });
+
+  test.each(['- #2', 'https://github.com/o/r/issues/2', '- QR-001', '#2 und QR-001'])('ist mit Verweis „%s“ startbereit', (violated) => {
+    expect(missingFor(bug(violated), violable)).toEqual([]);
+    expect(allowedStatuses(bug(violated), violable)).toEqual(['Ready']);
+  });
+
+  test.each([
+    ['', 'weder eine User Story'],
+    ['_No response_', 'weder eine User Story'],
+    ['FR-001', 'weder eine User Story'],
+    ['#1', '#1 ist keine User Story'],
+    ['#2 und QR-009', 'QR-009 gibt es in der Spezifikation nicht'],
+  ])('ist mit Verweis „%s“ nicht startbereit', (violated, problem) => {
+    expect(missingFor(bug(violated), violable).join()).toContain(problem);
+    expect(allowedStatuses(bug(violated), violable)).toEqual([]);
+  });
+
+  test('kommt aus Doing auch ohne Verweis zurück auf Ready', () => {
+    expect(allowedStatuses({ ...bug(''), status: 'Doing' }, violable)).toEqual(['Ready', 'In Review']);
+  });
+});
+
 describe('Ticketlebenszyklus', () => {
   test('sperrt Inhalte ab Doing und auch nach dem Zurücksetzen auf Ready', () => {
     expect(isContentLocked(ticket())).toBe(false);
@@ -37,22 +62,22 @@ describe('Ticketlebenszyklus', () => {
 
   test('lässt gesperrte Inhalte nur Product Owner und Architecture Lead ändern', () => {
     const locked = ticket({ status: 'Doing' });
-    expect(permissionsFor(locked, 'petra', roles).editContent).toBe(true);
-    expect(permissionsFor(locked, 'Arne', roles).editContent).toBe(true);
-    expect(permissionsFor(locked, 'Erik', roles).editContent).toBe(false);
+    expect(permissionsFor(locked, 'petra', roles, violable).editContent).toBe(true);
+    expect(permissionsFor(locked, 'Arne', roles, violable).editContent).toBe(true);
+    expect(permissionsFor(locked, 'Erik', roles, violable).editContent).toBe(false);
   });
 
   test('erlaubt Doing für Features und Stories nur über den Feature-Start', () => {
-    expect(allowedStatuses(ticket())).toEqual(['Backlog']);
-    expect(allowedStatuses(ticket({ type: 'Bug' }))).toEqual(['Backlog', 'Doing']);
-    expect(allowedStatuses(ticket({ status: 'Backlog', body: '' }))).toEqual([]);
+    expect(allowedStatuses(ticket(), violable)).toEqual(['Backlog']);
+    expect(allowedStatuses(ticket({ type: 'Bug' }), violable)).toEqual(['Backlog', 'Doing']);
+    expect(allowedStatuses(ticket({ status: 'Backlog', body: '' }), violable)).toEqual([]);
   });
 
   test('hält offene Tickets ohne Status in der Inbox, bis die Person entscheidet', () => {
     expect(inInbox(ticket({ status: null }))).toBe(true);
     expect(inInbox(ticket({ status: null, open: false }))).toBe(false);
     expect(inInbox(ticket({ status: 'Backlog' }))).toBe(false);
-    expect(permissionsFor(ticket({ status: null }), 'Erik', roles)).toEqual({ editContent: true, markObsolete: false, statuses: [] });
+    expect(permissionsFor(ticket({ status: null }), 'Erik', roles, violable)).toEqual({ editContent: true, markObsolete: false, statuses: [] });
   });
 });
 

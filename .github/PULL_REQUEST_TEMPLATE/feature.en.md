@@ -9,7 +9,7 @@ What changes, and why? Name the feature, stories and tasks by number.
 ## Steps to reproduce by hand
 
 <!-- factory:schritte
-How do you start the application? Then the Gherkin acceptance criteria, word for word from the specification.
+How do you start the application? Then the Gherkin acceptance criteria, word for word from the user stories.
 -->
 
 ## Screenshots
@@ -39,7 +39,7 @@ What was not in the ticket or the specification and had to be assumed?
 ## Changes to the specification
 
 <!-- factory:sys42
-Pages changed in this pull request, with the reason: missing Gherkin criteria, missing business invariants, terms. Changed or removed existing criteria come first, with before and after. Then what remains open.
+Pages changed in this pull request, with the reason: missing quality scenarios, missing business invariants, terms. Changed or removed existing scenarios come first, with before and after. Then what remains open.
 -->
 
 ## Evidence

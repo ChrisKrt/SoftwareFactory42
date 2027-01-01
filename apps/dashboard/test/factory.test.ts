@@ -160,6 +160,24 @@ test('übernimmt ein Ticket der Inbox mit Typ und Feature ins Backlog', async ()
   expect(backlog.comments).toEqual([]);
 });
 
+test('setzt einen Bug erst mit gültiger Zuordnung auf Ready', async () => {
+  const { factory, backlog } = await demo();
+  const body = (violated: string) => `### Verletzt: User Story oder Qualitätsanforderung\n\n- ${violated}`;
+  const { number } = await factory.createTicket({ type: 'Bug', title: 'Suche hängt', body: body(''), parent: null });
+  // #1 ist ein Feature, QR-002 gibt es in der Demo nicht.
+  for (const violated of ['', '#1', 'QR-002']) {
+    await factory.editContent(number, { title: 'Suche hängt', body: body(violated) });
+    await expect(factory.changeStatus(number, 'Ready')).rejects.toThrow('kann nicht');
+    expect((await factory.overview()).tickets.find((entry) => entry.number === number)!.missing).toHaveLength(1);
+  }
+  for (const violated of ['#2', 'QR-001']) {
+    await factory.editContent(number, { title: 'Suche hängt', body: body(violated) });
+    await factory.changeStatus(number, 'Ready');
+    expect(backlog.tickets.get(number)!.status).toBe('Ready');
+    await factory.changeStatus(number, 'Backlog');
+  }
+});
+
 test('lehnt ein Ticket der Inbox mit Begründung ab', async () => {
   const { factory, backlog } = await demo();
   const { number } = await factory.createTicket({ type: null, title: 'Frage', body: 'x', parent: null });
@@ -237,7 +255,7 @@ test('füllt die Vorlage aus dem Repository und startet ohne gültige Vorlage ni
   await factory.startFeature(1);
   expect((await done).reason).toBeNull();
   const body = backlog.pulls[0]!.body;
-  for (const text of ['## Worum es geht', 'Scenario: Suche ohne Treffer', 'sehe ich höchstens zehn Treffer', 'sehe ich alle Treffer', 'Die Stories verlangen alle Treffer']) expect(body).toContain(text);
+  for (const text of ['## Worum es geht', 'Scenario: Suche ohne Treffer', 'nach höchstens zwei Sekunden', 'nach höchstens einer Sekunde', 'Die Person will Treffer nach einer Sekunde']) expect(body).toContain(text);
 });
 
 test('veröffentlicht nur echte PNG-Dateien und lässt main und Worktree unberührt', async () => {

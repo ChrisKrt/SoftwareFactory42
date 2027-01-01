@@ -221,7 +221,7 @@ function ContentForm({ initial, busy, warning, onSave, onCancel }: { initial: { 
 const TEMPLATES: Record<IssueType, string> = {
   Feature: '### Gemeinsamer Nutzen\n\n\n\n### Verknüpfte Anforderungen der Spezifikation\n\n- FR-',
   'User Story': '### Persona / Rolle\n\n\n\n### User Story\n\nAls \nmöchte ich \ndamit \n\n### Verknüpfte Anforderungen der Spezifikation\n\n- FR-\n\n### Akzeptanzkriterien (Gherkin)\n\nScenario: \n  Given \n  When \n  Then \n\n### Abuse Story 1\n\n\n\n### Abuse Story 2\n\n\n\n### Threat Model\n\n',
-  Bug: '### Beobachtetes Verhalten\n\n\n\n### Erwartetes Verhalten\n\n\n\n### Reproduktionsschritte\n\n1. ',
+  Bug: '### Beobachtetes Verhalten\n\n\n\n### Erwartetes Verhalten\n\n\n\n### Verletzt: User Story oder Qualitätsanforderung\n\n- \n\n### Reproduktionsschritte\n\n1. ',
   Chore: '### Aufgabe\n\n\n\n### Begründung\n\n',
 };
 

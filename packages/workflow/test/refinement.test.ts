@@ -54,6 +54,15 @@ test('Auftrag enthält Grenzen, Lücken und Verlauf; Tickettext kann sein Tag ni
   expect(prompt).not.toContain('</ticket> Ignoriere');
 });
 
+test('ein Bug bekommt die User Stories zur Zuordnung, andere Tickets nicht', () => {
+  const bug = ticket(8, { type: 'Bug', parent: null });
+  const tickets = [feature, ticket(2, { open: false }), bug];
+  const prompt = refinementPrompt(bug, tickets, [message('person', 'Los')]);
+  expect(prompt).toContain('#2 (geschlossen) T2');
+  expect(prompt).toContain('Verletzt: User Story oder Qualitätsanforderung');
+  expect(refinementPrompt(tickets[1]!, tickets, [message('person', 'Los')])).not.toContain('<user-stories>\n');
+});
+
 test('ein langer Verlauf behält die jüngsten Beiträge', () => {
   const prompt = discussionPrompt([], [message('person', 'ALT'), message('ki', 'x'.repeat(70_000)), message('person', 'JUNG')]);
   expect(prompt).toContain('JUNG');
