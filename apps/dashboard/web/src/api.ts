@@ -1,5 +1,5 @@
 import { createContext, use, useCallback, useEffect, useRef, useState } from 'react';
-import type { HumanAnswer, RunState, Ticket } from '@factory/workflow';
+import type { ConversationState, HumanAnswer, Note, PullRequestRef, RunState, Ticket } from '@factory/workflow';
 import type { Overview } from '../../server/factory.ts';
 import type { PullRequestStatus } from '../../server/backlog.ts';
 import type { SpecHit, SpecPage } from '../../server/spec.ts';
@@ -31,6 +31,10 @@ export const api = {
   pullRequest: (number: number) => request<{ pullRequest: PullRequestStatus | null }>('GET', `/features/${number}/pull-request`),
   cancelRun: (id: string) => request<object>('POST', `/runs/${id}/cancel`),
   answer: (run: string, id: string, answer: HumanAnswer) => request<object>('POST', `/runs/${run}/answers/${id}`, answer),
+  startConversation: (input: ({ kind: 'refinement'; ticket: number } | { kind: 'diskussion'; page: string | null }) & { text: string }) => request<ConversationState>('POST', '/conversations', input),
+  say: (id: string, text: string) => request<object>('POST', `/conversations/${id}/messages`, { text }),
+  conversationAction: (id: string, action: 'retry' | 'stop' | 'end' | 'note') => request<object>('POST', `/conversations/${id}/${action}`),
+  submitNote: (id: string, note: Note) => request<PullRequestRef>('POST', `/conversations/${id}/pull-request`, note),
   searchSpec: (query: string) => request<SpecHit[]>('GET', `/spec?q=${encodeURIComponent(query)}`),
   specPage: (id: string) => request<SpecPage>('GET', `/spec/${encodeURIComponent(id)}`),
 };
@@ -39,6 +43,7 @@ export interface Shared {
   overview: Overview | null;
   /** null, solange die Live-Verbindung noch keinen Stand geliefert hat. */
   runs: RunState[] | null;
+  conversations: ConversationState[] | null;
   connected: boolean;
   error: string | null;
   reload(): Promise<void>;
@@ -53,9 +58,15 @@ export function useShared(): Shared {
   return shared;
 }
 
+function merge<T extends { id: string }>(current: T[] | null, next: T): T[] {
+  const known = current ?? [];
+  return known.some((entry) => entry.id === next.id) ? known.map((entry) => (entry.id === next.id ? next : entry)) : [next, ...known];
+}
+
 export function useSharedState(): Shared {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [runs, setRuns] = useState<RunState[] | null>(null);
+  const [conversations, setConversations] = useState<ConversationState[] | null>(null);
   const [connected, setConnected] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(0);
@@ -84,25 +95,21 @@ export function useSharedState(): Shared {
     source.addEventListener('open', () => setConnected(true));
     source.addEventListener('error', () => setConnected(false));
     source.addEventListener('runs', (event) => setRuns(JSON.parse(event.data) as RunState[]));
-    source.addEventListener('run', (event) => {
-      const next = JSON.parse(event.data) as RunState;
-      setRuns((current) => {
-        const known = current ?? [];
-        return known.some((run) => run.id === next.id) ? known.map((run) => (run.id === next.id ? next : run)) : [next, ...known];
-      });
-    });
+    source.addEventListener('run', (event) => setRuns((current) => merge(current, JSON.parse(event.data) as RunState)));
+    source.addEventListener('conversations', (event) => setConversations(JSON.parse(event.data) as ConversationState[]));
+    source.addEventListener('conversation', (event) => setConversations((current) => merge(current, JSON.parse(event.data) as ConversationState)));
     return () => source.close();
   }, []);
 
-  // Start und Ende eines Runs ändern Ticketstatus.
-  const outcomes = runs?.map((run) => run.outcome).join() ?? '';
+  // Start und Ende eines Runs ändern Ticketstatus, ein Refinement ändert Inhalte.
+  const outcomes = [...(runs ?? []).map((run) => run.outcome), ...(conversations ?? []).map((entry) => entry.messages.reduce((sum, message) => sum + message.changes.length, 0))].join();
   useEffect(() => {
     if (!outcomes) return undefined;
     const timer = setTimeout(() => void reload(), 400);
     return () => clearTimeout(timer);
   }, [outcomes, reload]);
 
-  return { overview, runs, connected, error, reload };
+  return { overview, runs, conversations, connected, error, reload };
 }
 
 /** Führt eine Aktion aus und hält Ladezustand und Fehlermeldung für die Oberfläche. */

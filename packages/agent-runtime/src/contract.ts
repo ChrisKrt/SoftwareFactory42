@@ -1,5 +1,5 @@
 /** Phasen eines Agenten-Runs. Die Phase bestimmt die Rechte, siehe policy.ts. */
-export type Phase = "planning" | "plan-review" | "implementation" | "review";
+export type Phase = "planning" | "plan-review" | "implementation" | "review" | "refinement" | "discussion";
 
 export interface AgentTask {
   phase: Phase;

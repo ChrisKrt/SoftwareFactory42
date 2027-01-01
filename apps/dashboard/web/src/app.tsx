@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { SharedProvider, useSharedState } from './api.ts';
 import { Board } from './board.tsx';
+import { ConversationList, ConversationPage } from './conversation.tsx';
 import { RunList, RunPage } from './run.tsx';
 import { SpecificationPage } from './specification.tsx';
 
@@ -34,6 +35,7 @@ export function App() {
         <nav aria-label="Hauptbereiche">
           {link('backlog', 'Backlog')}
           {link('laeufe', 'Läufe', waiting)}
+          {link('gespraeche', 'Gespräche')}
           {link('spezifikation', 'Spezifikation')}
         </nav>
         <span className="who">{overview && <>{overview.repository} · {overview.login}</>}</span>
@@ -42,7 +44,7 @@ export function App() {
       {!connected && <p className="strip warn" role="alert">Die Verbindung zum lokalen Server ist unterbrochen. Sie wird automatisch neu aufgebaut.</p>}
       {error && <p className="strip warn" role="alert">{error}</p>}
       <main id="inhalt" tabIndex={-1}>
-        {area === 'laeufe' ? (id ? <RunPage key={id} id={id} /> : <RunList />) : area === 'spezifikation' ? <SpecificationPage id={id ?? null} /> : <Board />}
+        {area === 'laeufe' ? (id ? <RunPage key={id} id={id} /> : <RunList />) : area === 'gespraeche' ? (id ? <ConversationPage key={id} id={id} /> : <ConversationList />) : area === 'spezifikation' ? <SpecificationPage id={id ?? null} /> : <Board />}
       </main>
     </SharedProvider>
   );

@@ -3,42 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AgentRuntime } from '@factory/workflow';
 import type { FactoryConfig } from '../server/config.ts';
+import { Conversations } from '../server/conversations.ts';
 import { Factory } from '../server/factory.ts';
 import { exec } from '../server/exec.ts';
 import { childEnvironment, git } from '../server/git.ts';
+import { Specification } from '../server/spec.ts';
 import { DemoAgent } from './demo-agent.ts';
 import { MemoryBacklog } from './memory-backlog.ts';
-
-export function storyBody(story: string, scenarios: string): string {
-  return `### Persona / Rolle
-
-Entwickelnde Person
-
-### User Story
-
-${story}
-
-### Verknüpfte systems42-Anforderungen
-
-- FR-001
-
-### Akzeptanzkriterien (Gherkin)
-
-${scenarios}
-
-### Abuse Story 1
-
-Als Angreifer möchte ich die Oberfläche mit einem präparierten Suchtext blockieren.
-
-### Abuse Story 2
-
-Als Angreifer möchte ich über den Suchtext Skripte in die Oberfläche einschleusen.
-
-### Threat Model
-
-Akteure: angemeldete Person. Schutzgut: Verfügbarkeit der Oberfläche. Maßnahme: Suchtext nie ausführen.
-`;
-}
+import { storyBody } from './story-body.ts';
 
 export const DEMO_CONFIG: FactoryConfig = {
   repository: { owner: 'demo', name: 'demo' },
@@ -84,13 +56,16 @@ Scenario: Suche ohne Treffer
   backlog.add({ type: 'Bug', title: 'Lange Titel laufen aus der Karte', status: 'Ready', sprint: 'Sprint 2' });
   backlog.add({ type: 'Chore', title: 'Abhängigkeiten aktualisieren', status: 'Done', open: false });
 
-  const factory = new Factory({
+  const shared = {
     root,
     worktrees: join(folder, 'worktrees'),
     config: DEMO_CONFIG,
     backlog,
     runtime: options.runtime ?? new DemoAgent(options.delay),
     submitter: backlog.submitter(),
+  };
+  const factory = new Factory({
+    ...shared,
     demo: true,
     runCommand: async ({ command, worktree, signal }) => {
       const [, ...args] = command.split(' ');
@@ -99,5 +74,8 @@ Scenario: Suche ohne Treffer
     },
     ...(options.watchInterval === undefined ? {} : { watchInterval: options.watchInterval }),
   });
-  return { factory, backlog, folder, root, origin };
+  // Diskutiert wird die echte Spezifikation der Factory.
+  const specification = new Specification(join(import.meta.dirname, '../../..'));
+  const conversations = new Conversations({ ...shared, factory, specification });
+  return { factory, conversations, specification, backlog, folder, root, origin };
 }

@@ -4,7 +4,9 @@ import remarkGfm from 'remark-gfm';
 import { ISSUE_TYPES } from '@factory/workflow/model';
 import type { IssueType } from '@factory/workflow/model';
 import type { TicketView } from '../../server/factory.ts';
+import { familyOf, refinementProblem } from '@factory/workflow/refinement';
 import { api, useAction, useShared } from './api.ts';
+import { StartConversation } from './conversation.tsx';
 import { PullRequestPanel } from './pull-request.tsx';
 
 function Dialog({ title, onClose, children }: { title: string; onClose(): void; children: React.ReactNode }) {
@@ -64,6 +66,7 @@ export function TicketDialog({ ticket, onOpen, onClose }: { ticket: TicketView; 
           {ticket.missing.length > 0 && ticket.open && <div className="hint"><strong>Für „Ready“ fehlt noch:</strong><ul>{ticket.missing.map((text) => <li key={text}>{text}</li>)}</ul></div>}
           {ticket.locked && ticket.open && <p className="hint">{ticket.permissions.editContent ? 'Der Inhalt ist gesperrt. Du darfst ihn trotzdem ändern.' : 'Der Inhalt ist gesperrt. Ändern dürfen ihn nur Product Owner und Architecture Lead.'}</p>}
           {ticket.type === 'Feature' && <FeaturePanel ticket={ticket} running={active?.id ?? null} onOpen={onOpen} onStarted={onClose} />}
+          <Refinement ticket={ticket} running={active !== undefined} />
           <div className="prose"><Markdown remarkPlugins={[remarkGfm]}>{ticket.body || '_Keine Beschreibung_'}</Markdown></div>
           <footer>
             <button type="button" disabled={busy || !ticket.permissions.editContent} onClick={() => setEditing(true)}>Bearbeiten</button>
@@ -79,6 +82,30 @@ export function TicketDialog({ ticket, onOpen, onClose }: { ticket: TicketView; 
         </>
       )}
     </Dialog>
+  );
+}
+
+/** Startet den Auftrag ausdrücklich: Danach ändert die KI Tickets ohne Einzelbestätigung. */
+function Refinement({ ticket, running }: { ticket: TicketView; running: boolean }) {
+  const { overview, conversations } = useShared();
+  const [asking, setAsking] = useState(false);
+  const family = familyOf(ticket);
+  const current = conversations?.find((entry) => {
+    const { topic } = entry;
+    const other = topic.kind === 'refinement' && overview?.tickets.find((candidate) => candidate.number === topic.ticket);
+    return entry.status !== 'beendet' && other && familyOf(other) === family;
+  });
+  if (current) return window.location.hash === `#/gespraeche/${current.id}` ? null : <p><a className="button" href={`#/gespraeche/${current.id}`}>Laufendes Refinement ansehen</a></p>;
+  if (running || refinementProblem(ticket) !== null) return null;
+  if (!asking) return <p><button type="button" onClick={() => setAsking(true)}>Mit KI refinen …</button></p>;
+  const feature = overview?.tickets.find((entry) => entry.number === family && entry.type === 'Feature');
+  return (
+    <section className="panel" aria-label="Refinement">
+      <h3>Mit KI refinen</h3>
+      <StartConversation topic={{ kind: 'refinement', ticket: ticket.number }} label="Auftrag" initial={ticket.type === 'Feature' ? 'Refine dieses Feature mit seinen Stories.' : 'Refine dieses Ticket.'} action="Refinement starten">
+        <p className="small">Die KI ändert dabei ohne weitere Rückfrage {ticket.type === 'Feature' ? `#${ticket.number} und seine Stories` : `#${ticket.number}`}{feature && refinementProblem(feature) === null ? ` und legt neue Stories unter #${feature.number} an` : ''}. Bis du das Refinement beendest, startet das Feature nicht.</p>
+      </StartConversation>
+    </section>
   );
 }
 

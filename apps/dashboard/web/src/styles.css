@@ -160,7 +160,24 @@ details:not(.spec details) { color: var(--muted); font-size: 0.875rem; }
 .spec article { max-width: 80ch; padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .spec article h1 { margin-top: 8px; }
 
+.talk-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 24px; align-items: start; max-width: 1280px; }
+.talk-columns > section { display: grid; gap: 16px; justify-items: start; }
+.messages, .reply { display: grid; gap: 16px; width: 100%; }
+.messages > li { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.messages > li[data-from="person"] { margin-left: 48px; border-color: var(--accent); }
+.messages .hint { margin: 0; }
+.messages .prose { white-space: normal; }
+.changes, .questions { display: grid; gap: 8px; }
+.changes li, .questions li { display: grid; gap: 4px; justify-items: start; padding: 12px; border-radius: var(--radius); background: var(--page); }
+.changes details { width: 100%; }
+.changes pre { background: var(--surface); }
+.thinking { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--muted); }
+textarea.plain { font: inherit; }
+
 @media (max-width: 720px) {
+  .talk-columns { grid-template-columns: 1fr; }
+  .messages > li[data-from="person"] { margin-left: 16px; }
+  .top nav { flex-wrap: wrap; }
   main { padding: 16px; }
   .top { padding: 8px 16px; }
   .who { margin-left: 0; }

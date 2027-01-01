@@ -4,7 +4,7 @@ type: functional-requirement
 title: Spezifikation nutzen
 status: draft
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 sources: ["[[SRC-001-software-factory-konzept]]"]
 related: []
 tags: [functional-requirement]
@@ -36,4 +36,4 @@ Das Dashboard zeigt und durchsucht systems42-Markdown und ermöglicht die Diskus
 - Konkrete Interaktionen werden als GitHub User Stories spezifiziert.
 
 > [!note] Open points
-> Einzelheiten der Suche und SDK-Integration sind noch zu spezifizieren.
+> Einzelheiten der Suche sind noch zu spezifizieren. Ablauf der Diskussion: [[RS-002-ticket-refinen-und-spezifikation-diskutieren]].

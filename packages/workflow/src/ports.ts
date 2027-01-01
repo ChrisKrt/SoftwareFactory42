@@ -1,7 +1,7 @@
 import type { PullRequestRef, TestStatus } from './model.ts';
 
 /** Was der Ablauf von der Agentenruntime braucht. Rechte und Sandbox setzt die Runtime je Phase durch. */
-export type AgentPhase = 'planung' | 'planreview' | 'tests' | 'implementierung' | 'review';
+export type AgentPhase = 'planung' | 'planreview' | 'tests' | 'implementierung' | 'review' | 'refinement' | 'diskussion';
 
 export interface AgentTask {
   phase: AgentPhase;
