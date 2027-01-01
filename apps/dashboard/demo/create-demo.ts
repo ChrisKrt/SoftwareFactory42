@@ -79,6 +79,6 @@ Scenario: Suche ohne Treffer
   });
   // Diskutiert wird die echte Spezifikation der Factory.
   const specification = new Specification(join(import.meta.dirname, '../../..'));
-  const conversations = new Conversations({ ...shared, factory, specification });
-  return { factory, conversations, specification, backlog, folder, root, origin };
+  const openConversations = () => new Conversations({ ...shared, storage: join(folder, 'conversations'), factory, specification });
+  return { factory, conversations: openConversations(), openConversations, specification, backlog, folder, root, origin };
 }

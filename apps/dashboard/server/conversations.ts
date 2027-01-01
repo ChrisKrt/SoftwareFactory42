@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
   Conversation, ConversationError, checkChange, commitMessage, commitSubject, discussionPrompt, familyOf, jsonSchema, notePrompt, noteSchema, refinementProblem, refinementPrompt, refinementSchema, refinementScope,
@@ -8,6 +8,7 @@ import type { AgentPhase, AgentRuntime, Answer, ContextContent, ContextRef, Conv
 import type { z } from 'zod';
 import { LiveRun, splitSurfaces } from './agui.ts';
 import type { Backlog } from './backlog.ts';
+import { ConversationStore } from './conversation-store.ts';
 import type { FactoryConfig } from './config.ts';
 import type { Factory } from './factory.ts';
 import { GitWorkspace, checkoutState, git, slug } from './git.ts';
@@ -17,6 +18,8 @@ import type { Specification } from './spec.ts';
 export interface ConversationsOptions {
   root: string;
   worktrees: string;
+  /** Ordner für gespeicherte Gespräche. */
+  storage: string;
   config: FactoryConfig;
   backlog: Backlog;
   runtime: AgentRuntime | string;
@@ -29,6 +32,8 @@ interface Entry {
   conversation: Conversation;
   /** Sauberer Stand aus Git. Im Checkout der Person könnten Zugangsdaten oder Entwürfe liegen. */
   folder: string;
+  /** Die Arbeitskopie entsteht erst mit der ersten Frage nach dem Start des Dashboards. */
+  prepared: boolean;
   /** Feature, für das während des Refinements kein Run starten darf. */
   family: number | null;
   submitting: boolean;
@@ -55,11 +60,35 @@ export class Conversations {
   readonly #options: ConversationsOptions;
   readonly #entries = new Map<string, Entry>();
   readonly #listeners = new Set<(state: ConversationState) => void>();
+  readonly #store: ConversationStore;
+  #leftovers: Promise<void> = Promise.resolve();
   #closed = false;
 
   constructor(options: ConversationsOptions) {
     this.#options = options;
+    this.#store = new ConversationStore(join(options.storage, basename(options.root)));
     options.factory.guardStart((feature) => (this.#refining(feature) ? `Zu #${feature} läuft ein Refinement. Beende es, bevor du das Feature startest.` : null));
+  }
+
+  /** Holt die Gespräche früherer Läufe zurück. */
+  async restore(): Promise<void> {
+    for (const { family, state } of await this.#store.load()) this.#add(state.id, state.topic, state.startedBy, state.commit, family, state);
+  }
+
+  /**
+   * Löscht Arbeitskopien, die nach einem harten Ende liegen geblieben sind. Erst aufrufen, wenn der Port belegt ist:
+   * Ein zweiter Start neben einem laufenden Dashboard nähme dessen KI sonst die Arbeitskopie weg.
+   */
+  removeLeftovers(): Promise<void> {
+    this.#leftovers = (async () => {
+      const { root } = this.#options;
+      const folder = this.#worktrees;
+      // Nur was Git als Arbeitskopie dieses Repositories kennt. Ein gleichnamiger Checkout teilt sich den Ordner.
+      const known = new Set((await git(root, ['worktree', 'list', '--porcelain'])).split(/\r?\n/).filter((line) => line.startsWith('worktree ')).map((line) => line.split('/').at(-1)));
+      const names = (await readdir(folder).catch(() => [])).filter((name) => /^gespraech-[0-9a-f]{8}$/.test(name) && known.has(name));
+      for (const name of names) await this.#removeWorktree(join(folder, name));
+    })().catch((error: unknown) => console.warn(`Alte Arbeitskopien ließen sich nicht aufräumen: ${message(error)}`));
+    return this.#leftovers;
   }
 
   list(): ConversationState[] {
@@ -99,32 +128,44 @@ export class Conversations {
   }
 
   async #start(id: string, topic: ConversationTopic, said: Said, family: number | null, check: () => void): Promise<ConversationState> {
-    const { backlog, root, worktrees, runtime } = this.#options;
-    if (typeof runtime === 'string') throw new ConversationError(`Es ist keine Agentenruntime verfügbar: ${runtime}`);
+    const { backlog, root } = this.#options;
+    this.#runtime();
     const [login, commit, context] = await Promise.all([backlog.login(), git(root, ['rev-parse', 'HEAD']), this.#refs(said.context)]);
-    const folder = join(worktrees, basename(root), `gespraech-${id.slice(0, 8)}`);
     // Zwischen Prüfung und Eintrag darf nichts warten, sonst könnten Refinement und Run zugleich beginnen.
     if (this.#closed) throw new ConversationError('Das Dashboard wird beendet.');
     if (this.#entries.has(id)) throw new ConversationError('Dieses Gespräch gibt es schon.');
     check();
+    const entry = this.#add(id, topic, login, commit, family);
+    this.#run(entry, () => entry.conversation.say(said.text, login, context));
+    return entry.conversation.state;
+  }
+
+  #add(id: string, topic: ConversationTopic, startedBy: string, commit: string, family: number | null, restored?: ConversationState): Entry {
+    const { runtime } = this.#options;
     const entry: Entry = {
-      folder, family, submitting: false, live: null, work: Promise.resolve(),
+      folder: join(this.#worktrees, `gespraech-${id.slice(0, 8)}`), prepared: false, family, submitting: false, live: null, work: Promise.resolve(),
       conversation: new Conversation({
-        id, topic, startedBy: login, commit, agent: runtime.name,
-        respond: (messages, signal) => (topic.kind === 'refinement' ? this.#refine(entry, runtime, topic.ticket, messages, signal) : this.#discuss(entry, runtime, messages, signal)),
-        onChange: (state) => this.#listeners.forEach((listener) => listener(state)),
+        id, topic, startedBy, commit, agent: typeof runtime === 'string' ? '' : runtime.name,
+        ...(restored ? { restored } : {}),
+        respond: async (messages, signal) => (topic.kind === 'refinement' ? this.#refine(entry, this.#runtime(), topic.ticket, messages, signal) : this.#discuss(entry, this.#runtime(), messages, signal)),
+        onChange: (state) => {
+          this.#store.save({ family, state });
+          this.#listeners.forEach((listener) => listener(state));
+        },
       }),
     };
     this.#entries.set(id, entry);
-    try {
-      await mkdir(join(folder, '..'), { recursive: true });
-      await git(root, ['worktree', 'add', '--quiet', '--detach', folder, commit]);
-    } catch (error) {
-      this.#entries.delete(id);
-      throw error;
-    }
-    this.#run(entry, () => entry.conversation.say(said.text, login, context));
-    return entry.conversation.state;
+    return entry;
+  }
+
+  get #worktrees(): string {
+    return join(this.#options.worktrees, basename(this.#options.root));
+  }
+
+  #runtime(): AgentRuntime {
+    const { runtime } = this.#options;
+    if (typeof runtime === 'string') throw new ConversationError(`Es ist keine Agentenruntime verfügbar: ${runtime}`);
+    return runtime;
   }
 
   async say(id: string, said: Said): Promise<void> {
@@ -147,26 +188,37 @@ export class Conversations {
   async end(id: string): Promise<void> {
     const entry = this.#entry(id);
     this.#notSubmitting(entry);
-    await this.#end(entry);
+    entry.conversation.end();
+    await this.#release(entry);
   }
 
-  async #end(entry: Entry): Promise<void> {
-    if (!entry.conversation.active) return;
-    entry.conversation.end();
+  async #release(entry: Entry): Promise<void> {
     await entry.work;
+    if (!entry.prepared) return;
+    entry.prepared = false;
+    await this.#removeWorktree(entry.folder);
+  }
+
+  async #removeWorktree(folder: string): Promise<void> {
     // Unter Windows hält der beendete Agent den Ordner noch kurz fest, daher mit Wiederholung statt „git worktree remove“.
-    await rm(entry.folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
+    await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
     await git(this.#options.root, ['worktree', 'prune']).catch(() => {});
   }
 
-  /** Beendet alle Gespräche und entfernt ihre Arbeitskopien. */
+  /** Bricht laufende Antworten ab und entfernt die Arbeitskopien. Die Gespräche gehen nach dem nächsten Start weiter. */
   async close(): Promise<void> {
     this.#closed = true;
-    for (const entry of this.#entries.values()) await this.#end(entry);
+    await this.#leftovers;
+    for (const entry of this.#entries.values()) {
+      entry.conversation.stop();
+      await this.#release(entry);
+    }
+    await this.#store.flush();
   }
 
   /** Regelverstöße gehen sofort an den Aufrufer, die Antwort der KI kommt später über `subscribe`. */
   #run(entry: Entry, action: () => Promise<void>): void {
+    if (this.#closed) throw new ConversationError('Das Dashboard wird beendet.');
     const { status } = entry.conversation.state;
     if (status !== 'bereit') throw new ConversationError(status === 'beendet' ? 'Das Gespräch ist beendet.' : 'Die KI antwortet noch.');
     const live = new LiveRun(entry.conversation.state.id, randomUUID());
@@ -174,11 +226,20 @@ export class Conversations {
     entry.work = action().finally(() => live.finish(entry.conversation.state));
   }
 
-  /** Liest den aktuellen Commit, auch wenn das Gespräch schon länger läuft. */
-  async #refresh({ conversation, folder }: Entry): Promise<void> {
-    const commit = await git(this.#options.root, ['rev-parse', 'HEAD']);
-    if (commit === conversation.state.commit) return;
-    await git(folder, ['checkout', '--quiet', '--detach', commit]);
+  /** Stellt die Arbeitskopie auf den aktuellen Commit, auch wenn das Gespräch schon länger läuft. */
+  async #refresh(entry: Entry): Promise<void> {
+    const { conversation, folder } = entry;
+    const { root } = this.#options;
+    const commit = await git(root, ['rev-parse', 'HEAD']);
+    if (!entry.prepared) {
+      await this.#leftovers;
+      await this.#removeWorktree(folder);
+      await mkdir(this.#worktrees, { recursive: true });
+      await git(root, ['worktree', 'add', '--quiet', '--detach', folder, commit]);
+      entry.prepared = true;
+    } else if (commit !== conversation.state.commit) {
+      await git(folder, ['checkout', '--quiet', '--detach', commit]);
+    }
     conversation.setCommit(commit);
   }
 
@@ -378,7 +439,7 @@ export class Conversations {
 
   #entry(id: string): Entry {
     const entry = this.#entries.get(id);
-    if (!entry) throw new ConversationError('Dieses Gespräch gibt es nicht. Nach einem Neustart des Dashboards sind Gespräche nicht mehr verfügbar.');
+    if (!entry) throw new ConversationError('Dieses Gespräch gibt es nicht.');
     return entry;
   }
 }

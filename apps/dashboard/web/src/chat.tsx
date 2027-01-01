@@ -42,7 +42,7 @@ export function ChatPanel() {
           {conversations?.length ? <ul>{conversations.map((entry) => (
             <li key={entry.id}><button type="button" className="row" aria-current={entry.id === conversation?.id ? 'true' : undefined} onClick={() => { setHistory(false); show(entry.id); }}><Icon name={entry.topic.kind === 'refinement' ? 'sparkle' : 'comment-discussion'} /><span className="row-text">{titleOf(entry)}</span><span className="count">{STATUS[entry.status]}</span></button></li>
           ))}</ul> : <p className="empty">{t('Noch kein Gespräch', 'No conversations yet')}</p>}
-          <p className="small">{t('Gespräche liegen nur im Speicher des Dashboards. Tickets und eingereichte Notizen bleiben erhalten.', 'Conversations are only kept in the dashboard\'s memory. Tickets and submitted notes remain.')}</p>
+          <p className="small">{t('Gespräche sind auf diesem Rechner gespeichert und bleiben nach einem Neustart erhalten.', 'Conversations are stored on this computer and remain after a restart.')}</p>
         </nav>
       ) : (
         <>

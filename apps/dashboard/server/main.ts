@@ -18,6 +18,7 @@ if (Boolean(appId) !== Boolean(keyFile)) throw new Error('FACTORY_APP_ID und FAC
 const options = {
   root,
   worktrees: join(homedir(), '.software-factory', 'worktrees'),
+  storage: join(homedir(), '.software-factory', 'conversations'),
   config,
   settings: await Settings.load(join(homedir(), '.software-factory', 'settings.json')),
   backlog: new GitHubBacklog(config),
@@ -27,10 +28,12 @@ const options = {
 const factory = new Factory(options);
 const specification = new Specification(root);
 const conversations = new Conversations({ ...options, factory, specification });
+await conversations.restore();
 const app = await createServer(factory, specification, join(import.meta.dirname, '../web/dist'), conversations);
 addRepositoryRoutes(app, root);
 const port = Number(process.env.PORT ?? 4242);
 await app.listen({ host: '127.0.0.1', port });
+void conversations.removeLeftovers();
 console.log(`Factory Dashboard: http://localhost:${port}`);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
