@@ -1,18 +1,21 @@
 import { describe, expect, test } from 'vitest';
 import { FeatureRun, LENSES } from '../src/index.ts';
-import type { AgentTask, HumanAnswer, PlanningMode, TestReport, Ticket, Workspace } from '../src/index.ts';
+import type { AgentTask, HumanAnswer, PlanningMode, StackedCommit, TestReport, Ticket, Workspace } from '../src/index.ts';
 
 const story: Ticket = {
   number: 2, title: 'Story', url: '', type: 'User Story', status: 'Ready', open: true, labels: [], assignees: [], parent: 1, sprint: null,
   body: '### Akzeptanzkriterien (Gherkin)\n\nScenario: A\n  When x\n  Then y',
 };
 const feature: Ticket = { ...story, number: 1, title: '[Feature] Suche', type: 'Feature', body: 'FR-001', parent: null };
-const implementation = { summary: 'Fertig @team', assumptions: [], deviations: [], mostCriticalChange: 'a', blastRadius: 'b', riskScore: 3 };
+const implementation = { summary: 'Fertig @team', stories: [{ story: 2, description: 'Sucht.', tasks: ['Suche bauen'] }], assumptions: [], deviations: [], mostCriticalChange: 'a', blastRadius: 'b', riskScore: 3 };
 const finding = (title: string, severity = 'blocker') => ({ severity, title, detail: '', file: null, line: null, relatesTo: '#2', evidence: 'belegt' });
 
 interface Script {
   planning?: PlanningMode;
+  stories?: Ticket[];
   agent?: (task: AgentTask, call: number) => unknown;
+  /** Status je Testname und Testlauf, geht `tests` vor. */
+  reports?: Record<string, 'bestanden' | 'fehlgeschlagen'>[];
   /** Status des einzigen Akzeptanztests je Testlauf. */
   tests?: ('bestanden' | 'fehlgeschlagen')[];
   answer?: (run: FeatureRun) => HumanAnswer | null;
@@ -23,6 +26,8 @@ interface Script {
 function play(script: Script = {}) {
   const log: string[] = [];
   const files = new Map<string, number>();
+  const stacks: StackedCommit[] = [];
+  const tasks: string[] = [];
   const pulls: { title: string; body: string }[] = [];
   const counts = new Map<string, number>();
   const tests = [...(script.tests ?? ['fehlgeschlagen', 'bestanden'])];
@@ -34,8 +39,12 @@ function play(script: Script = {}) {
     changedFiles: async (since) => [...files].filter(([, at]) => at > Number(since.slice(1))).map(([name]) => name),
     diff: async () => 'DIFF',
     commit: async (message) => { clock += 1; log.push(message); return `c${clock}`; },
-    squash: async (_base, message) => { log.push(`squash ${message}`); },
+    restack: async (_base, commits) => { stacks.push(...commits); log.push('restack'); },
     runTests: async (): Promise<TestReport> => {
+      if (script.reports) {
+        const cases = Object.entries(script.reports.length > 1 ? script.reports.shift()! : script.reports[0]!).map(([name, status]) => ({ name, status }));
+        return { exitCode: cases.every(({ status }) => status === 'bestanden') ? 0 : 1, cases, output: '' };
+      }
       const status = tests.length > 1 ? tests.shift()! : tests[0]!;
       return { exitCode: status === 'bestanden' ? 0 : 1, cases: [{ name: 'a', status }], output: '' };
     },
@@ -44,7 +53,7 @@ function play(script: Script = {}) {
   };
   const write = (file: string) => files.set(file, clock + 0.5);
   const run: FeatureRun = new FeatureRun({
-    feature, stories: [story], startedBy: 'petra', baseCommit: 'c0', planning: script.planning ?? 'mit-review', workspace,
+    feature, stories: script.stories ?? [story], startedBy: 'petra', baseCommit: 'c0', planning: script.planning ?? 'mit-review', language: 'de', workspace,
     runtime: {
       name: 'Test',
       unavailable: async () => undefined,
@@ -62,6 +71,7 @@ function play(script: Script = {}) {
       },
     },
     pullRequests: { create: async (input) => { pulls.push(input); return { number: 9, url: 'u' }; } },
+    createTask: async (parent, title) => { tasks.push(`#${parent} ${title}`); return 100 + tasks.length; },
     checkContent: async () => script.checkContent?.(run),
     onChange: (state) => {
       const request = state.waiting[0];
@@ -73,24 +83,64 @@ function play(script: Script = {}) {
       });
     },
   });
-  return { run, log, pulls, write, finished: run.start() };
+  return { run, log, pulls, stacks, tasks, write, finished: run.start() };
 }
 
 describe('Feature-Lauf', () => {
   test('führt alle Phasen in der vorgeschriebenen Reihenfolge bis zum PR', async () => {
-    const { run, log, pulls, finished } = play();
+    const { run, log, pulls, stacks, finished } = play();
     await finished;
     expect(run.state.outcome).toBe('pr-offen');
     const reviews = log.filter((entry) => entry.startsWith('Review:'));
     expect(reviews).toHaveLength(12);
     expect(reviews.at(-1)).toContain('Security');
     expect(log.filter((entry) => !entry.startsWith('Review:'))).toEqual([
-      'Planungsagent', 'Planreview-Agent', 'Implementierungsagent: Tests', 'task(#1): Suche',
-      'Implementierungsagent', 'task(#1): Suche', 'squash feat(#1): Suche', 'push',
+      'Planungsagent', 'Planreview-Agent', 'Implementierungsagent: Tests', 'wip: acceptance tests',
+      'Implementierungsagent', 'wip: story #2', 'restack', 'push',
     ]);
+    expect(stacks).toEqual([{
+      message: 'feat(#2): Story\n\nSucht.\n\ntask(#101): Suche bauen',
+      files: [{ path: 'src/a.js', from: 'c2' }, { path: 'test/a.js', from: 'c2' }],
+    }]);
     expect(pulls[0]!.title).toBe('feat(#1): Suche');
     for (const part of ['#2-AK1', 'Most critical change', 'Blast Radius', 'Risk Score', 'FR-001', 'petra', ...LENSES.map((lens) => lens.title)]) expect(pulls[0]!.body).toContain(part);
     expect(pulls[0]!.body).not.toMatch(/closes|@team/i);
+  });
+
+  test('setzt die Stories nacheinander um und gibt jeder einen eigenen Commit', async () => {
+    const second: Ticket = { ...story, number: 3, title: '[Story] Filter' };
+    const entry = (number: number, task: string) => ({ ...implementation, stories: [{ story: number, description: `D${number}`, tasks: [task] }] });
+    const prompts: string[] = [];
+    const game = play({
+      stories: [story, second],
+      agent: (task, call) => {
+        if (task.phase === 'tests') {
+          game.write('test/a.js');
+          game.write('test/b.js');
+          return { tests: [{ criterion: '#2-AK1', file: 'test/a.js', name: 'a' }, { criterion: '#3-AK1', file: 'test/b.js', name: 'b' }] };
+        }
+        if (task.phase === 'implementierung') {
+          prompts.push(task.prompt);
+          if (call === 3) { game.write('src/a.js'); game.write('src/neu.js'); return entry(2, 'Lücke schließen'); }
+          game.write('src/gemeinsam.js');
+          game.write(call === 1 ? 'src/a.js' : 'src/b.js');
+          return call === 1 ? entry(2, 'Suche bauen') : entry(3, 'Filter bauen');
+        }
+        return task.role.includes('Security') && call === 1 ? { checked: 'x', notChecked: '', findings: [finding('Lücke')] } : undefined;
+      },
+      reports: [{ a: 'fehlgeschlagen', b: 'fehlgeschlagen' }, { a: 'bestanden', b: 'fehlgeschlagen' }, { a: 'bestanden', b: 'bestanden' }],
+    });
+    await game.finished;
+    expect(game.run.state.reason).toBeNull();
+    expect(prompts.map((prompt) => /^(?:Implementiere Story #\d|Behebe)/.exec(prompt)?.[0])).toEqual(['Implementiere Story #2', 'Implementiere Story #3', 'Behebe']);
+    expect(game.stacks.map(({ message }) => message)).toEqual([
+      'feat(#2): Story\n\nD2\n\ntask(#101): Suche bauen\ntask(#102): Lücke schließen',
+      'feat(#3): Filter\n\nD3\n\ntask(#103): Filter bauen',
+    ]);
+    expect(game.stacks.map(({ files }) => files.map(({ path, from }) => `${path} ${from}`))).toEqual([
+      ['src/a.js c4', 'src/gemeinsam.js c2', 'test/a.js c4'],
+      ['src/b.js c4', 'src/gemeinsam.js c4', 'src/neu.js c4', 'test/b.js c4'],
+    ]);
   });
 
   test('startet Security erst, wenn die elf anderen Reviews fertig sind', async () => {
@@ -144,7 +194,7 @@ describe('Feature-Lauf', () => {
     await finished;
     expect(run.state.outcome).toBe('pr-offen');
     expect(log.filter((entry) => !entry.startsWith('Review:'))).toEqual([
-      ...planners, 'Implementierungsagent: Tests', 'task(#1): Suche', 'Implementierungsagent', 'task(#1): Suche', 'squash feat(#1): Suche', 'push',
+      ...planners, 'Implementierungsagent: Tests', 'wip: acceptance tests', 'Implementierungsagent', 'wip: story #2', 'restack', 'push',
     ]);
     expect(log.filter((entry) => entry.startsWith('Review:'))).toHaveLength(12);
     expect(prompts).toHaveLength(2);
@@ -193,15 +243,15 @@ describe('Feature-Lauf', () => {
     await finished;
     expect(run.state.outcome).toBe('pr-offen');
     expect(run.state.rounds.map((round) => round.lenses.length)).toEqual([12, 12]);
-    expect(log).toContain('fixup! task(#1): Suche');
+    expect(log).toContain('wip: review findings');
   });
 
   test('öffnet bei unverändertem Security-Blocker keinen PR', async () => {
-    const { run, pulls, log, finished } = play({ agent: (task) => (task.role.includes('Security') ? { checked: 'x', notChecked: '', findings: [finding('Lücke')] } : undefined) });
+    const { run, pulls, log, tasks, finished } = play({ agent: (task) => (task.role.includes('Security') ? { checked: 'x', notChecked: '', findings: [finding('Lücke')] } : undefined) });
     await finished;
     expect(run.state.outcome).toBe('übergeben');
     expect(run.state.rounds).toHaveLength(2);
-    expect([pulls.length, log.includes('push')]).toEqual([0, false]);
+    expect([pulls.length, log.includes('push'), tasks]).toEqual([0, false, []]);
   });
 
   test('wartet bei Hinweisen auf eine begründete Akzeptanz und nennt sie im PR', async () => {

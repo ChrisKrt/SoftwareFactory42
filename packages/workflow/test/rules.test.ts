@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { LENSES, allowedStatuses, applyTests, criteriaOf, isContentLocked, noProgress, permissionsFor, pullRequestGate, readiness, specReferences, testFirstGate } from '../src/index.ts';
+import { LENSES, allowedStatuses, applyTests, criteriaOf, isContentLocked, noProgress, permissionsFor, pullRequestGate, readiness, specReferences, testFirstGate, testsGreenGate } from '../src/index.ts';
 import type { Criterion, Finding, ReviewRound, TestReport, Ticket } from '../src/index.ts';
 
 const body = (criteria: string) => ['Persona / Rolle', 'User Story', 'Abuse Story 1', 'Abuse Story 2', 'Threat Model']
@@ -77,7 +77,30 @@ describe('Test first Gate', () => {
   test('verlangt je Kriterium einen eigenen Test', () => {
     const second = { ...criterion, id: '#7-AK2' };
     const shared = [...mapping, { ...mapping[0]!, criterion: '#7-AK2' }];
-    expect(testFirstGate(applyTests([criterion, second], shared, report('bestanden')), [], isTest)).toHaveLength(1);
+    expect(testFirstGate(applyTests([criterion, second], shared, report('bestanden')), ['test/a.test.js'], isTest)).toHaveLength(1);
+  });
+
+  test('verlangt je Story eigene, geänderte Testdateien', () => {
+    const other = { ...criterion, id: '#8-AK1', story: 8 };
+    const both = { exitCode: 0, output: '', cases: [{ name: 'a', status: 'bestanden' as const }, { name: 'b', status: 'bestanden' as const }] };
+    const gate = (file: string, changed: string[]) => testFirstGate(applyTests([criterion, other], [...mapping, { criterion: '#8-AK1', file, name: 'b' }], both), changed, isTest);
+    expect(gate('test/b.test.js', ['test/a.test.js', 'test/b.test.js'])).toEqual([]);
+    expect(gate('test/b.test.js', ['test/a.test.js'])).toEqual(['Story #8 hat keine neue oder geänderte Testdatei.']);
+    expect(gate('test/a.test.js', ['test/a.test.js'])[0]).toContain('#7 und #8');
+  });
+});
+
+describe('Tests einer Story', () => {
+  test('dürfen nur für spätere Stories noch fehlschlagen', () => {
+    const later = { ...criterion, id: '#8-AK1', story: 8 };
+    const result = (a: 'bestanden' | 'fehlgeschlagen', c: 'bestanden' | 'fehlgeschlagen'): TestReport => ({ exitCode: 1, output: '', cases: [{ name: 'a', status: a }, { name: 'b', status: 'fehlgeschlagen' }, { name: 'c', status: c }] });
+    const gate = (current: TestReport) => {
+      const [own, pending] = applyTests([criterion, later], [...mapping, { criterion: '#8-AK1', file: 'test/b.test.js', name: 'b' }], current);
+      return testsGreenGate([own!], current, [pending!]);
+    };
+    expect(gate(result('bestanden', 'bestanden'))).toEqual([]);
+    expect(gate(result('fehlgeschlagen', 'bestanden'))).not.toEqual([]);
+    expect(gate(result('bestanden', 'fehlgeschlagen'))).toEqual(['Test „c“: fehlgeschlagen']);
   });
 });
 

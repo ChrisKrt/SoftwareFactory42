@@ -6,6 +6,7 @@ import { Factory } from './factory.ts';
 import { AppSubmitter, GitHubBacklog, PersonSubmitter } from './github.ts';
 import { createServer } from './http.ts';
 import { createRuntime } from './runtime.ts';
+import { Settings } from './settings.ts';
 import { Specification } from './spec.ts';
 
 const root = resolve(process.env.FACTORY_ROOT ?? join(import.meta.dirname, '../../..'));
@@ -17,6 +18,7 @@ const options = {
   root,
   worktrees: join(homedir(), '.software-factory', 'worktrees'),
   config,
+  settings: await Settings.load(join(homedir(), '.software-factory', 'settings.json')),
   backlog: new GitHubBacklog(config),
   runtime: await createRuntime(config),
   submitter: appId && keyFile ? new AppSubmitter(config, { id: appId, keyFile }) : new PersonSubmitter(config),

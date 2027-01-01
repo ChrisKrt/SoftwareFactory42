@@ -33,10 +33,11 @@ describe('GitHub', () => {
         { id: 77, content_type: 'Issue', content: { number: 1, repository_url: 'https://api.github.com/repos/O/R' }, fields: [{ id: 11, value: { name: { raw: 'Ready' } } }, { id: 12, value: { title: { raw: 'Sprint 1' } } }] },
         { id: 79, content_type: 'Issue', content: { number: 2, repository_url: 'https://api.github.com/repos/o/anderes' }, fields: [{ id: 11, value: { name: { raw: 'Ready' } } }] },
       ]]);
-      if (path.endsWith('/issue-types')) return JSON.stringify([{ name: 'Bug' }, { name: 'Feature' }]);
+      if (path.endsWith('/issue-types')) return JSON.stringify([{ name: 'Bug' }, { name: 'Feature' }, { name: 'Task' }]);
       if (path.includes('/issues?')) return JSON.stringify([[issue(1, { type: { name: 'Feature' } })], [
-        issue(2, { labels: [{ name: 'user story' }], parent_issue_url: 'https://api.github.com/repos/o/r/issues/1' }), issue(3, { pull_request: {} }),
+        issue(2, { labels: [{ name: 'user story' }], parent_issue_url: 'https://api.github.com/repos/o/r/issues/1' }), issue(3, { pull_request: {} }), issue(4, { type: { name: 'Task' } }),
       ]]);
+      if (path.includes('/sub_issues')) return JSON.stringify([[issue(6, { type: { name: 'Task' }, state: 'closed' }), issue(7, { type: { name: 'Task' } }), issue(8)]]);
       throw new Error(`Unerwartet: ${args.join(' ')}`);
     });
     return { backlog, sent };
@@ -68,6 +69,17 @@ describe('GitHub', () => {
       { path: 'POST repos/o/r/issues', body: { title: 'x', body: '', labels: ['user story'] } },
       { path: 'POST repos/o/r/issues/1/sub_issues', body: { sub_issue_id: 500 } },
     ]);
+  });
+
+  test('legt Tasks als Sub-Issue an und hält sie aus dem Backlog', async () => {
+    const { backlog, sent } = fake();
+    expect(await backlog.createTask(2, 'Suche bauen')).toBe(5);
+    expect(sent).toEqual([
+      { path: 'POST repos/o/r/issues', body: { title: 'Suche bauen', body: '', type: 'Task' } },
+      { path: 'POST repos/o/r/issues/2/sub_issues', body: { sub_issue_id: 500 } },
+    ]);
+    expect(await backlog.openTasks(2)).toEqual([7]);
+    expect((await backlog.list()).map(({ number }) => number)).toEqual([1, 2]);
   });
 
   test('zählt Freigaben nur für den aktuellen Stand und ignoriert Forks', async () => {

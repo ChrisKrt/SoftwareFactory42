@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
+import { commitMessage, safeLine } from './commit-message.ts';
 import { implementationSchema, jsonSchema, planReviewSchema, planSchema, reviewSchema, testsSchema, unplannedTestsSchema } from './contracts.ts';
 import type { Implementation, RawFinding } from './contracts.ts';
 import { applyTests, fingerprint, noProgress, pullRequestGate, testFirstGate, testsGreenGate } from './gates.ts';
@@ -7,8 +8,8 @@ import type { TestMapping } from './gates.ts';
 import { LENSES, SECURITY_LENS } from './lenses.ts';
 import type { Lens } from './lenses.ts';
 import { phasesOf } from './model.ts';
-import type { Finding, HumanAnswer, HumanRequest, Outcome, Phase, PlanningMode, ReviewRound, RunEvent, RunState, Ticket } from './model.ts';
-import type { AgentPhase, AgentRuntime, PullRequestPort, TestReport, Workspace } from './ports.ts';
+import type { Finding, HumanAnswer, HumanRequest, Language, Outcome, Phase, PlanningMode, ReviewRound, RunEvent, RunState, Ticket } from './model.ts';
+import type { AgentPhase, AgentRuntime, PullRequestPort, StackedCommit, TestReport, Workspace } from './ports.ts';
 import { implementationPrompt, planPrompt, planReviewPrompt, reviewPrompt, testsPrompt } from './prompts.ts';
 import type { Assignment } from './prompts.ts';
 import { pullRequestBody, pullRequestTitle } from './pull-request-body.ts';
@@ -21,9 +22,13 @@ export interface FeatureRunOptions {
   startedBy: string;
   baseCommit: string;
   planning: PlanningMode;
+  /** Sprache der Commit-Texte. */
+  language: Language;
   workspace: Workspace;
   runtime: AgentRuntime;
   pullRequests: PullRequestPort;
+  /** Legt das Issue einer Task unter ihrer Story an und liefert die Nummer. */
+  createTask(story: number, title: string): Promise<number>;
   /** Letzte Prüfung, ob sich Story-Inhalte geändert haben. Darf den Run selbst invalidieren. */
   checkContent(): Promise<void>;
   onChange(state: RunState): void;
@@ -52,6 +57,8 @@ export class FeatureRun {
   readonly #answers = new Map<string, (answer: HumanAnswer, login: string) => void>();
   #testsConfirmed = false;
   #testGateCommit: string | null = null;
+  /** Welche Dateien eine Story geändert hat und der Arbeitsstand danach. */
+  readonly #touched = new Map<number, { files: Set<string>; commit: string }>();
 
   constructor(options: FeatureRunOptions) {
     const { feature, stories, workspace } = options;
@@ -59,7 +66,7 @@ export class FeatureRun {
     this.state = {
       id: options.id ?? randomUUID(),
       feature: { number: feature.number, title: feature.title },
-      stories: stories.map(({ number, title }) => ({ number, title })),
+      stories: stories.map(({ number, title }) => ({ number, title, description: '', tasks: [] })),
       startedBy: options.startedBy,
       startedAt: new Date().toISOString(),
       baseCommit: options.baseCommit,
@@ -76,7 +83,7 @@ export class FeatureRun {
       events: [],
       pullRequest: null,
     };
-    this.#assignment = { feature, stories, criteria: this.state.criteria, baseCommit: options.baseCommit, decisions: [] };
+    this.#assignment = { feature, stories, criteria: this.state.criteria, baseCommit: options.baseCommit, decisions: [], language: options.language };
   }
 
   get active(): boolean {
@@ -203,7 +210,12 @@ export class FeatureRun {
       this.#setCriteria(tests, report);
       const reasons = testFirstGate(this.state.criteria, changed, (path) => workspace.isTestFile(path));
       if (reasons.length === 0) {
-        this.#testGateCommit = await workspace.commit(this.#message());
+        this.#testGateCommit = await workspace.commit('wip: acceptance tests');
+        // Gemeinsame Hilfsdateien der Tests gehören zur ersten Story.
+        const ownerOf = (file: string) => this.state.criteria.find((entry) => entry.test?.file === file)?.story ?? this.#assignment.stories[0]!.number;
+        for (const { number } of this.#assignment.stories) {
+          this.#touched.set(number, { files: new Set(changed.filter((file) => ownerOf(file) === number)), commit: this.#testGateCommit });
+        }
         this.#event(`Test first Gate bestanden: ${this.state.criteria.length} Kriterien haben ausführbare Tests.`);
         return tests;
       }
@@ -218,8 +230,11 @@ export class FeatureRun {
 
   async #implementAndReview(plan: string | null, mapping: TestMapping[]): Promise<{ result: Implementation; report: TestReport }> {
     let toFix: Finding[] = [];
+    let done: { result: Implementation; report: TestReport } | null = null;
+    for (const story of this.#assignment.stories) done = await this.#implement(plan, mapping, story, done?.result ?? null, []);
     for (;;) {
-      const { result, report } = await this.#implement(plan, mapping, toFix);
+      if (toFix.length || !done) done = await this.#implement(plan, mapping, null, done?.result ?? null, toFix);
+      const { result, report } = done;
       const round = await this.#review();
       const findings = round.lenses.flatMap((lens) => lens.findings);
       const accepted = new Set(this.state.accepted.map((entry) => fingerprint(entry.finding)));
@@ -241,20 +256,32 @@ export class FeatureRun {
     }
   }
 
-  async #implement(plan: string | null, mapping: TestMapping[], findings: Finding[]): Promise<{ result: Implementation; report: TestReport }> {
+  async #implement(plan: string | null, mapping: TestMapping[], story: Ticket | null, previous: Implementation | null, findings: Finding[]): Promise<{ result: Implementation; report: TestReport }> {
     const { workspace } = this.#options;
     this.#phase('implementierung');
+    const before = await workspace.head();
+    const position = story ? this.#assignment.stories.indexOf(story) : this.#assignment.stories.length;
+    const later = new Set(this.#assignment.stories.slice(position + 1).map(({ number }) => number));
     let problems: string[] = [];
     let output = '';
     for (;;) {
       const result = await this.#agent('implementierung', 'Implementierungsagent', implementationSchema,
-        implementationPrompt(this.#assignment, plan, workspace.testCommand, withOutput(problems, output), findings));
+        implementationPrompt(this.#assignment, story, previous, plan, workspace.testCommand, withOutput(problems, output), findings));
       const report = await this.#runTests();
       this.#setCriteria(mapping, report);
-      const reasons = testsGreenGate(this.state.criteria, report);
+      const reasons = testsGreenGate(
+        this.state.criteria.filter((entry) => !later.has(entry.story)), report, this.state.criteria.filter((entry) => later.has(entry.story)));
+      if (story && !result.stories.some((entry) => entry.story === story.number)) reasons.push(`Beschreibung und Tasks für Story #${story.number} fehlen im Ergebnis.`);
       if (reasons.length === 0) {
-        await workspace.commit(findings.length ? `fixup! ${this.#message()}` : this.#message());
-        this.#event('Alle Tests bestehen.');
+        const files = await workspace.changedFiles(before);
+        const commit = await workspace.commit(story ? `wip: story #${story.number}` : 'wip: review findings');
+        if (story) {
+          const touched = this.#touched.get(story.number)!;
+          files.forEach((file) => touched.files.add(file));
+          touched.commit = commit;
+        }
+        this.#record(result, story);
+        this.#event(story ? `Story #${story.number} ist umgesetzt, ihre Tests bestehen.` : 'Die Findings sind bearbeitet, alle Tests bestehen.');
         return { result, report };
       }
       if (sameReasons(problems, reasons)) throw handoff(`Kein Fortschritt bei fehlschlagenden Tests. ${reasons.join(' ')}`);
@@ -262,6 +289,36 @@ export class FeatureRun {
       problems = reasons;
       output = report.output;
     }
+  }
+
+  /** Übernimmt Beschreibung und Tasks. Korrekturen ergänzen die Tasks der betroffenen Stories. */
+  #record(result: Implementation, only: Ticket | null): void {
+    for (const entry of result.stories) {
+      const story = this.state.stories.find(({ number }) => number === entry.story);
+      if (!story || (only && only.number !== story.number)) continue;
+      story.description = entry.description;
+      story.tasks.push(...entry.tasks.map((title) => ({ number: null, title: safeLine(title) })));
+    }
+  }
+
+  /**
+   * Ein Commit je Story. Eine Datei, die mehrere Stories ändern, erreicht ihren geprüften Endstand mit der letzten davon.
+   * Dort landen auch Korrekturen aus dem Review, und was nur sie ändern, in der letzten Story.
+   */
+  async #commits(head: string): Promise<StackedCommit[]> {
+    const { workspace, baseCommit } = this.#options;
+    const { stories } = this.state;
+    const last = new Map((await workspace.changedFiles(baseCommit)).map((file) => [file, stories.at(-1)!.number]));
+    for (const { number } of stories) this.#touched.get(number)!.files.forEach((file) => last.set(file, number));
+    return stories.map(({ number, title, description, tasks: entries }) => {
+      const tasks = entries.map((task) => ({ number: task.number!, title: task.title }));
+      const { files, commit } = this.#touched.get(number)!;
+      const own = new Set([...files, ...[...last].filter(([, story]) => story === number).map(([file]) => file)]);
+      return {
+        message: commitMessage({ type: 'feat', ticket: number, title, description, tasks }),
+        files: [...own].sort().map((path) => ({ path, from: last.get(path) === number ? head : commit })),
+      };
+    });
   }
 
   async #review(): Promise<ReviewRound> {
@@ -316,8 +373,15 @@ export class FeatureRun {
 
     const changedTests = this.#testGateCommit ? (await workspace.changedFiles(this.#testGateCommit)).filter((file) => mapping.some((entry) => entry.file === file)) : [];
     const title = pullRequestTitle(this.state);
-    // Der Merge erfolgt per Rebase: `task(...)`- und Fixup-Commits sollen nicht auf main landen.
-    await workspace.squash(baseCommit, title);
+    // Erst jetzt, damit abgebrochene Runs keine Issues hinterlassen.
+    for (const story of this.state.stories) {
+      for (const task of story.tasks) {
+        task.number ??= await this.#options.createTask(story.number, task.title);
+        this.#abort.signal.throwIfAborted();
+      }
+    }
+    // Der Merge erfolgt per Rebase: Genau diese Commits landen auf main (CON-004).
+    await workspace.restack(baseCommit, await this.#commits(head));
     await workspace.push();
     this.state.pullRequest = await pullRequests.create({
       branch: workspace.branch,
@@ -397,10 +461,6 @@ export class FeatureRun {
     this.state.criteria = applyTests(this.state.criteria, mapping, report);
     this.#assignment.criteria = this.state.criteria;
     this.#changed();
-  }
-
-  #message(): string {
-    return `task(#${this.state.feature.number}): ${this.state.feature.title.replace(/^\[Feature\]\s*/i, '')}`;
   }
 
   #stop(stop: Stop): void {

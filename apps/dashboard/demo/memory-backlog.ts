@@ -5,6 +5,8 @@ import type { Submitter } from '../server/github.ts';
 /** GitHub-Ersatz im Speicher für Demo und Tests. */
 export class MemoryBacklog implements Backlog {
   readonly tickets = new Map<number, Ticket>();
+  /** Tasks stehen wie in GitHub nicht in `list`. */
+  readonly tasks = new Map<number, { title: string; parent: number; status: Status | null; open: boolean }>();
   readonly pulls: (PullRequestStatus & { branch: string; body: string })[] = [];
   readonly editors = new Map<number, string>();
   person = 'demo-person';
@@ -12,10 +14,14 @@ export class MemoryBacklog implements Backlog {
   failStatusFor: number | null = null;
 
   add(ticket: Partial<Ticket> & Pick<Ticket, 'type' | 'title'>): Ticket {
-    const number = this.tickets.size + this.pulls.length + 1;
+    const number = this.#next();
     const entry: Ticket = { number, body: '', url: `https://github.com/demo/demo/issues/${number}`, status: 'Backlog', open: true, labels: [], assignees: [], parent: null, sprint: null, ...ticket };
     this.tickets.set(number, entry);
     return entry;
+  }
+
+  #next(): number {
+    return this.tickets.size + this.tasks.size + this.pulls.length + 1;
   }
 
   #find(number: number): Ticket {
@@ -30,23 +36,29 @@ export class MemoryBacklog implements Backlog {
   async get(number: number) { return { ...this.#find(number) }; }
   async sprints() { return ['Sprint 1', 'Sprint 2']; }
   async create(input: { type: IssueType; title: string; body: string; parent: number | null }) { return { ...this.add(input) }; }
+  async createTask(parent: number, title: string) {
+    const number = this.#next();
+    this.tasks.set(number, { title, parent: this.#find(parent).number, status: null, open: true });
+    return number;
+  }
+  async openTasks(parent: number) { return [...this.tasks].filter(([, task]) => task.parent === parent && task.open).map(([number]) => number); }
   async updateContent(number: number, content: { title: string; body: string }) {
     Object.assign(this.#find(number), content);
     this.editors.set(number, this.person);
   }
   async setStatus(number: number, status: Status) {
     if (this.failStatusFor === number && status === 'Doing') throw new Error('GitHub antwortet nicht.');
-    this.#find(number).status = status;
+    (this.tasks.get(number) ?? this.#find(number)).status = status;
   }
   async setSprint(number: number, sprint: string | null) { this.#find(number).sprint = sprint; }
   async setAssignees(number: number, logins: string[]) { this.#find(number).assignees = logins; }
   async addLabel(number: number, label: string) { this.#find(number).labels.push(label); }
-  async close(number: number, _reason: 'completed' | 'not_planned') { this.#find(number).open = false; }
+  async close(number: number, _reason: 'completed' | 'not_planned') { (this.tasks.get(number) ?? this.#find(number)).open = false; }
   async lastEditor(number: number) { return this.editors.get(number) ?? null; }
   async pullRequest(branchPrefix: string) { return this.pulls.findLast((pull) => pull.branch.startsWith(branchPrefix)) ?? null; }
 
   async createPull(input: { branch: string; title: string; body: string }): Promise<PullRequestRef> {
-    const number = this.tickets.size + this.pulls.length + 1;
+    const number = this.#next();
     const url = `https://github.com/demo/demo/pull/${number}`;
     this.pulls.push({ number, url, title: input.title, state: 'offen', branch: input.branch, body: input.body, checks: [{ name: 'test', state: 'bestanden', url: null }], approvedBy: [], changesRequestedBy: [] });
     return { number, url };

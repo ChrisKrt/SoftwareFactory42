@@ -3,6 +3,7 @@ export * from './ports.ts';
 export * from './lenses.ts';
 export * from './lifecycle.ts';
 export * from './story.ts';
+export * from './commit-message.ts';
 export * from './gates.ts';
 export * from './feature-run.ts';
 export * from './refinement.ts';

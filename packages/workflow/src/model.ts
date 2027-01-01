@@ -6,6 +6,18 @@ export type Status = (typeof STATUSES)[number];
 export const ISSUE_TYPES = ['Feature', 'User Story', 'Bug', 'Chore'] as const;
 export type IssueType = (typeof ISSUE_TYPES)[number];
 
+/** Todo des Implementierungsagenten, als Sub-Issue an Story, Bug oder Chore. Kein eigenes Arbeitspaket im Backlog. */
+export const TASK_TYPE = 'Task';
+export interface Task {
+  /** null, solange das Issue noch nicht angelegt ist. */
+  number: number | null;
+  title: string;
+}
+
+export const LANGUAGES = ['de', 'en'] as const;
+/** Sprache der Oberfläche. Ihr folgen Commits und Tickets (CON-004). */
+export type Language = (typeof LANGUAGES)[number];
+
 /** Steht an einer Story, sobald sie einmal auf `Doing` war (CC-001). */
 export const LOCK_LABEL = 'inhalt-gesperrt';
 export const OBSOLETE_LABEL = 'obsolete';
@@ -116,7 +128,8 @@ export interface PullRequestRef {
 export interface RunState {
   id: string;
   feature: { number: number; title: string };
-  stories: { number: number; title: string }[];
+  /** Beschreibung und Tasks meldet der Implementierungsagent. Sie stehen später im Commit der Story. */
+  stories: { number: number; title: string; description: string; tasks: Task[] }[];
   startedBy: string;
   startedAt: string;
   baseCommit: string;

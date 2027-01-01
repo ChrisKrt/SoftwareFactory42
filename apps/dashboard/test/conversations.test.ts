@@ -121,10 +121,12 @@ test('reicht das Ergebnis einer Diskussion erst nach Freigabe als PR in die Inbo
 
   await conversations.submitNote(id, { ...note!, title: 'Suche: nur offene Tickets' });
   const [pull] = backlog.pulls;
-  expect(pull).toMatchObject({ title: 'Source: Suche: nur offene Tickets' });
+  const ticket = [...backlog.tickets.values()].at(-1)!;
+  expect(ticket).toMatchObject({ type: 'Chore', title: 'Notiz aufnehmen: Suche: nur offene Tickets' });
+  expect(pull).toMatchObject({ title: `chore(#${ticket.number}): ${ticket.title}` });
   const files = await git(origin, ['--git-dir', origin, 'diff', '--name-only', `main..${pull!.branch}`]);
   expect(files).toMatch(/^sys42\/spec\/inbox\/\d{4}-\d\d-\d\d-suche-nur-offene-tickets\.md$/);
-  expect(await git(origin, ['--git-dir', origin, 'log', '--format=%s', `main..${pull!.branch}`])).toBe('Source: Suche: nur offene Tickets');
+  expect(await git(origin, ['--git-dir', origin, 'log', '--format=%s', `main..${pull!.branch}`])).toBe(pull!.title);
   expect(await git(root, ['branch', '--list', 'spec/*'])).toBe('');
   await expect(conversations.submitNote(id, note!)).rejects.toThrow('schon eingereicht');
 });

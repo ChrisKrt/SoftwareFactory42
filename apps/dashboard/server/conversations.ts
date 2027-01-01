@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
+  commitMessage, commitSubject,
   Conversation, ConversationError, checkChange, discussionPrompt, discussionSchema, familyOf, jsonSchema, notePrompt, noteSchema, refinementProblem, refinementPrompt, refinementSchema, refinementScope,
 } from '@factory/workflow';
 import type { AgentPhase, AgentRuntime, Answer, ConversationMessage, ConversationState, ConversationTopic, Note, ProposedChange, PullRequestRef, Rejection, Ticket, TicketChange } from '@factory/workflow';
@@ -178,7 +179,7 @@ export class Conversations {
     if (!topic) throw new Error(`#${number} gibt es nicht mehr.`);
     const problem = refinementProblem(topic);
     if (problem) throw new Error(problem);
-    const answer = await this.#ask(entry, runtime, 'refinement', refinementPrompt(topic, tickets, messages), refinementSchema, signal);
+    const answer = await this.#ask(entry, runtime, 'refinement', refinementPrompt(topic, tickets, messages, this.#options.factory.language), refinementSchema, signal);
     const changes: TicketChange[] = [];
     const rejected: Rejection[] = [];
     const seen = refinementScope(topic, tickets);
@@ -219,7 +220,7 @@ export class Conversations {
 
   async #discuss(entry: Entry, runtime: AgentRuntime, page: string | null, messages: readonly ConversationMessage[], signal: AbortSignal): Promise<Answer> {
     const { specification } = this.#options;
-    const answer = await this.#ask(entry, runtime, 'diskussion', discussionPrompt(await this.#page(page), messages), discussionSchema, signal);
+    const answer = await this.#ask(entry, runtime, 'diskussion', discussionPrompt(await this.#page(page), messages, this.#options.factory.language), discussionSchema, signal);
     const known = new Set((await specification.search('')).map((hit) => hit.id));
     const sources = [...new Set(answer.sources.map((source) => /[A-Z]+-\d+/.exec(source)?.[0] ?? source))];
     return {
@@ -257,7 +258,7 @@ export class Conversations {
     if (pullRequest) throw new ConversationError('Die Notiz ist schon eingereicht.');
     entry.submitting = true;
     try {
-      const { root, worktrees, config, submitter, backlog } = this.#options;
+      const { root, worktrees, config, submitter, backlog, factory } = this.#options;
       conversation.setNote(note);
       const [checkout, login] = await Promise.all([checkoutState(root), backlog.login()]);
       // Sonst kämen fremde, noch nicht gepushte Commits mit in den PR.
@@ -268,12 +269,24 @@ export class Conversations {
         const file = `${INBOX}/${new Date().toISOString().slice(0, 10)}-${name}.md`;
         await mkdir(join(workspace.path, INBOX), { recursive: true });
         await writeFile(join(workspace.path, file), `# ${note.title}\n\n${note.markdown.trim()}\n`, { flag: 'wx' });
-        await workspace.commit(`Source: ${note.title}`);
+        // Auch eine Notiz landet auf main nur mit Ticket (CON-004).
+        const english = factory.language === 'en';
+        const ticket = await factory.createTicket({
+          type: 'Chore', title: `${english ? 'Capture note' : 'Notiz aufnehmen'}: ${note.title}`, parent: null,
+          body: `### Zweck\n\nErgebnis einer Diskussion als Quelle für die Spezifikation ablegen: \`${file}\``,
+        });
+        const commit = { type: 'chore' as const, ticket: ticket.number, title: ticket.title };
+        const task = english ? 'Add the note to the inbox' : 'Notiz in der Inbox ablegen';
+        await workspace.commit(commitMessage({
+          ...commit,
+          description: english ? 'Adds the outcome of a specification discussion as a source for the next capture.' : 'Legt das Ergebnis einer Diskussion als Quelle für das nächste Capture ab.',
+          tasks: [{ number: await backlog.createTask(ticket.number, task), title: task }],
+        }));
         await workspace.push();
         const about = topic.kind === 'diskussion' && topic.page ? ` zu ${topic.page.id} ${topic.page.title}` : '';
         const created = await submitter.create({
           branch: workspace.branch,
-          title: `Source: ${note.title}`,
+          title: commitSubject(commit),
           body: `Ergebnis einer Diskussion der Spezifikation${about}. Entworfen mit KI (${conversation.state.messages.at(-1)?.author}), geprüft und eingereicht von ${login}.\n\nDer PR legt nur \`${file}\` an. Die Seiten der Spezifikation ändern sich erst mit dem Capture dieser Quelle.`,
         });
         conversation.setPullRequest(created);

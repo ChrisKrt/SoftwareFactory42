@@ -28,6 +28,7 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 - [DT-022](wiki/domain-terms/DT-022-feature-branch.md) - Feature Branch (draft)
 - [DT-023](wiki/domain-terms/DT-023-pull-request.md) - Pull Request (draft)
 - [DT-024](wiki/domain-terms/DT-024-ubiquitous-language.md) - Ubiquitous Language (draft)
+- [DT-025](wiki/domain-terms/DT-025-task.md) - Task (draft)
 
 ## Goals
 
@@ -68,6 +69,7 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 - [CON-001](wiki/constraints/CON-001-lokales-dashboard-und-datenquellen.md) - Lokales Dashboard und Datenquellen (draft)
 - [CON-002](wiki/constraints/CON-002-geschutzte-integration.md) - Geschützte Integration (draft)
 - [CON-003](wiki/constraints/CON-003-deutsche-projektsprache.md) - Deutsche Projektsprache (draft)
+- [CON-004](wiki/constraints/CON-004-commits-auf-main.md) - Commits auf main (draft)
 
 ## Resources
 

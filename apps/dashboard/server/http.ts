@@ -1,6 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, relative, sep } from 'node:path';
-import { AnswerError, ConversationError, ISSUE_TYPES, PLANNING_MODES, STATUSES } from '@factory/workflow';
+import { AnswerError, ConversationError, ISSUE_TYPES, LANGUAGES, PLANNING_MODES, STATUSES } from '@factory/workflow';
 import type { RunState } from '@factory/workflow';
 import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
@@ -69,6 +69,10 @@ export async function createServer(factory: Factory, specification: Specificatio
 
   type WithNumber = { Params: { number: string } };
   app.get('/api/overview', () => factory.overview());
+  app.put('/api/language', async (request) => {
+    await factory.setLanguage(z.object({ language: z.enum(LANGUAGES) }).parse(request.body).language);
+    return { language: factory.language };
+  });
   app.post('/api/tickets', (request) => factory.createTicket(newTicket.parse(request.body)));
   app.patch<WithNumber>('/api/tickets/:number', async (request) => {
     const id = number.parse(request.params.number);

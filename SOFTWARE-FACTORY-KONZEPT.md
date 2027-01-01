@@ -198,11 +198,12 @@ Neben der Security des entstehenden Produkts wird die Factory selbst betrachtet.
 - Zielbild: Trunk-based Development mit kurzlebigen Arbeitszweigen.
 - Pro Feature gibt es einen kurzlebigen Feature-Branch. Im ersten Inkrement gibt es keine separaten Story-Branches; ein Feature wird gemeinsam in einem finalen PR integriert.
 - Bugs und Chores können unabhängig bearbeitet werden und erhalten jeweils einen kurzlebigen Branch und PR.
-- Die resultierenden Commits sollen sein:
-  - `feat(#<ticketnummer>): <ticket titel>`
-  - `fix(#<ticketnummer>): <ticket titel>`
-  - `chore(#<ticketnummer>): <ticket titel>`
-- Während der Arbeit auf einem Branch: `task(#<ticketnummer>): <ticket titel>`; Review-Korrekturen als Fixup-Commits.
+- Auf `main` gibt es je User Story, Bug oder Chore genau einen Commit:
+  - `feat(#<User Story>): <Titel der User Story>`
+  - `fix(#<Bug>): <Titel des Bugs>`
+  - `chore(#<Chore>): <Titel des Chores>`
+- Im Text des Commits stehen eine Beschreibung und die Tasks als `task(#<Task>): <Titel der Task>`. Tasks sind die Todos des Implementierungsagenten und seiner Subagenten, jede mit eigenem GitHub-Issue unter ihrem Ticket.
+- Die Sprache der Commits folgt der Sprache der Oberfläche. Ein Pflicht-Check vergleicht die Commits eines PR mit ihren Issues.
 - `main` erlaubt keine direkten Pushes. PRs benötigen mindestens eine menschliche Freigabe und die erforderlichen grünen Checks.
 - Der menschliche Merge erfolgt manuell per GitHub **Rebase and merge**, damit die Historie linear bleibt und der geschützte PR-Weg eingehalten wird. Squash- und Auto-Merge sind nicht vorgesehen.
 

@@ -30,6 +30,14 @@ test('liefert Berechtigungen statt Rollen', async () => {
   expect(overview.tickets[1].permissions).toEqual({ editContent: true, markObsolete: true, statuses: ['Backlog'] });
 });
 
+test('stellt die Sprache um, der Commits und Tickets folgen', async () => {
+  const put = (language: string) => app.inject({ method: 'PUT', url: '/api/language', headers, payload: { language } });
+  expect((await put('fr')).statusCode).toBe(400);
+  expect((await put('en')).json()).toEqual({ language: 'en' });
+  expect((await app.inject({ url: '/api/overview', headers })).json().language).toBe('en');
+  await put('de');
+});
+
 test('meldet Regelverstöße und ungültige Eingaben verständlich', async () => {
   const patch = (payload: object) => app.inject({ method: 'PATCH', url: '/api/tickets/2', headers, payload });
   const rule = await patch({ kind: 'status', status: 'Done' });

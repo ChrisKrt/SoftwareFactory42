@@ -1,6 +1,6 @@
 import { createSign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { ISSUE_TYPES, STATUSES } from '@factory/workflow';
+import { ISSUE_TYPES, STATUSES, TASK_TYPE } from '@factory/workflow';
 import type { IssueType, PullRequestPort, Status, Ticket } from '@factory/workflow';
 import type { Backlog, Check, PullRequestStatus } from './backlog.ts';
 import type { FactoryConfig } from './config.ts';
@@ -53,6 +53,9 @@ interface ProjectView {
   sprintField: RawField | null;
   items: Map<number, { id: number; status: Status | null; sprint: string | null }>;
 }
+
+/** Ohne Issue Type trägt ein Label den Typ. */
+const isTask = (issue: RawIssue) => [issue.type?.name, ...issue.labels.map((label) => (typeof label === 'string' ? label : label.name))].some((name) => name?.toLowerCase() === TASK_TYPE.toLowerCase());
 
 export class GitHubBacklog implements Backlog {
   readonly #gh: Gh;
@@ -150,7 +153,7 @@ export class GitHubBacklog implements Backlog {
       this.#all<RawIssue>(`${this.#repo}/issues?state=all`),
       this.#config.project.number === null ? null : this.#projectView(),
     ]);
-    return issues.filter((issue) => !issue.pull_request).map((issue) => this.#ticket(issue, view));
+    return issues.filter((issue) => !issue.pull_request && !isTask(issue)).map((issue) => this.#ticket(issue, view));
   }
 
   async get(number: number): Promise<Ticket> {
@@ -164,7 +167,7 @@ export class GitHubBacklog implements Backlog {
     return (field?.configuration?.iterations ?? []).map((entry) => plain(entry.title) ?? '').filter(Boolean);
   }
 
-  async create(input: { type: IssueType; title: string; body: string; parent: number | null }): Promise<Ticket> {
+  async #createIssue(input: { type: IssueType | typeof TASK_TYPE; title: string; body: string; parent: number | null }): Promise<RawIssue> {
     // Fehlt der Issue Type, trägt ein Label den Typ (ISS-003). GitHub würde ihn sonst still verwerfen.
     const types = await this.#get<{ name: string }[]>(`${this.#repo}/issue-types`).catch(() => []);
     const type = types.find((entry) => entry.name.toLowerCase() === input.type.toLowerCase())?.name;
@@ -176,6 +179,20 @@ export class GitHubBacklog implements Backlog {
     if (input.parent !== null) {
       await this.#send('POST', `${this.#repo}/issues/${input.parent}/sub_issues`, { sub_issue_id: issue.id });
     }
+    return issue;
+  }
+
+  async createTask(parent: number, title: string): Promise<number> {
+    return (await this.#createIssue({ type: TASK_TYPE, title, body: '', parent })).number;
+  }
+
+  async openTasks(parent: number): Promise<number[]> {
+    const issues = await this.#all<RawIssue>(`${this.#repo}/issues/${parent}/sub_issues`);
+    return issues.filter((issue) => issue.state === 'open' && isTask(issue)).map((issue) => issue.number);
+  }
+
+  async create(input: { type: IssueType; title: string; body: string; parent: number | null }): Promise<Ticket> {
+    const issue = await this.#createIssue(input);
     if (this.#config.project.number !== null) await this.setStatus(issue.number, 'Backlog');
     return { ...this.#ticket(issue, null), type: input.type, parent: input.parent, status: this.#config.project.number === null ? null : 'Backlog' };
   }

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { runSandboxed } from '@factory/agent-runtime';
-import type { TestReport, Workspace } from '@factory/workflow';
+import type { StackedCommit, TestReport, Workspace } from '@factory/workflow';
 import type { FactoryConfig } from './config.ts';
 import { exec } from './exec.ts';
 import { parseJUnit } from './junit.ts';
@@ -13,8 +14,8 @@ import { parseJUnit } from './junit.ts';
  */
 const SAFE = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', '-c', 'core.quotePath=false'];
 
-export async function git(cwd: string, args: readonly string[], env?: NodeJS.ProcessEnv): Promise<string> {
-  const result = await exec('git', [...SAFE, ...args], { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env } });
+export async function git(cwd: string, args: readonly string[], env?: NodeJS.ProcessEnv, input?: string): Promise<string> {
+  const result = await exec('git', [...SAFE, ...args], { cwd, input, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env } });
   if (result.code !== 0) throw new Error(`git ${args[0]}: ${result.stderr.trim() || result.stdout.trim()}`);
   return result.stdout.trimEnd();
 }
@@ -124,13 +125,46 @@ export class GitWorkspace implements Workspace {
     return this.head();
   }
 
-  async squash(base: string, message: string): Promise<void> {
+  async restack(base: string, commits: readonly StackedCommit[]): Promise<void> {
     await this.#onBranch();
-    const tree = await git(this.path, ['rev-parse', 'HEAD^{tree}']);
-    if (tree === await git(this.path, ['rev-parse', `${base}^{tree}`])) throw new Error('Der Run hat nichts geändert.');
-    await git(this.path, ['reset', '--soft', base]);
-    await git(this.path, ['commit', '--quiet', '-m', message]);
-    if (tree !== await git(this.path, ['rev-parse', 'HEAD^{tree}'])) throw new Error('Der zusammengefasste Stand weicht vom geprüften ab.');
+    const reviewed = await git(this.path, ['rev-parse', 'HEAD^{tree}']);
+    const trees = new Map<string, Map<string, string>>();
+    const filesOf = async (commit: string) => {
+      const known = trees.get(commit);
+      if (known) return known;
+      // Jeder Eintrag lautet „<Modus> <Art> <Hash>\t<Pfad>“.
+      const entries = (await git(this.path, ['ls-tree', '-r', '-z', '--full-tree', commit])).split('\0').filter(Boolean);
+      const files = new Map(entries.map((entry) => [entry.slice(entry.indexOf('\t') + 1), entry.slice(0, entry.indexOf('\t'))]));
+      trees.set(commit, files);
+      return files;
+    };
+    // Eigener Index, damit der Worktree bis zum letzten Schritt unberührt bleibt.
+    const folder = await mkdtemp(join(tmpdir(), 'factory-index-'));
+    const env = { GIT_INDEX_FILE: join(folder, 'index') };
+    try {
+      await git(this.path, ['read-tree', base], env);
+      let parent = base;
+      let tree = await git(this.path, ['rev-parse', `${base}^{tree}`]);
+      for (const { message, files } of commits) {
+        const removed: string[] = [];
+        const added: string[] = [];
+        for (const { path, from } of files) {
+          const entry = (await filesOf(from)).get(path);
+          if (entry) added.push(`${entry}\t${path}\0`);
+          else removed.push(`0 ${'0'.repeat(40)}\t${path}\0`);
+        }
+        // Entferntes zuerst: Ein Ordner kann eine gleichnamige Datei ersetzen.
+        await git(this.path, ['update-index', '-z', '--index-info'], env, [...removed, ...added].join(''));
+        const next = await git(this.path, ['write-tree'], env);
+        if (next === tree) throw new Error(`Ohne eigene Änderung gibt es keinen Commit: ${message.split('\n')[0]}`);
+        parent = await git(this.path, ['commit-tree', next, '-p', parent, '-F', '-'], undefined, message);
+        tree = next;
+      }
+      if (tree !== reviewed) throw new Error('Der Stand der Commits weicht vom geprüften ab.');
+      await git(this.path, ['reset', '--soft', parent]);
+    } finally {
+      await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
   }
 
   async runTests(signal: AbortSignal): Promise<TestReport> {

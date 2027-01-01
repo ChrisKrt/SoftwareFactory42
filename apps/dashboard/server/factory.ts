@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { FeatureRun, LOCK_LABEL, OBSOLETE_LABEL, isContentLocked, mayEditLockedContent, permissionsFor, readiness } from '@factory/workflow';
-import type { AgentRuntime, HumanAnswer, IssueType, PlanningMode, RunState, Status, Ticket, TicketPermissions } from '@factory/workflow';
+import type { AgentRuntime, HumanAnswer, IssueType, Language, PlanningMode, RunState, Status, Ticket, TicketPermissions } from '@factory/workflow';
 import type { Backlog, PullRequestStatus } from './backlog.ts';
 import type { FactoryConfig } from './config.ts';
 import { GitWorkspace, checkoutState, slug } from './git.ts';
 import type { CheckoutState, RunCommand } from './git.ts';
 import type { Submitter } from './github.ts';
+import type { Settings } from './settings.ts';
 
 /** Verstoß gegen eine Regel. Die Meldung geht an die Person. */
 export class RuleError extends Error {}
@@ -21,6 +22,7 @@ export interface Overview {
   login: string;
   repository: string;
   demo: boolean;
+  language: Language;
   runtime: { name: string | null; problem: string | null };
   submitter: Submitter['identity'];
   checkout: CheckoutState;
@@ -38,6 +40,7 @@ export interface FactoryOptions {
   backlog: Backlog;
   runtime: AgentRuntime | string;
   submitter: Submitter;
+  settings: Settings;
   demo?: boolean;
   /** Nur für die Demo: Testbefehl ohne Sandbox. */
   runCommand?: RunCommand;
@@ -84,6 +87,7 @@ export class Factory {
       login,
       repository: `${config.repository.owner}/${config.repository.name}`,
       demo,
+      language: this.language,
       runtime: { name: typeof runtime === 'string' ? null : runtime.name, problem },
       submitter: submitter.identity,
       checkout,
@@ -97,6 +101,15 @@ export class Factory {
         missing: ticket.type === 'User Story' ? readiness(ticket) : [],
       })),
     };
+  }
+
+  get language(): Language {
+    return this.#options.settings.language;
+  }
+
+  /** Gilt ab dem nächsten Run. Ein laufender behält seine Sprache. */
+  async setLanguage(language: Language): Promise<void> {
+    await this.#options.settings.setLanguage(language);
   }
 
   /** Die Prüfung startet ein SDK. Die Übersicht nutzt deshalb das letzte Ergebnis, der Start prüft neu. */
@@ -202,7 +215,7 @@ export class Factory {
     if (!feature || feature.type !== 'Feature') throw new RuleError(`#${number} ist kein Feature.`);
     if (!feature.open || (feature.status !== 'Ready' && feature.status !== 'Doing')) throw new RuleError('Ein Feature startet nur aus „Ready“ oder nach einem beendeten Run aus „Doing“.');
     const children = tickets.filter((entry) => entry.parent === number && entry.open && entry.type === 'User Story');
-    const stories = children.filter((entry) => entry.status === 'Ready' || entry.status === 'Doing');
+    const stories = children.filter((entry) => entry.status === 'Ready' || entry.status === 'Doing').sort((a, b) => a.number - b.number);
     const incomplete = stories.filter((entry) => readiness(entry).length > 0);
     if (incomplete.length) throw new RuleError(`Nicht vollständig refinert: ${incomplete.map((entry) => `#${entry.number} (${readiness(entry).join(', ')})`).join('; ')}`);
     if (stories.length === 0) throw new RuleError('Das Feature hat keine startbereite User Story.');
@@ -226,9 +239,11 @@ export class Factory {
         startedBy: login,
         baseCommit: checkout.commit,
         planning,
+        language: this.language,
         workspace,
         runtime,
         pullRequests: submitter,
+        createTask: (story, title) => backlog.createTask(story, title),
         checkContent: () => this.#checkContent(active),
         onChange: (state) => this.#listeners.forEach((listener) => listener(state)),
       }),
@@ -261,7 +276,8 @@ export class Factory {
 
   async #finished({ run }: ActiveRun): Promise<void> {
     if (run.state.outcome !== 'pr-offen') return;
-    for (const { number } of [run.state.feature, ...run.state.stories]) {
+    const tasks = run.state.stories.flatMap((story) => story.tasks.flatMap(({ number }) => (number === null ? [] : [{ number }])));
+    for (const { number } of [run.state.feature, ...run.state.stories, ...tasks]) {
       await this.#options.backlog.setStatus(number, 'In Review').catch((error) => run.note(`#${number} blieb auf „Doing“: ${message(error)}`, 'warnung'));
     }
   }
@@ -309,6 +325,10 @@ export class Factory {
     const remaining = open.filter((entry) => entry.status !== 'In Review').map((entry) => entry.number);
     const closing = remaining.length ? done : [...done, feature];
     for (const ticket of closing) {
+      for (const task of await backlog.openTasks(ticket.number)) {
+        await backlog.setStatus(task, 'Done');
+        await backlog.close(task, 'completed');
+      }
       await backlog.setStatus(ticket.number, 'Done');
       await backlog.close(ticket.number, 'completed');
     }
