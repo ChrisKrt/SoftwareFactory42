@@ -91,9 +91,11 @@ export interface ConversationOptions {
   agent: string;
   respond(messages: readonly ConversationMessage[], signal: AbortSignal): Promise<Answer>;
   onChange(state: ConversationState): void;
+  /** Gespeicherter Stand aus einem früheren Lauf des Dashboards. */
+  restored?: ConversationState;
 }
 
-/** Wechselrede zwischen Person und KI. Lebt nur im Speicher; was bleiben soll, steht in Tickets oder einer Notiz. */
+/** Wechselrede zwischen Person und KI. Speichern übernimmt, wer `onChange` hört. */
 export class Conversation {
   readonly #options: ConversationOptions;
   readonly #state: ConversationState;
@@ -101,7 +103,12 @@ export class Conversation {
 
   constructor(options: ConversationOptions) {
     this.#options = options;
-    const { id, topic, startedBy, commit } = options;
+    const { id, topic, startedBy, commit, restored } = options;
+    if (restored) {
+      this.#state = structuredClone(restored);
+      if (restored.status === 'antwortet') Object.assign(this.#state, { status: 'bereit', error: 'Das Dashboard wurde beendet, während die KI gearbeitet hat.' });
+      return;
+    }
     this.#state = { id, topic, startedBy, commit, startedAt: new Date().toISOString(), status: 'bereit', messages: [], error: null, note: null, pullRequest: null };
   }
 

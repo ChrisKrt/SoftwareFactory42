@@ -87,7 +87,8 @@ Drei Bereiche zeigen das Repository selbst. Alle lesen nur den letzten Commit, k
 - Skills und MCP-Server aus dem Repository, siehe Agentenruntime.
 - Eigenständige Läufe für Bugs und Chores, Delegation an die Cloud.
 - Die formale Prüfung der Gates. Sie stehen dafür als reine Funktionen in [`gates.ts`](../../packages/workflow/src/gates.ts).
-- Runs und Gespräche überleben keinen Neustart des Dashboards. Branch, Worktree und PR bleiben erhalten, ebenso geänderte Tickets und eingereichte Notizen.
+- Runs überleben keinen Neustart des Dashboards. Branch, Worktree und PR bleiben erhalten.
+- Gespräche liegen unter `~/.software-factory/conversations` und gehen nach einem Neustart weiter. Eine dabei unterbrochene Antwort lässt sich erneut anfordern. Übrig gebliebene Arbeitskopien löscht der nächste Start.
 - Claude-Modelle liefern über GitHub Copilot längeren Text erst am Ende auf einmal. Die Stücke kommen schon so von GitHub, Werkzeugschritte erscheinen sofort.
 
 ## Tests

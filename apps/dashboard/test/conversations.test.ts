@@ -1,4 +1,4 @@
-import { access, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import type { AgentRuntime, AgentTask, ConversationState } from '@factory/workflow';
@@ -169,4 +169,48 @@ test('startet ohne Runtime kein Gespräch', async () => {
   const { conversations } = await demo('Anmeldung fehlt');
   await expect(conversations.startDiscussion(say('x'))).rejects.toThrow('Anmeldung fehlt');
   expect(conversations.list()).toEqual([]);
+});
+
+test('führt Gespräche nach einem Neustart fort und räumt Arbeitskopien auf', async () => {
+  const folders: string[] = [];
+  let hang = false;
+  const created = await demo(script((task) => {
+    folders.push(task.worktree);
+    return hang ? new Promise((_resolve, reject) => task.signal.addEventListener('abort', () => reject(task.signal.reason))) : Promise.resolve(`Antwort ${folders.length}`);
+  }));
+  const { id } = await created.conversations.startDiscussion(say('Erste Frage'));
+  await settled(created, id);
+  hang = true;
+  await created.conversations.say(id, say('Zweite Frage'));
+  await expect.poll(() => folders.length).toBe(2);
+  await created.conversations.close();
+  await expect(access(folders[0]!)).rejects.toThrow();
+
+  hang = false;
+  created.conversations = created.openConversations();
+  await created.conversations.restore();
+  expect(state(created, id)).toMatchObject({ status: 'bereit', error: 'Die Antwort wurde abgebrochen.' });
+  created.conversations.retry(id);
+  expect((await settled(created, id)).messages.map((entry) => entry.text)).toEqual(['Erste Frage', 'Antwort 1', 'Zweite Frage', 'Antwort 3']);
+});
+
+test('räumt nach einem harten Ende auf und macht eine unterbrochene Antwort wiederholbar', async () => {
+  let folder = '';
+  const created = await demo(script((task) => {
+    folder = task.worktree;
+    return new Promise((_resolve, reject) => task.signal.addEventListener('abort', () => reject(task.signal.reason)));
+  }));
+  const { id } = await created.conversations.startDiscussion(say('Frage'));
+  await expect.poll(() => folder).not.toBe('');
+  const foreign = join(folder, '../gespraech-00000000');
+  await mkdir(foreign);
+
+  // Der alte Prozess ist ohne close() weg.
+  const next = created.openConversations();
+  await next.restore();
+  await next.removeLeftovers();
+  await expect(access(folder)).rejects.toThrow();
+  await access(foreign);
+  expect(next.list()).toMatchObject([{ id, status: 'bereit', error: expect.stringContaining('beendet') }]);
+  await next.close();
 });

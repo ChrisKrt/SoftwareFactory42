@@ -39,4 +39,4 @@ superseded-by:
 
 **Diskussion.** Die KI belegt Aussagen mit Seiten der Spezifikation. Das Ergebnis entwirft sie als Notiz; die Person prüft sie und reicht sie als Pull Request für `sys42/spec/inbox/` ein. Seiten ändern sich erst mit dem Capture. Braucht die KI eine Entscheidung, darf sie ein Formular zeigen. Ein Klick darin wird zu einer Nachricht der Person und löst sonst nichts aus.
 
-**Rechte.** Die KI liest nur eine saubere Kopie des aktuellen Commits und hat keinen Zugriff auf GitHub. Gespräche werden nicht dauerhaft gespeichert.
+**Rechte.** Die KI liest nur eine saubere Kopie des aktuellen Commits und hat keinen Zugriff auf GitHub. Gespräche speichert das Dashboard nur auf dem Rechner der Person; sie gehen nach einem Neustart weiter.
