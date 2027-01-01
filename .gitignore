@@ -7,3 +7,6 @@ sys42/.obsidian/workspace*.json
 
 .env
 .env.*
+
+# private Schlüssel, etwa der GitHub App des Agenten
+*.pem
