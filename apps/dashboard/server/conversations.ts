@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
   Conversation, ConversationError, checkChange, discussionPrompt, discussionSchema, familyOf, jsonSchema, notePrompt, noteSchema, refinementProblem, refinementPrompt, refinementSchema, refinementScope,
@@ -136,7 +136,9 @@ export class Conversations {
     if (!entry.conversation.active) return;
     entry.conversation.end();
     await entry.work;
-    await git(this.#options.root, ['worktree', 'remove', '--force', entry.folder]).catch(() => {});
+    // Unter Windows hält der beendete Agent den Ordner noch kurz fest, daher mit Wiederholung statt „git worktree remove“.
+    await rm(entry.folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
+    await git(this.#options.root, ['worktree', 'prune']).catch(() => {});
   }
 
   /** Beendet alle Gespräche und entfernt ihre Arbeitskopien. */

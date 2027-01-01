@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { rm } from "node:fs/promises";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -61,9 +62,10 @@ for (const kind of kinds) {
       writeFileSync(path.join(worktree, "innen.txt"), "INHALT-INNEN");
       writeFileSync(path.join(base, "aussen.txt"), "INHALT-AUSSEN");
     });
-    afterEach(() => {
+    afterEach(async () => {
       for (const server of open.splice(0)) server.close();
-      rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      // Unter Windows hält der beendete Agent sein Arbeitsverzeichnis noch kurz fest. rmSync wiederholt bei EBUSY nicht, rm schon.
+      await rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     });
 
     async function run(steps: Step[], task: Partial<AgentTask> = {}) {
