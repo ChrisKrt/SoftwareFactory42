@@ -29,7 +29,10 @@ test('zeigt die Commits und öffnet einen davon', async ({ page }) => {
   const commits = page.getByRole('list', { name: /^Commits auf/ });
   await expect(commits.getByRole('listitem').first()).toBeVisible();
   await accessible(page);
-  await commits.getByRole('listitem').first().locator('a[href^="#/git/"]').click();
+  // Ganz rechts in der Zeile, weit weg vom Titel.
+  const row = commits.getByRole('listitem').first();
+  const { width, height } = (await row.boundingBox())!;
+  await row.click({ position: { x: width - 4, y: height / 2 } });
   const files = page.getByRole('region', { name: 'Geänderte Dateien' });
   await expect(files.getByRole('heading')).toContainText('geändert');
   await accessible(page);
