@@ -5,7 +5,7 @@ title: Systemkontext Factory Dashboard
 status: draft
 created: 2026-12-31
 updated: 2027-01-01
-sources: ["[[SRC-001-software-factory-konzept]]"]
+sources: ["[[SRC-001-software-factory-konzept]]", "[[SRC-002-auftrag-zur-agentenruntime]]"]
 related: []
 tags: [context]
 kind: business
@@ -18,7 +18,7 @@ diagram: generated
 
 **Außerhalb.** GitHub-Organisationsverwaltung und Project-Schema, eigene fachliche Backlog-Datenbank, automatische Merges und eine allgemeine Multi-Tenant-Plattform. Plugin-Architektur und Microfrontends sind keine Factory-Anforderung.
 
-**Schnittstellen.** [[EIF-001-github]] für Project, Issues, Repository, Runs und PRs; [[EIF-002-copilot-sdk]] für lokale KI-Unterstützung. systems42 liegt als Markdown im lokalen Repository; Agenten lesen die Quellen lokal (erster Weg) oder in der Cloud (später).
+**Schnittstellen.** [[EIF-001-github]] für Project, Issues, Repository, Runs und PRs; [[EIF-002-copilot-sdk]] und [[EIF-003-claude-agent-sdk]] für lokale KI-Unterstützung. systems42 liegt als Markdown im lokalen Repository; Agenten lesen die Quellen lokal (erster Weg) oder in der Cloud (später).
 
 **Nutzende.** [[STK-001-verantwortliche-entwickelnde-person]].
 

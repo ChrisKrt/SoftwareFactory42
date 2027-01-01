@@ -4,8 +4,8 @@ type: roadmap-entry
 title: Erstes Inkrement Factory Dashboard
 status: draft
 created: 2026-12-31
-updated: 2026-12-31
-sources: ["[[SRC-001-software-factory-konzept]]"]
+updated: 2027-01-01
+sources: ["[[SRC-001-software-factory-konzept]]", "[[SRC-002-auftrag-zur-agentenruntime]]"]
 related: []
 tags: [roadmap-entry]
 kind: deliverable
@@ -22,8 +22,8 @@ uses: ["[[RES-001-team-und-werkzeuge]]"]
 
 # Erstes Inkrement Factory Dashboard
 
-**Liefergegenstand.** Eigenständiges Dashboard für die Factory selbst und genau ein GitHub Project: Backlog bearbeiten, systems42 nutzen, Features delegieren und Ergebnisse verfolgen.
+**Liefergegenstand.** Eigenständiges Dashboard für die Factory selbst und genau ein GitHub Project: Backlog bearbeiten, systems42 nutzen, Features lokal ausführen und Ergebnisse verfolgen. Claude ist über beide Anbindungen aus [[DR-003-zwei-agenten-sdks-hinter-eigener-schnittstelle]] nutzbar. „An Cloud delegieren“ aus [[FR-003-feature-delegieren]] gehört nicht zu diesem Inkrement.
 
-**Voraussetzungen.** [[ISS-001-machbarkeit-der-github-runtime]] ist ein hartes Go/No-go; [[ISS-003-github-konfiguration]] und [[ISS-002-cra-anwendbarkeit]] sind zu prüfen.
+**Voraussetzungen.** [[ISS-005-machbarkeit-der-lokalen-runtime]] ist das harte Go/No-go für den lokalen Weg. [[ISS-003-github-konfiguration]] und [[ISS-002-cra-anwendbarkeit]] sind zu prüfen. [[ISS-001-machbarkeit-der-github-runtime]] blockiert nur die spätere Cloud-Delegation, nicht dieses Inkrement.
 
 **Termin und Verantwortung.** Noch nicht festgelegt. ATIF und Open Factory Spec nur bei einfacher Integration ohne nennenswerten Zusatzaufwand; ansonsten außerhalb des MVP.

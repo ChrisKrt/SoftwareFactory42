@@ -4,14 +4,14 @@ type: building-block
 title: Factory Dashboard
 status: draft
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 sources: ["[[SRC-001-software-factory-konzept]]"]
 related: []
 tags: [building-block]
 parent:
 drivers: []
 decisions: []
-uses: []
+uses: ["[[BB-003-lokale-agentenruntime]]", "[[EIF-001-github]]"]
 location:
 state: target
 superseded-by:
@@ -27,7 +27,7 @@ Das lokale Dashboard bietet die tägliche Oberfläche für Backlog, systems42, R
 
 ## Interfaces
 
-Es nutzt [[EIF-001-github]], [[EIF-002-copilot-sdk]] und den lokalen Repository-Checkout. Es ist nicht die fachliche Datenquelle.
+Es nutzt [[EIF-001-github]], den lokalen Repository-Checkout und für alle KI-Funktionen [[BB-003-lokale-agentenruntime]]. Es ist nicht die fachliche Datenquelle.
 
 ## Quality / Performance
 
@@ -35,4 +35,4 @@ Loopback-Bindung und bestehende `gh auth` gemäß [[CON-001-lokales-dashboard-un
 
 ## Open issues
 
-Technologieauswahl für UI und SDK-Integration sowie konkrete Zugriffsgrenzen sind offen.
+Technologieauswahl für die UI sowie konkrete Zugriffsgrenzen sind offen.

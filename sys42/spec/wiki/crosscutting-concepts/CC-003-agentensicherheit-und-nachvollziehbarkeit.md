@@ -4,7 +4,7 @@ type: crosscutting-concept
 title: Agentensicherheit und Nachvollziehbarkeit
 status: draft
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 sources: ["[[SRC-001-software-factory-konzept]]"]
 related: []
 tags: [crosscutting-concept]
@@ -24,6 +24,6 @@ superseded-by:
 
 Tickets, Dokumente, Repositories und Tool-Ausgaben sind potenziell unvertrauenswürdige Eingaben. Prompt Injection, Secrets, Supply Chain, externe Zugriffe und Tool-Rechte sind im Threat Modeling zu berücksichtigen.
 
-Refinement erhält nur im expliziten Auftrag die erforderlichen Issue-Schreibrechte; Planungs-, Implementierungs- und Review-Agenten ändern keine Issue- oder Project-Felder. Review-Agenten sind read-only. Die Runtime muss diese Grenzen technisch durchsetzen; andernfalls blockiert [[ISS-001-machbarkeit-der-github-runtime]] das MVP.
+Refinement erhält nur im expliziten Auftrag die erforderlichen Issue-Schreibrechte; Planungs-, Implementierungs- und Review-Agenten ändern keine Issue- oder Project-Felder. Review-Agenten sind read-only. Die Runtime muss diese Grenzen technisch durchsetzen; andernfalls ist der betroffene Weg blockiert: lokal nach [[ISS-005-machbarkeit-der-lokalen-runtime]], Cloud nach [[ISS-001-machbarkeit-der-github-runtime]].
 
 Anforderungen, Issues, Änderungen, Tests, Releases und Risiken werden verlinkt. Vollständige Agenten-Trajectories und der Plan werden nicht dauerhaft gespeichert; der finale PR enthält eine knappe Review- und Testzusammenfassung. Anwendbare CRA-Pflichten benötigen eine belegte Kette Pflicht → Anforderung → Umsetzung → Prüf-/Betriebsnachweis; die Spezifikation allein ist kein Konformitätsnachweis.
