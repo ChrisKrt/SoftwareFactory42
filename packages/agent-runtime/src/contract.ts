@@ -1,0 +1,39 @@
+/** Phasen eines Agenten-Runs. Die Phase bestimmt die Rechte, siehe policy.ts. */
+export type Phase = "planning" | "plan-review" | "implementation" | "review";
+
+export interface AgentTask {
+  phase: Phase;
+  /** Worktree des Features. Der Agent arbeitet nur darin. */
+  worktree: string;
+  prompt: string;
+  model: string;
+  /** Fragt die verantwortliche Person vor jedem Shell-Befehl. Ohne Antwortweg wird abgelehnt. */
+  approveShell?: (command: string) => Promise<boolean>;
+  signal?: AbortSignal;
+  /** JSON Schema (Wurzel: object). Das Ergebnis steht dann geparst in AgentResult.data. */
+  schema?: Record<string, unknown>;
+}
+
+export interface Denial {
+  action: string;
+  target: string;
+  reason: string;
+}
+
+export interface AgentResult {
+  status: "completed" | "failed" | "aborted";
+  text: string;
+  /** Nur bei gesetztem schema. Vom Modell geliefert, also vor Gebrauch fachlich prüfen. */
+  data?: unknown;
+  error?: string;
+  /** Was Rechteprüfung oder Person abgelehnt haben. Was schon die Sandbox eines SDK verhindert, fehlt hier. */
+  denials: Denial[];
+}
+
+/** Einziger Zugang der Factory zu einem Agenten-SDK. */
+export interface AgentRuntime {
+  readonly id: "copilot" | "claude";
+  /** Vor dem Start eines Runs prüfen: Grund, warum die Phase auf diesem Rechner nicht laufen darf, sonst undefined. */
+  unavailable(phase: Phase): Promise<string | undefined>;
+  run(task: AgentTask): Promise<AgentResult>;
+}
