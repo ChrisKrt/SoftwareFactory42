@@ -3,17 +3,25 @@ import type { PullRequestRef, TestStatus } from './model.ts';
 /** Was der Ablauf von der Agentenruntime braucht. Rechte und Sandbox setzt die Runtime je Phase durch. */
 export type AgentPhase = 'planung' | 'planreview' | 'tests' | 'implementierung' | 'review' | 'refinement' | 'diskussion';
 
+/** Was ein Agent gerade tut, zur Anzeige. Mit `outputSchema` ist der Text der letzten Nachricht das JSON des Ergebnisses. */
+export type AgentEvent =
+  | { type: 'message' }
+  | { type: 'text'; delta: string }
+  | { type: 'tool'; id: string; name: string; input: Record<string, unknown> }
+  | { type: 'tool-end'; id: string; ok: boolean };
+
 export interface AgentTask {
   phase: AgentPhase;
   /** Anzeigename, z. B. „Planungsagent“ oder „Review: Dokumentation“. */
   role: string;
   worktree: string;
   prompt: string;
-  /** JSON-Schema, dem das Ergebnis entsprechen muss. */
-  outputSchema: Record<string, unknown>;
+  /** JSON-Schema, dem das Ergebnis entsprechen muss. null: Das Ergebnis ist freier Text. */
+  outputSchema: Record<string, unknown> | null;
   signal: AbortSignal;
   /** Wird vor jedem Shell-Befehl gefragt. */
   confirmShell(command: string): Promise<boolean>;
+  onEvent?(event: AgentEvent): void;
 }
 
 export interface AgentRuntime {

@@ -1,30 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
-import Markdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { useState } from 'react';
 import { ISSUE_TYPES, PLANNING_MODES } from '@factory/workflow/model';
 import type { IssueType, PlanningMode } from '@factory/workflow/model';
 import type { TicketView } from '../../server/factory.ts';
 import { familyOf, refinementProblem } from '@factory/workflow/refinement';
+import { t } from './i18n.ts';
 import { api, useAction, useShared } from './api.ts';
-import { StartConversation } from './conversation.tsx';
+import { useChat } from './chat-state.tsx';
+import { Markdown } from './markdown.tsx';
 import { PullRequestPanel } from './pull-request.tsx';
+import { Dialog, Icon, TypeIcon, plainTitle } from './ui.tsx';
+import { open, useWorkbench } from './workbench.tsx';
 
-function Dialog({ title, onClose, children }: { title: string; onClose(): void; children: React.ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current!;
-    if (!dialog.open) dialog.showModal();
-  }, []);
-  return (
-    <dialog ref={ref} aria-label={title} onClose={onClose}>
-      <header><h2>{title}</h2><button type="button" onClick={() => ref.current!.close()}>Schließen</button></header>
-      {children}
-    </dialog>
-  );
+export function TicketPage({ number }: { number: number }) {
+  const { overview, error } = useShared();
+  const ticket = overview?.tickets.find((entry) => entry.number === number);
+  if (!ticket) return error ? null : <p className="empty">{overview ? t(`Ticket #${number} gibt es nicht.`, `Ticket #${number} does not exist.`) : t('Ticket wird geladen …', 'Loading ticket …')}</p>;
+  return <Ticket key={number} ticket={ticket} />;
 }
 
-export function TicketDialog({ ticket, onOpen, onClose }: { ticket: TicketView; onOpen(number: number): void; onClose(): void }) {
+function Ticket({ ticket }: { ticket: TicketView }) {
   const { overview, runs, reload } = useShared();
+  const { pin } = useWorkbench();
   const { busy, error, perform } = useAction();
   const [editing, setEditing] = useState(false);
   const [assignees, setAssignees] = useState(ticket.assignees.join(', '));
@@ -32,100 +28,89 @@ export function TicketDialog({ ticket, onOpen, onClose }: { ticket: TicketView; 
   const active = runs?.find((run) => run.outcome === 'läuft' && (run.feature.number === ticket.number || run.stories.some((story) => story.number === ticket.number)));
 
   return (
-    <Dialog title={`${ticket.type ?? 'Ticket'} #${ticket.number}`} onClose={onClose}>
+    <article className="page" aria-label={`${ticket.type ?? 'Ticket'} #${ticket.number}`}>
+      <p className="kicker"><TypeIcon type={ticket.type} /> {ticket.type ?? 'Ticket'} #{ticket.number}</p>
       {error && <p className="error" role="alert">{error}</p>}
       {editing ? (
         <ContentForm
           initial={ticket}
           busy={busy}
-          warning={active ? 'Zu diesem Ticket läuft ein Run. Speichern macht ihn ungültig.' : null}
+          warning={active ? t('Zu diesem Ticket läuft ein Run. Speichern macht ihn ungültig.', 'A run is in progress for this ticket. Saving invalidates it.') : null}
           onCancel={() => setEditing(false)}
           onSave={async (content) => { if (await change(() => api.changeTicket(ticket.number, { kind: 'content', ...content }))) setEditing(false); }}
         />
       ) : (
         <>
-          <h3 className="headline">{ticket.title}</h3>
+          <h1>{plainTitle(ticket.title)}</h1>
           <div className="fields">
             <label>Status
               <select value={ticket.status ?? ''} disabled={busy || ticket.permissions.statuses.length === 0} onChange={(event) => void change(() => api.changeTicket(ticket.number, { kind: 'status', status: event.target.value }))}>
-                {ticket.status === null && <option value="">Ohne Status</option>}
+                {ticket.status === null && <option value="">{t('Ohne Status', 'No status')}</option>}
                 {[...(ticket.status ? [ticket.status] : []), ...ticket.permissions.statuses].map((status) => <option key={status}>{status}</option>)}
               </select>
             </label>
             <label>Sprint
               <select value={ticket.sprint ?? ''} disabled={busy || !overview?.sprints.length} onChange={(event) => void change(() => api.changeTicket(ticket.number, { kind: 'sprint', sprint: event.target.value || null }))}>
-                <option value="">Ohne Sprint</option>
+                <option value="">{t('Ohne Sprint', 'No sprint')}</option>
                 {overview?.sprints.map((sprint) => <option key={sprint}>{sprint}</option>)}
               </select>
             </label>
             <form onSubmit={(event) => { event.preventDefault(); void change(() => api.changeTicket(ticket.number, { kind: 'assignees', assignees: assignees.split(/[\s,]+/).filter(Boolean) })); }}>
-              <label>Zuständig<input value={assignees} placeholder="GitHub-Namen" onChange={(event) => setAssignees(event.target.value)} /></label>
-              <button type="submit" disabled={busy || assignees === ticket.assignees.join(', ')}>Zuweisen</button>
+              <label>{t('Zuständig', 'Assignees')}<input value={assignees} placeholder={t('GitHub-Namen', 'GitHub names')} onChange={(event) => setAssignees(event.target.value)} /></label>
+              <button type="submit" disabled={busy || assignees === ticket.assignees.join(', ')}>{t('Zuweisen', 'Assign')}</button>
             </form>
           </div>
-          {ticket.missing.length > 0 && ticket.open && <div className="hint"><strong>Für „Ready“ fehlt noch:</strong><ul>{ticket.missing.map((text) => <li key={text}>{text}</li>)}</ul></div>}
-          {ticket.locked && ticket.open && <p className="hint">{ticket.permissions.editContent ? 'Der Inhalt ist gesperrt. Du darfst ihn trotzdem ändern.' : 'Der Inhalt ist gesperrt. Ändern dürfen ihn nur Product Owner und Architecture Lead.'}</p>}
-          {ticket.type === 'Feature' && <FeaturePanel ticket={ticket} running={active?.id ?? null} onOpen={onOpen} onStarted={onClose} />}
+          {ticket.missing.length > 0 && ticket.open && <div className="hint"><strong>{t('Für „Ready“ fehlt noch:', 'Still missing for “Ready”:')}</strong><ul>{ticket.missing.map((text) => <li key={text}>{text}</li>)}</ul></div>}
+          {ticket.locked && ticket.open && <p className="hint">{ticket.permissions.editContent ? t('Der Inhalt ist gesperrt. Du darfst ihn trotzdem ändern.', 'The content is locked. You may still change it.') : t('Der Inhalt ist gesperrt. Ändern dürfen ihn nur Product Owner und Architecture Lead.', 'The content is locked. Only the product owner and architecture lead may change it.')}</p>}
+          {ticket.type === 'Feature' && <FeaturePanel ticket={ticket} running={active?.id ?? null} />}
           <Refinement ticket={ticket} running={active !== undefined} />
-          <div className="prose"><Markdown remarkPlugins={[remarkGfm]}>{ticket.body || '_Keine Beschreibung_'}</Markdown></div>
+          <Markdown text={ticket.body || t('_Keine Beschreibung_', '_No description_')} />
           <footer>
-            <button type="button" disabled={busy || !ticket.permissions.editContent} onClick={() => setEditing(true)}>Bearbeiten</button>
-            <a className="button" href={ticket.url} target="_blank" rel="noreferrer">In GitHub öffnen</a>
+            <button type="button" disabled={busy || !ticket.permissions.editContent} onClick={() => { setEditing(true); pin(); }}><Icon name="edit" /> {t('Bearbeiten', 'Edit')}</button>
+            <a className="button" href={ticket.url} target="_blank" rel="noreferrer"><Icon name="github" /> {t('In GitHub öffnen', 'Open on GitHub')}</a>
             {ticket.permissions.markObsolete && <Obsolete busy={busy} onConfirm={async (copy) => {
-              const done = await change(async () => {
+              await change(async () => {
                 const { replacement } = await api.obsolete(ticket.number, copy);
-                if (replacement) { await reload(); onOpen(replacement.number); }
+                if (replacement) { await reload(); open(`tickets/${replacement.number}`); }
               });
-              if (done && !copy) onClose();
             }} />}
           </footer>
         </>
       )}
-    </Dialog>
+    </article>
   );
 }
 
-/** Startet den Auftrag ausdrücklich: Danach ändert die KI Tickets ohne Einzelbestätigung. */
+/** Bereitet den Auftrag im Chat vor. Erst mit dem Absenden ändert die KI Tickets ohne Einzelbestätigung. */
 function Refinement({ ticket, running }: { ticket: TicketView; running: boolean }) {
   const { overview, conversations } = useShared();
-  const [asking, setAsking] = useState(false);
-  const family = familyOf(ticket);
-  const current = conversations?.find((entry) => {
-    const { topic } = entry;
+  const { show, prepareRefinement } = useChat();
+  const current = conversations?.find(({ topic, status }) => {
     const other = topic.kind === 'refinement' && overview?.tickets.find((candidate) => candidate.number === topic.ticket);
-    return entry.status !== 'beendet' && other && familyOf(other) === family;
+    return status !== 'beendet' && other && familyOf(other) === familyOf(ticket);
   });
-  if (current) return window.location.hash === `#/gespraeche/${current.id}` ? null : <p><a className="button" href={`#/gespraeche/${current.id}`}>Laufendes Refinement ansehen</a></p>;
+  if (current) return <p><button type="button" onClick={() => show(current.id)}><Icon name="comment-discussion" /> {t('Laufendes Refinement ansehen', 'View current refinement')}</button></p>;
   if (running || refinementProblem(ticket) !== null) return null;
-  if (!asking) return <p><button type="button" onClick={() => setAsking(true)}>Mit KI refinen …</button></p>;
-  const feature = overview?.tickets.find((entry) => entry.number === family && entry.type === 'Feature');
-  return (
-    <section className="panel" aria-label="Refinement">
-      <h3>Mit KI refinen</h3>
-      <StartConversation topic={{ kind: 'refinement', ticket: ticket.number }} label="Auftrag" initial={ticket.type === 'Feature' ? 'Refine dieses Feature mit seinen Stories.' : 'Refine dieses Ticket.'} action="Refinement starten">
-        <p className="small">Die KI ändert dabei ohne weitere Rückfrage {ticket.type === 'Feature' ? `#${ticket.number} und seine Stories` : `#${ticket.number}`}{feature && refinementProblem(feature) === null ? ` und legt neue Stories unter #${feature.number} an` : ''}. Bis du das Refinement beendest, startet das Feature nicht.</p>
-      </StartConversation>
-    </section>
-  );
+  return <p><button type="button" onClick={() => prepareRefinement(ticket)}><Icon name="sparkle" /> {t('Mit KI refinen …', 'Refine with AI …')}</button></p>;
 }
 
 function Obsolete({ busy, onConfirm }: { busy: boolean; onConfirm(copy: boolean): void }) {
   const [asking, setAsking] = useState(false);
-  if (!asking) return <button type="button" disabled={busy} onClick={() => setAsking(true)}>Obsolet …</button>;
+  if (!asking) return <button type="button" disabled={busy} onClick={() => setAsking(true)}>{t('Obsolet …', 'Obsolete …')}</button>;
   return (
-    <span className="confirm" role="group" aria-label="Als obsolet schließen">
-      <button type="button" disabled={busy} onClick={() => onConfirm(false)}>Schließen</button>
-      <button type="button" disabled={busy} onClick={() => onConfirm(true)}>Schließen und als neues Ticket kopieren</button>
-      <button type="button" onClick={() => setAsking(false)}>Abbrechen</button>
+    <span className="confirm" role="group" aria-label={t('Als obsolet schließen', 'Close as obsolete')}>
+      <button type="button" disabled={busy} onClick={() => onConfirm(false)}>{t('Schließen', 'Close')}</button>
+      <button type="button" disabled={busy} onClick={() => onConfirm(true)}>{t('Schließen und als neues Ticket kopieren', 'Close and copy as new ticket')}</button>
+      <button type="button" onClick={() => setAsking(false)}>{t('Abbrechen', 'Cancel')}</button>
     </span>
   );
 }
 
 const PLANNING_LABEL: Record<PlanningMode, string> = {
-  'mit-review': 'Mit Plan und Planreview', 'ohne-review': 'Mit Plan, ohne Planreview', ohne: 'Ohne Plan und Planreview',
+  'mit-review': t('Mit Plan und Planreview', 'With plan and plan review'), 'ohne-review': t('Mit Plan, ohne Planreview', 'With plan, without plan review'), ohne: t('Ohne Plan und Planreview', 'Without plan and plan review'),
 };
 
-function FeaturePanel({ ticket, running, onOpen, onStarted }: { ticket: TicketView; running: string | null; onOpen(number: number): void; onStarted(): void }) {
+function FeaturePanel({ ticket, running }: { ticket: TicketView; running: string | null }) {
   const { overview, reload } = useShared();
   const { busy, error, perform } = useAction();
   const [chosen, setChosen] = useState<PlanningMode | null>(null);
@@ -136,35 +121,33 @@ function FeaturePanel({ ticket, running, onOpen, onStarted }: { ticket: TicketVi
   const blockers = [
     ...(overview?.runtime.problem ? [overview.runtime.problem] : []),
     ...(overview?.checkout.problems ?? []),
-    ...(ready.length === 0 ? ['Keine Story ist startbereit.'] : []),
+    ...(ready.length === 0 ? [t('Keine Story ist startbereit.', 'No story is ready to start.')] : []),
   ];
 
   return (
-    <section className="panel" aria-label="Umsetzung">
-      <h3>Stories</h3>
+    <section className="panel" aria-label={t('Umsetzung', 'Implementation')}>
+      <h2>Stories</h2>
       {children.length ? (
         <ul className="stories">{children.map((entry) => (
-          <li key={entry.number}><button type="button" className="link" onClick={() => onOpen(entry.number)}>#{entry.number} {entry.title.replace(/^\[Story\]\s*/i, '')}</button> <span className="pill">{entry.status ?? 'Ohne Status'}</span></li>
+          <li key={entry.number}><a href={`#/tickets/${entry.number}`}>#{entry.number} {plainTitle(entry.title)}</a> <span className="pill">{entry.status ?? t('Ohne Status', 'No status')}</span></li>
         ))}</ul>
-      ) : <p className="empty">Noch keine Stories verknüpft</p>}
-      {running ? <p><a className="button primary" href={`#/laeufe/${running}`}>Laufenden Run ansehen</a></p> : startable && (
+      ) : <p className="empty">{t('Noch keine Stories verknüpft', 'No stories linked yet')}</p>}
+      {running ? <p><a className="button primary" href={`#/laeufe/${running}`}>{t('Laufenden Run ansehen', 'View current run')}</a></p> : startable && (
         <>
           <div className="fields">
-            <label>Planung
+            <label>{t('Planung', 'Planning')}
               <select value={planning} disabled={busy} onChange={(event) => setChosen(event.target.value as PlanningMode)}>
                 {PLANNING_MODES.map((mode) => <option key={mode} value={mode}>{PLANNING_LABEL[mode]}</option>)}
               </select>
             </label>
           </div>
-          {planning === 'ohne' && <p className="small">Der Implementierungsagent beginnt direkt mit den Tests und stellt dir dort offene fachliche Fragen.</p>}
+          {planning === 'ohne' && <p className="small">{t('Der Implementierungsagent beginnt direkt mit den Tests und stellt dir dort offene fachliche Fragen.', 'The implementation agent starts with the tests right away and asks you open functional questions there.')}</p>}
           <button type="button" className="primary" disabled={busy || blockers.length > 0} onClick={() => void perform(async () => {
-            const run = await api.startFeature(ticket.number, planning);
-            onStarted();
-            window.location.hash = `#/laeufe/${run.id}`;
-          })}>{busy ? 'Wird gestartet …' : 'Feature lokal starten'}</button>
+            open(`laeufe/${(await api.startFeature(ticket.number, planning)).id}`);
+          })}><Icon name="play" /> {busy ? t('Wird gestartet …', 'Starting …') : t('Feature lokal starten', 'Start feature locally')}</button>
           {blockers.length > 0
             ? <ul className="small">{blockers.map((text) => <li key={text}>{text}</li>)}</ul>
-            : <p className="small">Startet {ready.map((entry) => `#${entry.number}`).join(', ')} mit {overview?.runtime.name} auf {overview?.checkout.commit.slice(0, 8)} und setzt sie auf „Doing“.</p>}
+            : <p className="small">{t('Startet', 'Starts')} {ready.map((entry) => `#${entry.number}`).join(', ')} {t('mit', 'with')} {overview?.runtime.name} {t('auf', 'on')} {overview?.checkout.commit.slice(0, 8)} {t('und setzt sie auf „Doing“.', 'and sets them to “Doing”.')}</p>}
         </>
       )}
       {error && <p className="error" role="alert">{error}</p>}
@@ -179,9 +162,9 @@ function ContentForm({ initial, busy, warning, onSave, onCancel }: { initial: { 
   return (
     <form className="stack" onSubmit={(event) => { event.preventDefault(); onSave({ title, body }); }}>
       {warning && <p className="hint">{warning}</p>}
-      <label>Titel<input required value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-      <label>Beschreibung<textarea rows={18} value={body} onChange={(event) => setBody(event.target.value)} /></label>
-      <footer><button type="submit" className="primary" disabled={busy}>Speichern</button><button type="button" onClick={onCancel}>Abbrechen</button></footer>
+      <label>{t('Titel', 'Title')}<input required value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+      <label>{t('Beschreibung', 'Description')}<textarea rows={18} value={body} onChange={(event) => setBody(event.target.value)} /></label>
+      <footer><button type="submit" className="primary" disabled={busy}>{t('Speichern', 'Save')}</button><button type="button" onClick={onCancel}>{t('Abbrechen', 'Cancel')}</button></footer>
     </form>
   );
 }
@@ -203,7 +186,7 @@ export function NewTicket({ onClose }: { onClose(): void }) {
   const [body, setBody] = useState(TEMPLATES['User Story']);
   const features = overview?.tickets.filter((ticket) => ticket.type === 'Feature' && ticket.open) ?? [];
   return (
-    <Dialog title="Neues Ticket" onClose={onClose}>
+    <Dialog title={t('Neues Ticket', 'New ticket')} onClose={onClose}>
       <form className="stack" onSubmit={(event) => {
         event.preventDefault();
         void perform(async () => {
@@ -212,7 +195,7 @@ export function NewTicket({ onClose }: { onClose(): void }) {
         }).then((done) => done && onClose());
       }}>
         <div className="fields">
-          <label>Typ
+          <label>{t('Typ', 'Type')}
             <select value={type} onChange={(event) => {
               const next = event.target.value as IssueType;
               if (body === TEMPLATES[type]) setBody(TEMPLATES[next]);
@@ -222,16 +205,16 @@ export function NewTicket({ onClose }: { onClose(): void }) {
           {type !== 'Feature' && (
             <label>Feature
               <select value={parent} onChange={(event) => setParent(event.target.value)}>
-                <option value="">Ohne Feature</option>
+                <option value="">{t('Ohne Feature', 'No feature')}</option>
                 {features.map((feature) => <option key={feature.number} value={feature.number}>#{feature.number} {feature.title}</option>)}
               </select>
             </label>
           )}
         </div>
-        <label>Titel<input required value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-        <label>Beschreibung<textarea rows={16} value={body} onChange={(event) => setBody(event.target.value)} /></label>
+        <label>{t('Titel', 'Title')}<input required value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+        <label>{t('Beschreibung', 'Description')}<textarea rows={16} value={body} onChange={(event) => setBody(event.target.value)} /></label>
         {error && <p className="error" role="alert">{error}</p>}
-        <footer><button type="submit" className="primary" disabled={busy}>{busy ? 'Wird angelegt …' : 'Anlegen'}</button></footer>
+        <footer><button type="submit" className="primary" disabled={busy}>{busy ? t('Wird angelegt …', 'Creating …') : t('Anlegen', 'Create')}</button></footer>
       </form>
     </Dialog>
   );

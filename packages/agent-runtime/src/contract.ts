@@ -1,6 +1,14 @@
 /** Phasen eines Agenten-Runs. Die Phase bestimmt die Rechte, siehe policy.ts. */
 export type Phase = "planning" | "plan-review" | "implementation" | "review" | "refinement" | "discussion";
 
+/** Was ein Agent gerade tut, zur Anzeige. Für Ablauf und Rechte zählt nur das Ergebnis. */
+export type AgentEvent =
+  /** Eine neue Nachricht beginnt. Mit `schema` ist der Text der letzten Nachricht das JSON des Ergebnisses. */
+  | { type: "message" }
+  | { type: "text"; delta: string }
+  | { type: "tool"; id: string; name: string; input: Record<string, unknown> }
+  | { type: "tool-end"; id: string; ok: boolean };
+
 export interface AgentTask {
   phase: Phase;
   /** Worktree des Features. Der Agent arbeitet nur darin. */
@@ -10,6 +18,8 @@ export interface AgentTask {
   /** Fragt die verantwortliche Person vor jedem Shell-Befehl. Ohne Antwortweg wird abgelehnt. */
   approveShell?: (command: string) => Promise<boolean>;
   signal?: AbortSignal;
+  /** Erhält Text und Werkzeugaufrufe, während der Agent arbeitet. */
+  onEvent?: (event: AgentEvent) => void;
   /** JSON Schema (Wurzel: object). Das Ergebnis steht dann geparst in AgentResult.data. */
   schema?: Record<string, unknown>;
 }

@@ -1,6 +1,7 @@
 import { ClaudeRuntime, CopilotRuntime } from '@factory/agent-runtime';
 import type { AgentRuntime as SdkRuntime, Phase as SdkPhase } from '@factory/agent-runtime';
 import type { AgentPhase, AgentRuntime, AgentTask } from '@factory/workflow';
+import { isAbsolute, relative } from 'node:path';
 import type { FactoryConfig } from './config.ts';
 import { exec } from './exec.ts';
 
@@ -15,6 +16,11 @@ const PHASES: Record<AgentPhase, SdkPhase> = {
   refinement: 'refinement',
   diskussion: 'discussion',
 };
+
+/** Kürzt Pfade im Worktree, damit die Person liest, was sie kennt. */
+function shorten(input: Record<string, unknown>, worktree: string): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(input).map(([key, value]) => [key, typeof value === 'string' && isAbsolute(value) && !relative(worktree, value).startsWith('..') ? relative(worktree, value).replaceAll('\\', '/') || '.' : value]));
+}
 
 /** Übersetzt zwischen dem Ablauf und @factory/agent-runtime. */
 export class SdkAgentRuntime implements AgentRuntime {
@@ -39,11 +45,12 @@ export class SdkAgentRuntime implements AgentRuntime {
       worktree: task.worktree,
       prompt: task.prompt,
       model: this.#model,
-      schema: task.outputSchema,
+      ...(task.outputSchema ? { schema: task.outputSchema } : {}),
       signal: task.signal,
       approveShell: (command) => task.confirmShell(command),
+      ...(task.onEvent ? { onEvent: (event) => task.onEvent?.(event.type === 'tool' ? { ...event, input: shorten(event.input, task.worktree) } : event) } : {}),
     });
-    if (result.status === 'completed') return result.data;
+    if (result.status === 'completed') return task.outputSchema ? result.data : result.text;
     const denied = result.denials.map((entry) => `${entry.action} ${entry.target}: ${entry.reason}`).join('; ');
     throw new Error(`${task.role}: ${result.error ?? 'abgebrochen'}${denied ? ` Abgelehnt: ${denied}` : ''}`);
   }

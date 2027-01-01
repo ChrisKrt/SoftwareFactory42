@@ -1,19 +1,56 @@
 import { createContext, use, useCallback, useEffect, useRef, useState } from 'react';
-import type { ConversationState, HumanAnswer, Note, PlanningMode, PullRequestRef, RunState, Ticket } from '@factory/workflow';
+import type { AGUIEvent } from '@ag-ui/core';
+import type { ConversationState, HumanAnswer, Language, Note, PlanningMode, PullRequestRef, RunState, Ticket } from '@factory/workflow';
 import type { Overview } from '../../server/factory.ts';
 import type { PullRequestStatus } from '../../server/backlog.ts';
+import type { ContextInput } from '../../server/conversations.ts';
 import type { SpecHit, SpecPage } from '../../server/spec.ts';
+import { applyLanguage, t } from './i18n.ts';
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api${path}`, {
     method,
     headers: { 'x-factory': '1', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  }).catch(() => { throw new Error('Das Dashboard antwortet nicht. Läuft der lokale Server noch?'); });
+  }).catch(() => { throw new Error(t('Das Dashboard antwortet nicht. Läuft der lokale Server noch?', 'The dashboard is not responding. Is the local server still running?')); });
   const result = (await response.json().catch(() => ({}))) as { error?: string };
-  if (!response.ok) throw new Error(result.error ?? `Fehler ${response.status}`);
+  if (!response.ok) throw new Error(result.error ?? `${t('Fehler', 'Error')} ${response.status}`);
   return result as T;
 }
+
+/** Liest einen AG-UI-Strom bis zum Ende. Ohne laufende Antwort (204) kommt nichts. */
+async function readRun(response: Response, onEvent: (event: AGUIEvent) => void): Promise<void> {
+  if (!response.ok) throw new Error(((await response.json().catch(() => ({}))) as { error?: string }).error ?? `${t('Fehler', 'Error')} ${response.status}`);
+  if (!response.body) return;
+  let rest = '';
+  for await (const chunk of response.body.pipeThrough(new TextDecoderStream()) as unknown as AsyncIterable<string>) {
+    const parts = (rest + chunk).split('\n\n');
+    rest = parts.pop()!;
+    for (const part of parts) if (part.startsWith('data: ')) onEvent(JSON.parse(part.slice(6)) as AGUIEvent);
+  }
+}
+
+export interface ChatInput {
+  threadId: string;
+  text: string;
+  context: ContextInput[];
+  /** Beginnt ein Refinement dieses Tickets. */
+  refine: number | null;
+}
+
+export const agui = {
+  send: async ({ threadId, text, context, refine }: ChatInput, onEvent: (event: AGUIEvent) => void) => readRun(await fetch('/api/agui', {
+    method: 'POST',
+    headers: { 'x-factory': '1', 'content-type': 'application/json', accept: 'text/event-stream' },
+    body: JSON.stringify({
+      threadId, runId: crypto.randomUUID(), state: null, tools: [],
+      messages: [{ id: crypto.randomUUID(), role: 'user', content: text }],
+      context: context.map((entry) => ({ description: entry.kind, value: JSON.stringify(entry) })),
+      forwardedProps: refine === null ? {} : { refine },
+    }),
+  }).catch(() => { throw new Error(t('Das Dashboard antwortet nicht. Läuft der lokale Server noch?', 'The dashboard is not responding. Is the local server still running?')); }), onEvent),
+  attach: async (threadId: string, onEvent: (event: AGUIEvent) => void) => readRun(await fetch(`/api/agui/${threadId}`), onEvent),
+};
 
 export type TicketChange =
   | { kind: 'status'; status: string }
@@ -22,6 +59,7 @@ export type TicketChange =
   | { kind: 'content'; title: string; body: string };
 
 export const api = {
+  setLanguage: (language: Language) => request<object>('PUT', '/language', { language }),
   overview: () => request<Overview>('GET', '/overview'),
   createTicket: (ticket: { type: string; title: string; body: string; parent: number | null }) => request<Ticket>('POST', '/tickets', ticket),
   changeTicket: (number: number, change: TicketChange) => request<object>('PATCH', `/tickets/${number}`, change),
@@ -31,8 +69,6 @@ export const api = {
   pullRequest: (number: number) => request<{ pullRequest: PullRequestStatus | null }>('GET', `/features/${number}/pull-request`),
   cancelRun: (id: string) => request<object>('POST', `/runs/${id}/cancel`),
   answer: (run: string, id: string, answer: HumanAnswer) => request<object>('POST', `/runs/${run}/answers/${id}`, answer),
-  startConversation: (input: ({ kind: 'refinement'; ticket: number } | { kind: 'diskussion'; page: string | null }) & { text: string }) => request<ConversationState>('POST', '/conversations', input),
-  say: (id: string, text: string) => request<object>('POST', `/conversations/${id}/messages`, { text }),
   conversationAction: (id: string, action: 'retry' | 'stop' | 'end' | 'note') => request<object>('POST', `/conversations/${id}/${action}`),
   submitNote: (id: string, note: Note) => request<PullRequestRef>('POST', `/conversations/${id}/pull-request`, note),
   searchSpec: (query: string) => request<SpecHit[]>('GET', `/spec?q=${encodeURIComponent(query)}`),
@@ -44,6 +80,8 @@ export interface Shared {
   /** null, solange die Live-Verbindung noch keinen Stand geliefert hat. */
   runs: RunState[] | null;
   conversations: ConversationState[] | null;
+  /** Alle Seiten der Spezifikation. */
+  pages: SpecHit[] | null;
   connected: boolean;
   error: string | null;
   reload(): Promise<void>;
@@ -67,16 +105,20 @@ export function useSharedState(): Shared {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [runs, setRuns] = useState<RunState[] | null>(null);
   const [conversations, setConversations] = useState<ConversationState[] | null>(null);
+  const [pages, setPages] = useState<SpecHit[] | null>(null);
   const [connected, setConnected] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(0);
 
   const reload = useCallback(async () => {
     const ticket = ++latest.current;
+    void api.searchSpec('').then(setPages, () => {});
     try {
       const next = await api.overview();
       if (ticket !== latest.current) return;
       setOverview(next);
+      // Die Wahl liegt auf dem Server, weil auch Commits und die KI ihr folgen. Der Browser merkt sie sich nur für den nächsten Start.
+      applyLanguage(next.language);
       setError(null);
     } catch (cause) {
       if (ticket === latest.current) setError((cause as Error).message);
@@ -109,7 +151,7 @@ export function useSharedState(): Shared {
     return () => clearTimeout(timer);
   }, [outcomes, reload]);
 
-  return { overview, runs, conversations, connected, error, reload };
+  return { overview, runs, conversations, pages, connected, error, reload };
 }
 
 /** Führt eine Aktion aus und hält Ladezustand und Fehlermeldung für die Oberfläche. */

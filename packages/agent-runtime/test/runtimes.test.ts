@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { after, afterEach, beforeEach, describe, test } from "node:test";
-import { ClaudeRuntime, CopilotRuntime, type AgentRuntime, type AgentTask } from "../src/index.ts";
+import { ClaudeRuntime, CopilotRuntime, type AgentEvent, type AgentRuntime, type AgentTask } from "../src/index.ts";
 import { startModelServer, type Step } from "./model-server.ts";
 
 const windows = process.platform === "win32";
@@ -105,6 +105,25 @@ for (const kind of kinds) {
       const { result } = await run([kind.answer({ ok: true }), { text: "Ende" }], { schema });
       assert.equal(result.status, "completed", result.error);
       assert.deepEqual(result.data, { ok: true });
+    });
+
+    test("meldet Werkzeuge und Text, während der Agent arbeitet", async () => {
+      const schema = { type: "object", properties: { reply: { type: "string" } }, required: ["reply"], additionalProperties: false };
+      const file = path.join(worktree, "innen.txt");
+      for (const [answer, extra, text] of [[{ text: "Alles gut" }, {}, "Alles gut"], [kind.answer({ reply: "Gut" }), { schema }, '{"reply":"Gut"}']] as const) {
+        const events: AgentEvent[] = [];
+        await run([kind.read(file), kind.read(path.join(base, "aussen.txt")), answer, { text: "Ende" }], { ...extra, onEvent: (event) => events.push(event) });
+        const tools = events.filter((event) => event.type === "tool");
+        assert.deepEqual(tools.map((event) => Object.values(event.input).includes(file)), [true, false]);
+        const ends = events.filter((event) => event.type === "tool-end");
+        assert.deepEqual(ends.map((event) => [event.id, event.ok]), [[tools[0]!.id, true], [tools[1]!.id, false]]);
+        const messages = events.reduce<string[]>((all, event) => {
+          if (event.type === "message") all.push("");
+          if (event.type === "text") all.push((all.pop() ?? "") + event.delta);
+          return all;
+        }, []);
+        assert.ok(messages.includes(text), JSON.stringify(messages));
+      }
     });
 
     test("meldet einen Fehler der Modell-API", async () => {

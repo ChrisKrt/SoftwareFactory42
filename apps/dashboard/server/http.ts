@@ -3,8 +3,9 @@ import { extname, join, relative, sep } from 'node:path';
 import { AnswerError, ConversationError, ISSUE_TYPES, LANGUAGES, PLANNING_MODES, STATUSES } from '@factory/workflow';
 import type { RunState } from '@factory/workflow';
 import Fastify from 'fastify';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
+import type { LiveRun } from './agui.ts';
 import type { Conversations } from './conversations.ts';
 import { RuleError } from './factory.ts';
 import type { Factory } from './factory.ts';
@@ -29,14 +30,24 @@ const answer = z.union([
   z.object({ kind: z.literal('findings'), decision: z.literal('beheben') }),
 ]);
 const text = z.string().trim().min(1, 'Die Nachricht fehlt.').max(8000, 'Die Nachricht ist zu lang.');
-const newConversation = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('refinement'), ticket: z.number().int().positive(), text }),
-  z.object({ kind: z.literal('diskussion'), page: z.string().regex(/^[A-Z]+-\d+$/).nullable(), text }),
+const line = z.number().int().positive();
+const contextRef = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('seite'), id: z.string().regex(/^[A-Z]+-\d+$/), lines: z.object({ from: line, to: line }).nullable() }),
+  z.object({ kind: z.literal('ticket'), number: line }),
 ]);
+/** Was die Factory aus einer AG-UI-Anfrage nutzt. Den Verlauf führt der Server, daher zählt nur die letzte Nachricht. */
+const runInput = z.object({
+  threadId: z.uuid('Ungültige Gesprächs-ID.'),
+  messages: z.array(z.looseObject({ role: z.string() })).min(1, 'Die Nachricht fehlt.').transform((all) => all.at(-1)!).pipe(z.object({ role: z.literal('user'), content: text })),
+  /** AG-UI kennt Kontext als Text. Hier ist er JSON mit einem Verweis, den Inhalt liest der Server selbst. */
+  context: z.array(z.object({ value: z.string().transform((value, check) => { try { return JSON.parse(value) as unknown; } catch { check.addIssue('Der Kontext ist kein JSON.'); return z.NEVER; } }).pipe(contextRef) })).max(20, 'Zu viel Kontext.').default([]),
+  /** Nur beim Beginn: der ausdrückliche Auftrag, ein Ticket zu refinen. */
+  forwardedProps: z.object({ refine: z.number().int().positive().optional() }).nullish(),
+});
 const note = z.object({ title: z.string().trim().min(1, 'Der Titel fehlt.').max(120).regex(/^[^\r\n]*$/, 'Der Titel muss einzeilig sein.'), markdown: z.string().trim().min(1, 'Der Text fehlt.').max(60_000) });
 
 const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ttf': 'font/ttf',
 };
 
 const LOOPBACK = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/;
@@ -100,13 +111,27 @@ export async function createServer(factory: Factory, specification: Specificatio
   });
 
   type WithId = { Params: { id: string } };
-  app.post('/api/conversations', (request) => {
-    const input = newConversation.parse(request.body);
-    return input.kind === 'refinement' ? conversations.startRefinement(input.ticket, input.text) : conversations.startDiscussion(input.page, input.text);
+  const streamLive = (live: LiveRun, reply: FastifyReply) => {
+    reply.hijack();
+    reply.raw.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+    // Schließt jemand das Fenster, arbeitet die KI weiter. Abbrechen ist eine eigene Aktion.
+    const unsubscribe = live.subscribe((event) => (event ? reply.raw.write(`data: ${JSON.stringify(event)}\n\n`) : reply.raw.end()));
+    reply.raw.on('close', unsubscribe);
+    return reply;
+  };
+  /** Endpunkt nach AG-UI: nimmt `RunAgentInput` und antwortet mit dem Strom der Ereignisse. Eine neue `threadId` beginnt ein Gespräch. */
+  app.post('/api/agui', async (request, reply) => {
+    const { threadId, messages, context, forwardedProps } = runInput.parse(request.body);
+    const said = { text: messages.content, context: context.map((entry) => entry.value) };
+    if (conversations.has(threadId)) await conversations.say(threadId, said);
+    else if (forwardedProps?.refine) await conversations.startRefinement(forwardedProps.refine, said, threadId);
+    else await conversations.startDiscussion(said, threadId);
+    return streamLive(conversations.live(threadId)!, reply);
   });
-  app.post<WithId>('/api/conversations/:id/messages', async (request) => {
-    await conversations.say(request.params.id, z.object({ text }).parse(request.body).text);
-    return {};
+  /** Für ein Fenster, das später dazukommt: dieselben Ereignisse von Anfang an. */
+  app.get<WithId>('/api/agui/:id', (request, reply) => {
+    const live = conversations.live(request.params.id);
+    return live && !live.done ? streamLive(live, reply) : reply.code(204).send();
   });
   app.post<{ Params: { id: string; action: string } }>('/api/conversations/:id/:action', async (request) => {
     const { id } = request.params;

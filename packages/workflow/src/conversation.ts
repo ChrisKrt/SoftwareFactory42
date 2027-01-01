@@ -22,6 +22,21 @@ export interface Rejection {
   reason: string;
 }
 
+/** Worauf sich eine Nachricht bezieht: Seite der Spezifikation, auf Wunsch mit markierten Zeilen der Datei, oder Ticket. */
+export type ContextRef =
+  | { kind: 'seite'; id: string; title: string; lines: { from: number; to: number } | null }
+  | { kind: 'ticket'; number: number; title: string };
+
+/** Werkzeugaufruf der KI. */
+export interface AgentStep {
+  tool: string;
+  target: string;
+  ok: boolean;
+}
+
+/** Bedienelemente der KI: eine A2UI-Nachricht `createSurface`, Version 1.0. */
+export type Surface = Record<string, unknown>;
+
 export interface Answer {
   text: string;
   questions: Question[];
@@ -29,17 +44,21 @@ export interface Answer {
   sources: string[];
   changes: TicketChange[];
   rejected: Rejection[];
+  surfaces: Surface[];
+  steps: AgentStep[];
 }
 
 export interface ConversationMessage extends Answer {
   at: string;
   from: 'person' | 'ki';
   author: string;
+  /** Nur bei Nachrichten der Person. */
+  context: ContextRef[];
 }
 
 export type ConversationTopic =
   | { kind: 'refinement'; ticket: number; title: string }
-  | { kind: 'diskussion'; page: { id: string; title: string } | null };
+  | { kind: 'diskussion'; title: string };
 
 export interface Note {
   title: string;
@@ -94,9 +113,14 @@ export class Conversation {
     return this.#state.status !== 'beendet';
   }
 
-  say(text: string, author: string): Promise<void> {
+  /** Die KI liest ab der nächsten Antwort einen neueren Stand. */
+  setCommit(commit: string): void {
+    this.#state.commit = commit;
+  }
+
+  say(text: string, author: string, context: ContextRef[] = []): Promise<void> {
     this.#idle();
-    this.#state.messages.push({ at: new Date().toISOString(), from: 'person', author, text, questions: [], sources: [], changes: [], rejected: [] });
+    this.#state.messages.push({ at: new Date().toISOString(), from: 'person', author, text, context, questions: [], sources: [], changes: [], rejected: [], surfaces: [], steps: [] });
     return this.#answer();
   }
 
@@ -111,7 +135,7 @@ export class Conversation {
     return this.work(async (signal) => {
       const answer = await this.#options.respond(this.#state.messages, signal);
       // Auch nach einem Abbruch zeigen: Änderungen an Tickets können schon geschrieben sein.
-      this.#state.messages.push({ at: new Date().toISOString(), from: 'ki', author: this.#options.agent, ...answer });
+      this.#state.messages.push({ at: new Date().toISOString(), from: 'ki', author: this.#options.agent, context: [], ...answer });
     });
   }
 

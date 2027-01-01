@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { CopilotClient, RuntimeConnection, ToolSet } from "@microsoft/copilot-sdk";
-import type { CopilotSession, PermissionRequest, SandboxConfig } from "@microsoft/copilot-sdk";
-import type { AgentResult, AgentRuntime, AgentTask, Phase } from "./contract.ts";
+import type { CopilotSession, PermissionRequest, SandboxConfig, SessionEvent } from "@microsoft/copilot-sdk";
+import type { AgentEvent, AgentResult, AgentRuntime, AgentTask, Phase } from "./contract.ts";
 import { isolate, message, projectInstructions } from "./isolation.ts";
 import { Gate, mayChange, protectedPaths, type Action } from "./policy.ts";
 
@@ -44,6 +44,25 @@ export function toAction(request: PermissionRequest): Action {
 
 function defined(paths: (string | undefined)[]): string[] {
   return [...new Set(paths.filter((file) => file !== undefined))];
+}
+
+/** Ereignisse von Unteragenten bleiben außen vor. */
+export function toEvent(event: SessionEvent): AgentEvent | undefined {
+  if (event.agentId !== undefined) return undefined;
+  switch (event.type) {
+    case "assistant.message_start":
+      return { type: "message" };
+    case "assistant.message_delta":
+      return { type: "text", delta: event.data.deltaContent };
+    case "tool.execution_start": {
+      const input = event.data.arguments;
+      return { type: "tool", id: event.data.toolCallId, name: event.data.toolName, input: typeof input === "object" && input !== null && !Array.isArray(input) ? input : {} };
+    }
+    case "tool.execution_complete":
+      return { type: "tool-end", id: event.data.toolCallId, ok: event.data.success };
+    default:
+      return undefined;
+  }
 }
 
 /**
@@ -152,6 +171,7 @@ export class CopilotRuntime implements AgentRuntime {
             }
           : { model: task.model }),
         workingDirectory: task.worktree,
+        ...(task.onEvent ? { events: { streaming: true } } : {}),
         tools: { availableTools: new ToolSet().addBuiltIn(mayChange(task.phase) ? [...READ_TOOLS, ...CHANGE_TOOLS] : READ_TOOLS) },
         instructions: { skipCustomInstructions: true },
         ...(content ? { systemMessage: { mode: "append" as const, content } } : {}),
@@ -164,6 +184,13 @@ export class CopilotRuntime implements AgentRuntime {
         },
       });
       if (task.signal?.aborted) return result("aborted", "");
+      const { onEvent } = task;
+      if (onEvent) {
+        session.on((event) => {
+          const known = toEvent(event);
+          if (known) onEvent(known);
+        });
+      }
       const answer = await session.sendAndWait({ prompt: task.prompt, ...(task.schema ? { responseSchema: task.schema } : {}) }, NO_TIMEOUT);
       if (task.signal?.aborted) return result("aborted", "");
       if (!answer) return result("failed", "", "Der Agent hat keine Antwort geliefert.");

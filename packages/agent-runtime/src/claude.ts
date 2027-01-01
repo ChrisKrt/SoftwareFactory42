@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import path from "node:path";
-import { query } from "@anthropic-ai/claude-agent-sdk";
-import type { AgentResult, AgentRuntime, AgentTask, Phase } from "./contract.ts";
+import { query, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { AgentEvent, AgentResult, AgentRuntime, AgentTask, Phase } from "./contract.ts";
 import { isolate, message, projectInstructions } from "./isolation.ts";
 import { Gate, mayChange, protectedPaths, type Action } from "./policy.ts";
 
@@ -37,6 +37,38 @@ export function toAction(tool: string, input: Record<string, unknown>): Action {
     default:
       return { kind: "other", name: tool };
   }
+}
+
+const RESULT_TOOL = "StructuredOutput";
+
+/** Ereignisse von Unteragenten bleiben außen vor. Das Ergebnis nach Schema liefert das SDK als Werkzeugaufruf, es zählt hier als Nachricht. */
+export function eventReader(): (message: SDKMessage) => AgentEvent[] {
+  const tools = new Set<string>();
+  let inResult = false;
+  return (message) => {
+    if (!("parent_tool_use_id" in message) || message.parent_tool_use_id !== null) return [];
+    if (message.type === "stream_event") {
+      const { event } = message;
+      if (event.type === "content_block_start") {
+        inResult = event.content_block.type === "tool_use" && event.content_block.name === RESULT_TOOL;
+        return inResult || event.content_block.type === "text" ? [{ type: "message" }] : [];
+      }
+      if (event.type !== "content_block_delta") return [];
+      if (event.delta.type === "text_delta") return [{ type: "text", delta: event.delta.text }];
+      return event.delta.type === "input_json_delta" && inResult ? [{ type: "text", delta: event.delta.partial_json }] : [];
+    }
+    if (message.type !== "assistant" && message.type !== "user") return [];
+    const { content } = message.message;
+    if (typeof content === "string") return [];
+    return content.flatMap((block): AgentEvent[] => {
+      if (block.type === "tool_use" && block.name !== RESULT_TOOL) {
+        tools.add(block.id);
+        return [{ type: "tool", id: block.id, name: block.name, input: block.input as Record<string, unknown> }];
+      }
+      if (block.type === "tool_result" && tools.has(block.tool_use_id)) return [{ type: "tool-end", id: block.tool_use_id, ok: block.is_error !== true }];
+      return [];
+    });
+  };
 }
 
 export class ClaudeRuntime implements AgentRuntime {
@@ -85,6 +117,7 @@ export class ClaudeRuntime implements AgentRuntime {
           // Dateien im Repository dürfen weder Hooks noch Freigaben mitbringen.
           settingSources: [],
           persistSession: false,
+          includePartialMessages: task.onEvent !== undefined,
           permissionMode: "default",
           env: {
             ...isolation.env,
@@ -116,7 +149,7 @@ export class ClaudeRuntime implements AgentRuntime {
               hooks: [async (input) => {
                 if (input.hook_event_name !== "PreToolUse") return {};
                 // Internes Werkzeug des SDK, das nur das Ergebnis nach task.schema entgegennimmt.
-                if (task.schema && input.tool_name === "StructuredOutput") return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" } };
+                if (task.schema && input.tool_name === RESULT_TOOL) return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" } };
                 const action = toAction(input.tool_name, input.tool_input as Record<string, unknown>);
                 // Die Person wird in canUseTool gefragt, weil Hooks ein Zeitlimit haben.
                 if (action.kind === "shell" && change && !action.bypassSandbox) {
@@ -140,7 +173,9 @@ export class ClaudeRuntime implements AgentRuntime {
           },
         },
       });
+      const read = eventReader();
       for await (const event of messages) {
+        if (task.onEvent) read(event).forEach(task.onEvent);
         if (event.type !== "result") continue;
         if (task.signal?.aborted) return result("aborted", "");
         if (event.subtype !== "success") return result("failed", "", event.errors.join("\n") || event.subtype);

@@ -29,10 +29,30 @@ npm run demo
 
 Ein Run startet nur mit sauberem, aktuellem `main`. Worktrees liegen unter `~/.software-factory/worktrees` und bleiben nach einem Run erhalten.
 
+## Aufbau wie VS Code
+
+Links stehen Backlog, Kapitel der Spezifikation und Läufe, in der Mitte das geöffnete Dokument in Reitern, rechts der Chat. Ein Klick öffnet einen Reiter zur Vorschau, ein Doppelklick heftet ihn an. Oben rechts wechselst du zwischen Deutsch und Englisch sowie hellen und dunklen Farben.
+
+| Taste | Wirkung |
+| --- | --- |
+| `Strg P` | Seite, Ticket oder Run nach Namen öffnen |
+| `Strg B` | Seitenleiste ein- oder ausblenden |
+| `Strg Alt B` | Chat ein- oder ausblenden |
+
+Markdown zeigt Mermaid-Diagramme, Hinweisboxen, Tabellen, eingefärbten Code und Verweise zwischen den Seiten. Die Nummern am Rand sind die Zeilen der Datei.
+
+## Chat
+
+- **Kontext:** Die offene Seite oder das offene Ticket gehört automatisch zur Nachricht, markierte Zeilen ebenso. Der Knopf mit dem Auge schließt sie aus. Mit `#` hängst du weitere Seiten und Tickets an.
+- **Befehle:** `/neu`, `/notiz` und `/refine`, auf Englisch `/new`, `/note` und `/refine`.
+- **Antworten** erscheinen, während sie entstehen, samt den Dateien, die die KI dafür liest. Hat die KI eine Auswahl für dich, zeigt sie ein Formular. Ein Klick darin schickt nur eine Nachricht.
+
+Der Server spricht [AG-UI](https://docs.ag-ui.com) unter `POST /api/agui`, Formulare kommen als [A2UI 1.0](https://a2ui.org) mit dem Basiskatalog, siehe [DR-005](../../sys42/spec/wiki/decisions/DR-005-chat-ag-ui-und-a2ui.md).
+
 ## Refinement und Diskussion
 
 - **Refinement** startest du im Ticket mit „Mit KI refinen …“. Die KI fragt nach, was fehlt, und ändert das Ticket. An einem Feature umfasst der Auftrag auch seine Stories. Neue Stories und Chores entstehen nur unter diesem Feature. Den Status änderst nur du.
-- **Diskussion** startest du auf einer Seite der Spezifikation. Das Ergebnis entwirft die KI als Notiz, du prüfst sie und reichst sie als Pull Request für `sys42/spec/inbox/` ein.
+- **Diskussion** ist jeder andere Chat. Das Ergebnis entwirft die KI auf Wunsch als Notiz, du prüfst sie und reichst sie als Pull Request für `sys42/spec/inbox/` ein.
 
 Die KI liest in beiden Fällen nur eine saubere Kopie des aktuellen Commits und hat keinen Zugriff auf GitHub. Ihre Vorschläge prüft und schreibt das Dashboard: nur Tickets des Auftrags, nur vor `Doing`, nie über eine zwischenzeitliche Änderung hinweg.
 
@@ -54,6 +74,8 @@ Beim Start eines Features wählst du unter „Planung“, ob der Run mit Plan un
 
 ## Noch nicht enthalten
 
+- Meldungen des Servers, etwa Regelverstöße, fehlende Angaben und der Verlauf eines Runs, sind auch in der englischen Oberfläche deutsch. Die Überschriften der Ticketvorlagen bleiben deutsch, weil die Prüfung auf „Ready“ sie erwartet.
+- Die Auswahl des Modells im Chat. Es gilt `agent.model`.
 - Skills und MCP-Server aus dem Repository, siehe Agentenruntime.
 - Eigenständige Läufe für Bugs und Chores, Delegation an die Cloud.
 - Die formale Prüfung der Gates. Sie stehen dafür als reine Funktionen in [`gates.ts`](../../packages/workflow/src/gates.ts).
@@ -62,3 +84,7 @@ Beim Start eines Features wählst du unter „Planung“, ob der Run mit Plan un
 ## Tests
 
 `npm test` prüft Ablauf und Server, `npm run test:e2e` Feature-Lauf, Refinement und Diskussion im Browser samt WCAG-Regeln. Der Testbefehl in `factory.config.json` läuft in der Sandbox. Dort gibt es kein Netz und `npx` nicht überall, deshalb ruft er Vitest direkt über `node` auf.
+
+## Lizenzen
+
+Die Symbole stammen aus [Codicons](https://github.com/microsoft/vscode-codicons) von Microsoft, Lizenz CC BY 4.0.

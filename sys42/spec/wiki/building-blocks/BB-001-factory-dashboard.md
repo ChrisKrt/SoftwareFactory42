@@ -10,7 +10,7 @@ related: []
 tags: [building-block]
 parent:
 drivers: []
-decisions: []
+decisions: ["[[DR-004-ui-technologie-react]]", "[[DR-005-chat-ag-ui-und-a2ui]]"]
 uses: ["[[BB-003-lokale-agentenruntime]]", "[[EIF-001-github]]"]
 location: apps/dashboard
 state: target
@@ -23,7 +23,7 @@ superseded-by:
 
 ## Purpose / Responsibility
 
-Das lokale Dashboard bietet die tägliche Oberfläche für Backlog, systems42, Refinement, Dispatch und Run-Status.
+Das lokale Dashboard bietet die tägliche Oberfläche für Backlog, systems42, Refinement, Dispatch und Run-Status. Der Aufbau folgt VS Code: Navigation links, Dokument in der Mitte, Chat rechts.
 
 ## Interfaces
 
@@ -35,4 +35,4 @@ Loopback-Bindung und bestehende `gh auth` gemäß [[CON-001-lokales-dashboard-un
 
 ## Open issues
 
-UI-Technologie: [[DR-004-ui-technologie-react]]. Konkrete Zugriffsgrenzen sind offen.
+Konkrete Zugriffsgrenzen sind offen.
