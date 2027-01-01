@@ -38,13 +38,12 @@ export interface AgentResult {
   /** Nur bei gesetztem schema. Vom Modell geliefert, also vor Gebrauch fachlich prüfen. */
   data?: unknown;
   error?: string;
-  /** Was Rechteprüfung oder Person abgelehnt haben. Was schon die Sandbox eines SDK verhindert, fehlt hier. */
+  /** Was Rechteprüfung oder Person abgelehnt haben. Was schon die Sandbox verhindert, fehlt hier. */
   denials: Denial[];
 }
 
 /** Einziger Zugang der Factory zu einem Agenten-SDK. */
 export interface AgentRuntime {
-  readonly id: "copilot" | "claude";
   /**
    * Vor dem Start eines Runs prüfen: Grund, warum die Phase auf diesem Rechner nicht laufen darf, sonst undefined.
    * Mit `model` prüft die Anmeldung bei GitHub Copilot auch, ob das Konto dieses Modell nutzen darf.

@@ -17,10 +17,10 @@ const configSchema = z.object({
   }),
   roles: z.object({ productOwners: z.array(z.string()), architectureLeads: z.array(z.string()) }),
   /**
-   * Womit Agenten laufen: `copilot` mit dem Copilot-Abo der angemeldeten Person, `copilot-anthropic` und `claude`
-   * mit der Claude API. Zugangsdaten stehen nie hier (runtime.ts).
+   * Womit Agenten laufen: `copilot` mit dem Copilot-Abo der angemeldeten Person, `copilot-anthropic` mit der
+   * Claude API. Zugangsdaten stehen nie hier (runtime.ts).
    */
-  agent: z.object({ runtime: z.enum(['copilot', 'copilot-anthropic', 'claude']), model: z.string().min(1) }),
+  agent: z.object({ runtime: z.enum(['copilot', 'copilot-anthropic']), model: z.string().min(1) }),
   /** Voreinstellung beim Start eines Features: `mit-review`, `ohne-review` (nur Plan) oder `ohne` (weder Plan noch Planreview). */
   planning: z.enum(PLANNING_MODES).default('mit-review'),
   /** Läuft einmal je Worktree, bevor Agenten starten. */

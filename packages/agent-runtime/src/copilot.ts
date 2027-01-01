@@ -157,7 +157,6 @@ function inference(auth: CopilotAuth, model: string) {
 }
 
 export class CopilotRuntime implements AgentRuntime {
-  readonly id = "copilot";
   readonly #auth: CopilotAuth;
 
   constructor(auth: CopilotAuth) {

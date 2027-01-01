@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import type { Phase } from "../src/contract.ts";
-import { toAction } from "../src/claude.ts";
 import { toAction as copilotAction } from "../src/copilot.ts";
 import { Gate, isAmbiguousOnWindows } from "../src/policy.ts";
 
@@ -35,14 +34,6 @@ test("lehnt Unbekanntes und Befehle ohne Sandbox ab", async () => {
 test("eine fehlgeschlagene Rückfrage gilt als Ablehnung", async () => {
   const broken = new Gate({ phase: "implementation", worktree, prompt: "", model: "", approveShell: async () => { throw new Error("weg"); } });
   assert.match((await broken.check({ kind: "shell", command: "ls" }))!, /weg/);
-});
-
-test("Suchmuster dürfen den Worktree nicht verlassen", async () => {
-  for (const pattern of ["../**", "src/../../*", "{a,../b}/*", path.join(base, "*")]) {
-    assert.ok(await gate("review").check(toAction("Glob", { pattern })), pattern);
-  }
-  assert.equal(await gate("review").check(toAction("Glob", { pattern: "src/**/*.ts" })), undefined);
-  assert.ok(await gate("review").check(toAction("Grep", { pattern: "x", path: ".." })));
 });
 
 test("Links ins Leere zählen mit ihrem Ziel", async () => {

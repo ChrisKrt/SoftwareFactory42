@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { after, afterEach, beforeEach, describe, test } from "node:test";
-import { ClaudeRuntime, CopilotRuntime, type AgentEvent, type AgentRuntime, type AgentTask } from "../src/index.ts";
+import { CopilotRuntime, type AgentEvent, type AgentRuntime, type AgentTask } from "../src/index.ts";
 import { startModelServer, type Step } from "./model-server.ts";
 
 const windows = process.platform === "win32";
@@ -31,14 +31,6 @@ const kinds: Kind[] = [
     write: (file, content) => ({ tool: "create", input: { path: file, file_text: content } }),
     run: (command) => ({ tool: windows ? "powershell" : "bash", input: { command, description: "Test" } }),
     answer: (data) => ({ text: JSON.stringify(data) }),
-  },
-  {
-    name: "Claude Agent SDK",
-    create: (baseUrl) => new ClaudeRuntime({ apiKey: API_KEY, baseUrl }),
-    read: (file) => ({ tool: "Read", input: { file_path: file } }),
-    write: (file, content) => ({ tool: "Write", input: { file_path: file, content } }),
-    run: (command) => ({ tool: "Bash", input: { command, description: "Test" } }),
-    answer: (data) => ({ tool: "StructuredOutput", input: data }),
   },
 ];
 

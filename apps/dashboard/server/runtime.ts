@@ -1,4 +1,4 @@
-import { ClaudeRuntime, CopilotRuntime, copilotModels, mayChange } from '@factory/agent-runtime';
+import { CopilotRuntime, copilotModels, mayChange } from '@factory/agent-runtime';
 import type { AgentRuntime as SdkRuntime, Phase as SdkPhase } from '@factory/agent-runtime';
 import type { AgentPhase, AgentRuntime, AgentTask } from '@factory/workflow';
 import { isAbsolute, relative } from 'node:path';
@@ -33,7 +33,7 @@ export class SdkAgentRuntime implements AgentRuntime {
   readonly #model: string;
 
   constructor(runtime: SdkRuntime, model: string, label = model) {
-    this.name = `${runtime.id === 'copilot' ? 'Copilot SDK' : 'Claude Agent SDK'} mit ${label}`;
+    this.name = `Copilot SDK mit ${label}`;
     this.#runtime = runtime;
     this.#model = model;
   }
@@ -88,7 +88,7 @@ export async function createSource(config: FactoryConfig, env: NodeJS.ProcessEnv
     name: 'Claude API',
     runtime: (id) => {
       if (!apiKey) return `Für "runtime": "${runtime}" fehlt ANTHROPIC_API_KEY.`;
-      return new SdkAgentRuntime(runtime === 'claude' ? new ClaudeRuntime({ apiKey }) : new CopilotRuntime({ kind: 'provider', type: 'anthropic', baseUrl: 'https://api.anthropic.com', apiKey }), id);
+      return new SdkAgentRuntime(new CopilotRuntime({ kind: 'provider', type: 'anthropic', baseUrl: 'https://api.anthropic.com', apiKey }), id);
     },
     list: async () => [{ id: model, name: model }],
   };

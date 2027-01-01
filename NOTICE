@@ -1,0 +1,18 @@
+Software Factory 42
+Copyright 2027 ChrisKrt (https://github.com/ChrisKrt)
+
+Licensed under the Apache License, Version 2.0, see LICENSE.
+
+The following parts come from others and keep their own licenses. The Apache
+License above does not apply to them.
+
+- sys42/method, sys42/dashboard.sh and the README files in sys42/custom:
+  Systems42 (https://systems42.org), Copyright (c) 2026 systems42 contributors.
+  The method is under CC BY-SA 4.0
+  (https://creativecommons.org/licenses/by-sa/4.0/), the scripts are under the
+  MIT License. Details: sys42/method/LICENSE
+- .github/skills/grill-me: Copyright (c) 2026 Matt Pocock, MIT License.
+  Details: .github/skills/grill-me/LICENSE
+
+The user interface uses Codicons (https://github.com/microsoft/vscode-codicons)
+by Microsoft, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).

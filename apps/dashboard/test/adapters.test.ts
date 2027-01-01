@@ -171,7 +171,7 @@ describe('GitHub', () => {
 
 describe('Agentenruntime', () => {
   const task = { phase: 'tests', role: 'R', worktree: '/w', prompt: 'p', outputSchema: { type: 'object' }, signal: new AbortController().signal, confirmShell: async () => true } as const;
-  const sdk = (result: Partial<AgentResult>, seen: SdkTask[] = []) => new SdkAgentRuntime({ id: 'claude', unavailable: async () => undefined, run: async (input) => { seen.push(input); return { status: 'completed', text: '', denials: [], ...result }; } }, 'm');
+  const sdk = (result: Partial<AgentResult>, seen: SdkTask[] = []) => new SdkAgentRuntime({ unavailable: async () => undefined, run: async (input) => { seen.push(input); return { status: 'completed', text: '', denials: [], ...result }; } }, 'm');
 
   test('übersetzt Auftrag und Ergebnis', async () => {
     const seen: SdkTask[] = [];
@@ -195,7 +195,6 @@ describe('Agentenruntime', () => {
     const create = async (runtime: FactoryConfig['agent']['runtime'], env: NodeJS.ProcessEnv) => (await createSource({ ...config, agent: { runtime, model: 'm' } }, env, async () => undefined)).runtime('m');
     expect(await create('copilot', { ANTHROPIC_API_KEY: 'x' })).toContain('gh auth login');
     expect(await create('copilot-anthropic', { COPILOT_GITHUB_TOKEN: 'x' })).toContain('ANTHROPIC_API_KEY');
-    expect(await create('claude', { COPILOT_GITHUB_TOKEN: 'x' })).toContain('ANTHROPIC_API_KEY');
   });
 });
 
