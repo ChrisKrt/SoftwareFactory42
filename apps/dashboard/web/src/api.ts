@@ -2,6 +2,9 @@ import { createContext, use, useCallback, useEffect, useRef, useState } from 're
 import type { AGUIEvent } from '@ag-ui/core';
 import type { ConversationState, HumanAnswer, Language, Note, PlanningMode, PullRequestRef, RunState, Ticket } from '@factory/workflow';
 import type { Overview } from '../../server/factory.ts';
+import type { Harness } from '../../server/harness.ts';
+import type { CommitDetail, History } from '../../server/history.ts';
+import type { Workflow } from '../../server/workflows.ts';
 import type { PullRequestStatus } from '../../server/backlog.ts';
 import type { ContextInput } from '../../server/conversations.ts';
 import type { SpecHit, SpecPage } from '../../server/spec.ts';
@@ -71,6 +74,11 @@ export const api = {
   answer: (run: string, id: string, answer: HumanAnswer) => request<object>('POST', `/runs/${run}/answers/${id}`, answer),
   conversationAction: (id: string, action: 'retry' | 'stop' | 'end' | 'note') => request<object>('POST', `/conversations/${id}/${action}`),
   submitNote: (id: string, note: Note) => request<PullRequestRef>('POST', `/conversations/${id}/pull-request`, note),
+  harness: () => request<Harness>('GET', '/harness'),
+  harnessFile: (path: string) => request<{ path: string; text: string }>('GET', `/harness/file?path=${encodeURIComponent(path)}`),
+  history: (limit: number) => request<History>('GET', `/git?limit=${limit}`),
+  commit: (hash: string) => request<CommitDetail>('GET', `/git/${hash}`),
+  workflows: () => request<Workflow[]>('GET', '/workflows'),
   searchSpec: (query: string) => request<SpecHit[]>('GET', `/spec?q=${encodeURIComponent(query)}`),
   specPage: (id: string) => request<SpecPage>('GET', `/spec/${encodeURIComponent(id)}`),
 };

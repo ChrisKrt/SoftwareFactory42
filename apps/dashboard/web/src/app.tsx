@@ -4,6 +4,9 @@ import { SharedProvider, api, useAction, useShared, useSharedState } from './api
 import { BacklogTree, Board } from './board.tsx';
 import { ChatPanel, NotePage, useOpenDraftedNote } from './chat.tsx';
 import { ChatProvider, useChat } from './chat-state.tsx';
+import { CommitPage, GitPage } from './git.tsx';
+import { HarnessPage, HarnessTree, harnessLabel } from './harness.tsx';
+import { PipelineTree, PipelinesPage } from './pipelines.tsx';
 import { QuickOpen } from './quick-open.tsx';
 import { RunList, RunPage, RunTree } from './run.tsx';
 import { toggleScheme, useScheme } from './scheme.ts';
@@ -23,6 +26,9 @@ const AREAS: { id: Area; label: string; icon: string; page(id: string | undefine
   { id: 'backlog', label: 'Backlog', icon: 'project', page: () => <Board />, side: BacklogTree },
   { id: 'spezifikation', label: t('Spezifikation', 'Specification'), icon: 'book', page: (id) => <SpecificationPage id={id ?? null} />, side: SpecificationTree },
   { id: 'laeufe', label: t('Läufe', 'Runs'), icon: 'run-all', page: (id) => (id ? <RunPage key={id} id={id} /> : <RunList />), side: RunTree },
+  { id: 'git', label: 'Git', icon: 'source-control', page: (id) => (id ? <CommitPage key={id} hash={id} /> : <GitPage />) },
+  { id: 'pipelines', label: 'Pipelines', icon: 'type-hierarchy', page: (id) => <PipelinesPage id={id ?? null} />, side: PipelineTree },
+  { id: 'harness', label: 'Harness', icon: 'robot', page: (id) => <HarnessPage id={id ?? null} />, side: HarnessTree },
 ];
 
 function Editor() {
@@ -47,6 +53,8 @@ function useTabInfo() {
       return { icon: 'run-all', label: id ? `Run${run ? ` #${run.feature.number}` : ''}` : t('Läufe', 'Runs'), detail: run ? plainTitle(run.feature.title) : '' };
     }
     if (area === 'notiz') return { icon: 'note', label: t('Notiz', 'Note'), detail: '' };
+    if (area === 'git' && id) return { icon: 'git-commit', label: id.slice(0, 7), detail: '' };
+    if (area === 'harness' && id) return { icon: 'robot', label: harnessLabel(decodeURIComponent(id)), detail: '' };
     const known = AREAS.find((entry) => entry.id === area && area !== 'backlog');
     return { icon: known?.icon ?? 'project', label: known?.label ?? 'Board', detail: id ?? '' };
   };
