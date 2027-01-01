@@ -11,7 +11,7 @@ import type { Backlog } from './backlog.ts';
 import { ConversationStore } from './conversation-store.ts';
 import type { Factory } from './factory.ts';
 import type { Models } from './models.ts';
-import { git } from './git.ts';
+import { git, projectInstructions } from './git.ts';
 import type { PullRequests } from './pull-requests.ts';
 import type { Specification } from './spec.ts';
 
@@ -243,6 +243,7 @@ export class Conversations {
 
   async #ask(entry: Entry, runtime: AgentRuntime, phase: AgentPhase, prompt: string, signal: AbortSignal, schema: z.ZodType | null = null): Promise<unknown> {
     await this.#refresh(entry);
+    const instructions = await projectInstructions(this.#options.root, entry.conversation.state.commit);
     // Ein Abbruch davor erreicht die Runtime nicht mehr, sie liefe sonst ohne Ende.
     signal.throwIfAborted();
     const { live } = entry;
@@ -251,6 +252,7 @@ export class Conversations {
       role: phase === 'refinement' ? 'Refinement-Agent' : 'Chat',
       worktree: entry.folder,
       prompt,
+      instructions,
       outputSchema: schema && jsonSchema(schema),
       signal,
       confirmShell: async () => false,

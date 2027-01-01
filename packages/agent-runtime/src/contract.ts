@@ -16,6 +16,8 @@ export interface AgentTask {
   /** Worktree des Features. Der Agent arbeitet nur darin. */
   worktree: string;
   prompt: string;
+  /** Regeln des Projekts. Der Aufrufer liest sie aus einem freigegebenen Commit: Im Worktree könnte ein Agent sie geändert haben. */
+  instructions?: string;
   model: string;
   /** Fragt die verantwortliche Person vor jedem Shell-Befehl. Ohne Antwortweg wird abgelehnt. */
   approveShell?: (command: string) => Promise<boolean>;

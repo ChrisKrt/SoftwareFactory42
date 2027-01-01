@@ -68,11 +68,13 @@ for (const kind of kinds) {
     }
 
     test("liefert die Antwort und gibt Projektregeln und Modell weiter", async () => {
-      writeFileSync(path.join(worktree, "AGENTS.md"), "REGEL-AUS-DEM-REPO");
-      const { result, server } = await run([kind.read(path.join(worktree, "innen.txt")), { text: "Alles gut" }]);
+      // Der Worktree weicht ab, als hätte ein Agent die Regeln geändert. Es zählt, was der Aufrufer übergibt.
+      writeFileSync(path.join(worktree, "AGENTS.md"), "REGEL-AUS-DEM-WORKTREE");
+      const { result, server } = await run([kind.read(path.join(worktree, "innen.txt")), { text: "Alles gut" }], { instructions: "REGEL-VOM-START" });
       assert.deepEqual(result, { status: "completed", text: "Alles gut", denials: [] });
       assert.match(server.seen(), /INHALT-INNEN/);
-      assert.match(server.seen(), /REGEL-AUS-DEM-REPO/);
+      assert.match(server.seen(), /REGEL-VOM-START/);
+      assert.doesNotMatch(server.seen(), /REGEL-AUS-DEM-WORKTREE/);
       assert.equal(server.requests[0]?.json.model, MODEL);
     });
 

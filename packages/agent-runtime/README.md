@@ -23,8 +23,8 @@ const result = await runtime.run({ phase: "review", worktree, prompt, model: "fu
 - Mit `schema` prüft das Copilot SDK jedes Ergebnis und lässt es höchstens zweimal berichtigen. Erzwingt der Anbieter das Schema nicht, steht es im Auftrag.
 - `onEvent` meldet Text und Werkzeugaufrufe, während der Agent arbeitet.
 - Rechte pro Phase stehen in `src/policy.ts`. Unbekannte Werkzeuge werden abgelehnt, jeder Shell-Befehl braucht `approveShell`.
-- Git- und Agentenkonfiguration (`.git`, `.claude`, `.vscode`, `.mcp.json` und weitere, Liste in `src/policy.ts`) darf kein Agent ändern, denn sie wird später außerhalb der Sandbox ausgewertet. Legt ein Shell-Befehl sie neu an, scheitert der Run.
+- Git- und Agentenkonfiguration (`.git`, `.claude`, `.vscode`, `.mcp.json` und weitere, Liste in `src/policy.ts`) darf kein Agent ändern, denn sie wird später außerhalb der Sandbox ausgewertet. Dasselbe gilt für `AGENTS.md`, `.github/agents` und `.github/skills`, damit kein Agent seine eigenen Regeln ändert. Hat ein Shell-Befehl oder Testlauf geschützte Dateien trotzdem angelegt, geändert oder entfernt, scheitert der Run.
 - `runSandboxed({ command, worktree })` führt Testläufe der Factory in derselben Sandbox aus, ohne Modell. Ohne wirksame Sandbox läuft nichts.
 - Agenten erhalten eine gefilterte Umgebung und ein leeres Benutzerverzeichnis. Persönliche Einstellungen, `GH_TOKEN` und API-Schlüssel erreichen Shell-Befehle nicht.
-- Projektregeln kommen aus `AGENTS.md` im Worktree. MCP-Server und Skills des Repositories werden noch nicht geladen.
+- Projektregeln übergibt der Aufrufer als `instructions`. Das Dashboard liest sie aus `AGENTS.md` im Start-Commit, der Worktree zählt nicht. MCP-Server und Skills des Repositories werden noch nicht geladen.
 - Die Tests starten das echte SDK gegen einen lokalen Modellersatz. Sie brauchen keinen Schlüssel, unter Linux aber `bubblewrap`, `socat` und einen Benutzer ohne root.

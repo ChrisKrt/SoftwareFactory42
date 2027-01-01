@@ -27,6 +27,8 @@ export interface FeatureRunOptions {
   language: Language;
   /** Vorlage für die Beschreibung des PR, vor dem Run geprüft. */
   pullRequestTemplate: string;
+  /** Regeln des Projekts aus dem Start-Commit. Sie gelten für alle Agenten des Runs. */
+  instructions: string;
   workspace: Workspace;
   runtime: AgentRuntime;
   pullRequests: PullRequestPort;
@@ -454,6 +456,7 @@ export class FeatureRun {
       role,
       worktree: workspace.path,
       prompt,
+      instructions: this.#options.instructions,
       outputSchema: jsonSchema(schema),
       signal: this.#abort.signal,
       confirmShell: async (command) => {

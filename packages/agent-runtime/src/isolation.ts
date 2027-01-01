@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -41,12 +41,6 @@ export function isolate(): Isolation {
     // rmSync würde bei EBUSY unter Windows nicht wiederholen und ein fertiges Ergebnis in einen Fehler verwandeln.
     dispose: () => rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }),
   };
-}
-
-/** Beide Runtimes erhalten dieselben Projektregeln, unabhängig davon, was ein SDK selbst laden würde. */
-export function projectInstructions(worktree: string): string {
-  const file = path.join(worktree, "AGENTS.md");
-  return existsSync(file) ? readFileSync(file, "utf8") : "";
 }
 
 export function message(error: unknown): string {

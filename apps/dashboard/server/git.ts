@@ -20,6 +20,19 @@ export async function git(cwd: string, args: readonly string[], env?: NodeJS.Pro
   return result.stdout.trimEnd();
 }
 
+/**
+ * Regeln des Projekts aus einem Commit. Im Worktree könnte ein Agent sie geändert haben.
+ * Ist AGENTS.md ein Symlink, zählt sein Ziel im selben Commit.
+ */
+export async function projectInstructions(root: string, commit: string): Promise<string> {
+  const answer = await git(root, ['cat-file', '--batch', '--follow-symlinks'], undefined, `${commit}:AGENTS.md\n`);
+  const end = answer.indexOf('\n');
+  const head = end < 0 ? answer : answer.slice(0, end);
+  if (/^[0-9a-f]+ blob \d+$/.test(head)) return end < 0 ? '' : answer.slice(end + 1);
+  if (head === `${commit}:AGENTS.md missing`) return '';
+  throw new Error(`AGENTS.md lässt sich in Commit ${commit.slice(0, 8)} nicht lesen: ${head}`);
+}
+
 export interface CheckoutState {
   commit: string;
   /** Gründe, die einen Dispatch blockieren. Beheben muss sie die Person selbst. */

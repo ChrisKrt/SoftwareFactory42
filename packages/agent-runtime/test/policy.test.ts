@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import type { Phase } from "../src/contract.ts";
 import { toAction as copilotAction } from "../src/copilot.ts";
-import { Gate, isAmbiguousOnWindows } from "../src/policy.ts";
+import { Gate, isAmbiguousOnWindows, watchProtected } from "../src/policy.ts";
 
 const base = mkdtempSync(path.join(tmpdir(), "factory-policy-"));
 const worktree = path.join(base, "wt");
@@ -43,11 +43,30 @@ test("Links ins Leere zählen mit ihrem Ziel", async () => {
 });
 
 test("Git- und Agentenkonfiguration ist lesbar, aber nicht änderbar", async () => {
-  for (const file of [".git", ".GIT/config", "sub/.git", ".claude/settings.json", ".mcp.json", ".vscode/tasks.json", ".github/hooks/x.json"]) {
+  for (const file of [".git", ".GIT/config", "sub/.git", ".claude/settings.json", ".mcp.json", ".vscode/tasks.json", ".github/hooks/x.json", "AGENTS.md", "agents.md", ".github/agents/x.agent.md", ".github/skills/x/SKILL.md"]) {
     assert.ok(await gate().check({ kind: "write", paths: [file] }), file);
     assert.equal(await gate("review").check({ kind: "read", paths: [file] }), undefined, file);
   }
-  for (const file of [".gitignore", ".github/workflows/ci.yml", ".claudette"]) assert.equal(await gate().check({ kind: "write", paths: [file] }), undefined, file);
+  for (const file of [".gitignore", ".github/workflows/ci.yml", ".claudette", "AGENTS.md.txt", "docs/agents.txt"]) assert.equal(await gate().check({ kind: "write", paths: [file] }), undefined, file);
+});
+
+test("bemerkt angelegte, geänderte und entfernte Konfiguration, aber keine leeren Platzhalter", () => {
+  const root = path.join(base, "beobachtet");
+  const skill = path.join(root, ".github", "skills", "x", "SKILL.md");
+  mkdirSync(path.dirname(skill), { recursive: true });
+  writeFileSync(skill, "REGEL");
+  const violation = watchProtected(root);
+  mkdirSync(path.join(root, ".github", "agents"));
+  writeFileSync(path.join(root, "AGENTS.md"), "");
+  writeFileSync(path.join(root, ".github", "andere.yml"), "x");
+  assert.equal(violation(), undefined);
+  writeFileSync(path.join(root, "AGENTS.md"), "x");
+  assert.match(violation()!, /: AGENTS\.md\./);
+  rmSync(path.join(root, "AGENTS.md"));
+  writeFileSync(skill, "ANDERS");
+  assert.match(violation()!, /: \.github.skills\./);
+  rmSync(path.join(root, ".github"), { recursive: true });
+  assert.match(violation()!, /: \.github.skills\./);
 });
 
 test("Befehle mit unsichtbaren Zeichen werden nicht zur Bestätigung vorgelegt", async () => {

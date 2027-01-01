@@ -48,6 +48,7 @@ export class SdkAgentRuntime implements AgentRuntime {
       phase: PHASES[task.phase],
       worktree: task.worktree,
       prompt: task.prompt,
+      instructions: task.instructions,
       model: this.#model,
       ...(task.outputSchema ? { schema: task.outputSchema } : {}),
       signal: task.signal,

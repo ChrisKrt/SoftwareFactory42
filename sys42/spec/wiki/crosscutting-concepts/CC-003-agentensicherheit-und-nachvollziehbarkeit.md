@@ -26,4 +26,6 @@ Tickets, Dokumente, Repositories und Tool-Ausgaben sind potenziell unvertrauensw
 
 Refinement erhält nur im expliziten Auftrag die erforderlichen Issue-Schreibrechte; Planungs-, Implementierungs- und Review-Agenten ändern keine Issue- oder Project-Felder. Review-Agenten sind read-only. Die Runtime muss diese Grenzen technisch durchsetzen; andernfalls ist der betroffene Weg blockiert: lokal nach [Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79), Cloud nach [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76).
 
+Regeln, Agenten und Skills des Projekts gelten in der Fassung des Start-Commits und sind für Agenten schreibgeschützt. Änderungen daran macht vorerst die Person, nicht die Factory ([[QR-001-sicherheit-und-rechte]]).
+
 Anforderungen, Issues, Änderungen, Tests, Releases und Risiken werden verlinkt. Vollständige Agenten-Trajectories und der Plan werden nicht dauerhaft gespeichert; der finale PR enthält eine knappe Review- und Testzusammenfassung. Anwendbare CRA-Pflichten benötigen eine belegte Kette Pflicht → Anforderung → Umsetzung → Prüf-/Betriebsnachweis; die Spezifikation allein ist kein Konformitätsnachweis.
