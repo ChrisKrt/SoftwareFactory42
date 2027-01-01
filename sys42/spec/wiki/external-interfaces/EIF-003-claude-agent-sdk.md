@@ -30,9 +30,9 @@ flows:
 
 **Vorgaben.**
 
-- Nur Projektkonfiguration laden (`settingSources: ["project"]`) und nur vorgegebene MCP-Server zulassen (`strictMcpConfig: true`).
-- Sandbox einschalten, Start ohne Sandbox verhindern (`failIfUnavailable: true`) und Befehle außerhalb der Sandbox verbieten (`allowUnsandboxedCommands: false`).
-- Unter Windows nur in WSL2 ausführen.
+- Keine Einstellungsdateien laden (`settingSources: []`), auch nicht die des Repositories: Sie könnten Hooks und Freigaben mitbringen. Die Projektregeln aus `AGENTS.md` übergibt [[BB-003-lokale-agentenruntime]].
+- Für Phasen mit Shell die Sandbox einschalten, Start ohne Sandbox verhindern (`failIfUnavailable: true`) und Befehle außerhalb der Sandbox verbieten (`allowUnsandboxedCommands: false`).
+- Unter Windows die Implementierung nur in WSL2 ausführen. Lesende Phasen haben keine Shell und laufen auch nativ.
 
 **Kontext.** [[CTX-001-systemkontext-factory-dashboard]].
 

@@ -45,9 +45,10 @@ Gewählt: **Option 3**. Beide Anbindungen entstehen im ersten Inkrement.
 
 - Ablauf, Rechte pro Phase und Shell-Bestätigung gehören der Factory. Die Anbindungen übersetzen sie nur in Optionen des jeweiligen SDK.
 - Voreinstellung ist das Copilot SDK mit Claude, weil nur dessen Sandbox nativ unter Windows läuft.
-- Das Claude Agent SDK läuft unter Windows nur in WSL2.
+- Mit dem Claude Agent SDK läuft die Implementierung unter Windows nur in WSL2. Lesende Phasen haben keine Shell und laufen auch nativ.
+- Kein SDK lädt Einstellungsdateien selbst. Die Factory gibt beiden dieselben Projektregeln mit.
 - Die Person wählt die Anbindung vor dem Lauf. Ein laufender Run wechselt sie nicht, auch nicht bei Fehlern.
-- Ohne wirksame Sandbox startet kein Run. Das Go/No-go gilt je Anbindung und Betriebssystem ([[ISS-005-machbarkeit-der-lokalen-runtime]]).
+- Ohne wirksame Sandbox für die Implementierung startet kein Run. Das Go/No-go gilt je Anbindung und Betriebssystem ([[ISS-005-machbarkeit-der-lokalen-runtime]]).
 
 ### Consequences
 

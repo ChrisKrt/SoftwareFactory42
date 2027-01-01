@@ -27,16 +27,20 @@ Führt auf dem Arbeitsplatz Planung, Implementierung und Reviews im Hintergrund 
 
 ## Interfaces
 
-Der Baustein bietet eine eigene, SDK-neutrale Schnittstelle: Phase, Worktree und Auftrag hinein, Ereignisse, Ergebnis und Werkzeuganfragen heraus. Dahinter liegen zwei Anbindungen: [[EIF-002-copilot-sdk]] mit Claude als Voreinstellung und [[EIF-003-claude-agent-sdk]]. Kein anderer Baustein ruft ein SDK direkt auf.
+Der Baustein bietet eine eigene, SDK-neutrale Schnittstelle (`AgentRuntime`): Phase, Worktree, Auftrag, Modell und ein Rückruf für Shell-Freigaben hinein, Ergebnis und abgelehnte Aktionen heraus. Dahinter liegen zwei Anbindungen: [[EIF-002-copilot-sdk]] mit Claude als Voreinstellung und [[EIF-003-claude-agent-sdk]]. Kein anderer Baustein ruft ein SDK direkt auf.
+
+Beide Anbindungen erhalten dieselben Projektregeln: Der Baustein liest `AGENTS.md` aus dem Worktree und gibt sie weiter. Einstellungsdateien des Repositories lädt kein SDK selbst.
 
 Sie erhält denselben Auftrag wie der Cloud-Weg und nutzt nur Werkzeuge, Skills und MCP-Server, die das Repository vorgibt. Nach erfolgreicher Review-Schleife erstellt sie den PR.
 
 ## Quality / Performance
 
 - Rechte pro Phase, Prüfung der Dateizugriffe und Shell-Bestätigung durch die Person liegen vor den Anbindungen und gelten für beide gleich. Unbekannte Werkzeuganfragen werden abgelehnt.
-- Die Sandbox des gewählten SDK begrenzt Shell-Befehle zusätzlich. Sie ist keine VM und kein Container. Ist sie nicht verfügbar, startet kein Run.
+- Die Sandbox des gewählten SDK begrenzt Shell-Befehle zusätzlich. Sie ist keine VM und kein Container. Lesende Phasen haben keine Shell und brauchen sie nicht. Ein Run enthält die Implementierung und startet deshalb nur, wenn die Sandbox verfügbar ist.
 - Ein Run behält seine Anbindung. Fällt sie aus, bricht er sichtbar ab.
 
 ## Open issues
 
 Die Machbarkeit ist für beide Anbindungen ungeprüft: [[ISS-005-machbarkeit-der-lokalen-runtime]].
+
+MCP-Server und Skills des Repositories werden noch nicht geladen. [[FR-003-feature-delegieren]] verlangt sie.
