@@ -16,3 +16,8 @@ test('jeder Experte hat mindestens eine Linse, und Security kommt zuletzt', () =
   expect(LENSES.filter((lens) => lens.expert === 'security').map((lens) => lens.id)).toEqual(['security']);
   expect(LENSES.at(-1)!.expert).toBe('security');
 });
+
+test('nur das Security-Review verlangt, fehlende Threats zu nennen', () => {
+  const asking = samplePrompts().filter((entry) => entry.phase === 'review' && entry.prompt.includes('Nenne jeden Threat')).map((entry) => entry.id);
+  expect(asking).toEqual(['review-security']);
+});

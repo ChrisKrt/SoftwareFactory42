@@ -31,7 +31,7 @@ export const TypeIcon = ({ type }: { type: string | null }) => <span className="
 export const samePlace = (a: ContextInput, b: ContextInput) => a.kind === b.kind && (a.kind === 'seite' ? a.id === (b as typeof a).id : a.number === (b as typeof a).number);
 export const placeOf = (ref: ContextInput) => (ref.kind === 'seite' ? `#/spezifikation/${ref.id}` : `#/${ref.kind === 'ticket' ? 'tickets' : 'pull-requests'}/${ref.number}`);
 export function shortLabel(ref: ContextInput): string {
-  if (ref.kind === 'ticket') return `#${ref.number}`;
+  if (ref.kind === 'ticket') return `#${ref.number}${ref.marked ? ` ${ref.marked.section ?? t('Markierung', 'Selection')}` : ''}`;
   if (ref.kind === 'pull-request') return `PR #${ref.number}${ref.lines ? ` ${ref.lines.path.split('/').at(-1)}:${linesLabel(ref.lines)}` : ''}`;
   return ref.lines ? `${ref.id}:${ref.lines.from}${ref.lines.to === ref.lines.from ? '' : `–${ref.lines.to}`}` : ref.id;
 }

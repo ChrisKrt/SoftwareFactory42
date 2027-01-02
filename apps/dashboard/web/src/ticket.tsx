@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ISSUE_TYPES, PLANNING_MODES, inInbox } from '@factory/workflow/model';
 import type { IssueType, PlanningMode } from '@factory/workflow/model';
 import type { TicketView } from '../../server/factory.ts';
-import { familyOf, refinementProblem } from '@factory/workflow/refinement';
+import { refinementProblem } from '@factory/workflow/refinement';
 import { t } from './i18n.ts';
 import { api, useAction, useShared } from './api.ts';
 import { useChat } from './chat-state.tsx';
@@ -66,8 +66,8 @@ function Ticket({ ticket }: { ticket: TicketView }) {
           {ticket.locked && ticket.open && <p className="hint">{ticket.permissions.editContent ? t('Der Inhalt ist gesperrt. Du darfst ihn trotzdem ändern.', 'The content is locked. You may still change it.') : t('Der Inhalt ist gesperrt. Ändern dürfen ihn nur Product Owner und Architecture Lead.', 'The content is locked. Only the product owner and architecture lead may change it.')}</p>}
           {ticket.type === 'Feature' && !undecided && <FeaturePanel ticket={ticket} running={active?.id ?? null} />}
           {(ticket.type === 'Bug' || ticket.type === 'Chore') && !undecided && <SinglePanel ticket={ticket} running={active?.id ?? null} />}
-          {!undecided && <Refinement ticket={ticket} running={active !== undefined} />}
-          <Markdown text={ticket.body || t('_Keine Beschreibung_', '_No description_')} />
+          {ticket.open && <AskAgent ticket={ticket} />}
+          <Body ticket={ticket} />
           <footer>
             <button type="button" disabled={busy || !ticket.permissions.editContent} onClick={() => { setEditing(true); pin(); }}><Icon name="edit" /> {t('Bearbeiten', 'Edit')}</button>
             <a className="button" href={ticket.url} target="_blank" rel="noreferrer"><Icon name="github" /> {t('In GitHub öffnen', 'Open on GitHub')}</a>
@@ -129,17 +129,40 @@ function ParentSelect({ value, onChange }: { value: string; onChange(value: stri
   );
 }
 
-/** Bereitet den Auftrag im Chat vor. Erst mit dem Absenden ändert die KI Tickets ohne Einzelbestätigung. */
-function Refinement({ ticket, running }: { ticket: TicketView; running: boolean }) {
-  const { overview, conversations } = useShared();
-  const { show, prepareRefinement } = useChat();
-  const current = conversations?.find(({ topic, status }) => {
-    const other = topic.kind === 'refinement' && overview?.tickets.find((candidate) => candidate.number === topic.ticket);
-    return status !== 'beendet' && other && familyOf(other) === familyOf(ticket);
-  });
-  if (current) return <p><button type="button" onClick={() => show(current.id)}><Icon name="comment-discussion" /> {t('Laufendes Refinement ansehen', 'View current refinement')}</button></p>;
-  if (running || refinementProblem(ticket) !== null) return null;
-  return <p><button type="button" onClick={() => prepareRefinement(ticket)}><Icon name="sparkle" /> {t('Mit KI refinen …', 'Refine with AI …')}</button></p>;
+/** Gibt dem Agenten der Ansicht seinen üblichen Auftrag. Er schlägt nur vor. */
+function AskAgent({ ticket }: { ticket: TicketView }) {
+  const { ask, blocked } = useChat();
+  if (!inInbox(ticket) && refinementProblem(ticket) !== null) return null;
+  const [label, text] = inInbox(ticket) ? [t('Einordnen lassen', 'Suggest a category'), t('Ordne dieses Ticket ein.', 'Sort this ticket.')]
+    : [t('Ausarbeiten lassen', 'Refine with AI'), ticket.type === 'Feature' ? t('Arbeite dieses Feature mit seinen Stories aus.', 'Refine this feature and its stories.') : t('Arbeite dieses Ticket aus.', 'Refine this ticket.')];
+  return <p><button type="button" disabled={blocked} onClick={() => ask(text)}><Icon name="sparkle" /> {label}</button></p>;
+}
+
+/** Text des Tickets. Eine Markierung geht mit ihrem Abschnitt in den Chat. */
+function Body({ ticket }: { ticket: TicketView }) {
+  const { selectTicket } = useWorkbench();
+  const box = useRef<HTMLDivElement>(null);
+  const { number, body } = ticket;
+  useEffect(() => {
+    const marked = new Highlight();
+    CSS.highlights.set('kontext', marked);
+    const update = () => {
+      const selection = document.getSelection();
+      const element = box.current;
+      // Wer ins Eingabefeld klickt, behält die Markierung.
+      if (!element || !selection?.rangeCount || !element.contains(selection.anchorNode)) return;
+      marked.clear();
+      const range = selection.getRangeAt(0);
+      const text = range.toString().trim().slice(0, 4000);
+      if (!text) { selectTicket(null); return; }
+      marked.add(range.cloneRange());
+      const before = [...element.querySelectorAll('h3')].filter((heading) => heading.contains(range.startContainer) || (heading.compareDocumentPosition(range.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+      selectTicket({ number, section: before.at(-1)?.textContent.trim() || null, text });
+    };
+    document.addEventListener('selectionchange', update);
+    return () => { document.removeEventListener('selectionchange', update); CSS.highlights.delete('kontext'); selectTicket(null); };
+  }, [number, body, selectTicket]);
+  return <div ref={box}><Markdown text={body || t('_Keine Beschreibung_', '_No description_')} /></div>;
 }
 
 function Obsolete({ busy, onConfirm }: { busy: boolean; onConfirm(copy: boolean): void }) {

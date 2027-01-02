@@ -42,6 +42,35 @@ export function sections(body: string): Map<string, string> {
   }));
 }
 
+/** Abschnitte, die der Security-Experte schreibt. */
+export const SECURITY_HEADINGS = [HEADINGS.abuse1, HEADINGS.abuse2, HEADINGS.threats] as const;
+
+/** Ersetzt ganze Abschnitte, `null` entfernt sie. Fehlende kommen in der Reihenfolge des Formulars dazu, alles andere bleibt unverändert. */
+export function withSections(body: string, changes: ReadonlyMap<string, string | null>): string {
+  const order = [HEADINGS.persona, HEADINGS.story, 'Verknüpfte Anforderungen der Spezifikation', HEADINGS.criteria, HEADINGS.abuse1, HEADINGS.abuse2, HEADINGS.threats, HEADINGS.security] as string[];
+  const parts: { heading: string | null; text: string }[] = [{ heading: null, text: '' }];
+  let fenced = false;
+  for (const line of body.replaceAll('\r\n', '\n').split('\n')) {
+    if (/^\s*```/.test(line)) fenced = !fenced;
+    const heading = fenced ? null : /^###\s+(.+?)\s*$/.exec(line);
+    if (heading) parts.push({ heading: heading[1]!, text: '' });
+    else parts.at(-1)!.text += `${line}\n`;
+  }
+  for (const [heading, text] of changes) {
+    const at = parts.findIndex((part) => part.heading === heading);
+    // Steht ein Abschnitt doppelt da, gilt danach nur noch der erste.
+    for (let index = parts.length - 1; index > at && at >= 0; index--) if (parts[index]!.heading === heading) parts.splice(index, 1);
+    if (text === null) { if (at >= 0) parts.splice(at, 1); continue; }
+    const next = { heading, text: `\n${text}\n\n` };
+    if (at >= 0) parts[at] = next;
+    else {
+      const before = parts.findLastIndex((part) => part.heading !== null && order.includes(part.heading) && order.indexOf(part.heading) < order.indexOf(heading));
+      parts.splice(before >= 0 ? before + 1 : parts.length, 0, next);
+    }
+  }
+  return parts.map(({ heading, text }) => (heading === null ? text.trim() : `### ${heading}\n\n${text.trim()}`)).filter(Boolean).join('\n\n');
+}
+
 export function criteriaOf(ticket: Pick<Ticket, 'number' | 'body'>): Criterion[] {
   const parts = sections(ticket.body);
   const text = `${parts.get(HEADINGS.criteria) ?? ''}\n${parts.get(HEADINGS.security) ?? ''}`;
