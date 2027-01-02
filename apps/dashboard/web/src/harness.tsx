@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import type { BuiltInAgent, Harness, HarnessFile, HarnessKind } from '../../server/harness.ts';
 import { api, useShared } from './api.ts';
-import { t } from './i18n.ts';
+import { AGENTS, AGENT_IDS } from '@factory/workflow/agents';
+import { language, t } from './i18n.ts';
 import { Code, Markdown } from './markdown.tsx';
 import { Icon } from './ui.tsx';
 import { useLoad } from './use-load.ts';
@@ -20,7 +21,8 @@ const KINDS: { kind: HarnessKind; icon: string; title(): string; purpose(): stri
 
 const AGENT_TITLES: Record<string, () => string> = {
   planung: () => t('Planung', 'Planning'), planreview: () => t('Planreview', 'Plan review'), tests: () => t('Akzeptanztests', 'Acceptance tests'), implementierung: () => t('Implementierung', 'Implementation'),
-  refinement: () => 'Refinement', chat: () => 'Chat', notiz: () => t('Notiz', 'Note'),
+  security: () => t('Security im Refinement', 'Security in refinement'),
+  ...Object.fromEntries(AGENT_IDS.map((id) => [`chat-${id}`, () => `Chat: ${AGENTS[id].title[language]}`])),
 };
 const agentTitle = (agent: BuiltInAgent) => AGENT_TITLES[agent.id]?.() ?? agent.title;
 const agentsTitle = () => t('Agenten der Factory', 'Factory agents');

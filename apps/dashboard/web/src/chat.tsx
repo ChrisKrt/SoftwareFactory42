@@ -1,38 +1,34 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { refinementProblem, refinementScope } from '@factory/workflow/refinement';
-import type { ConversationMessage, ConversationState, TicketChange } from '@factory/workflow';
+import { AGENTS } from '@factory/workflow/agents';
+import type { AgentId, ConversationMessage, ConversationState, View } from '@factory/workflow';
 import type { ContextInput } from '../../server/conversations.ts';
-import { t, locale } from './i18n.ts';
+import { language, locale, t } from './i18n.ts';
 import { api, useAction, useShared } from './api.ts';
 import { useChat, type LivePart } from './chat-state.tsx';
-import { lineDiff } from './diff.ts';
-import { Code, Markdown } from './markdown.tsx';
+import { Markdown, TicketLink } from './markdown.tsx';
 import { ModelSelect } from './models.tsx';
+import { Proposals } from './proposals.tsx';
 import { PageLink } from './specification.tsx';
 import { Icon, IconButton, placeOf, plainTitle, shortLabel } from './ui.tsx';
-import { open, useWorkbench } from './workbench.tsx';
+import { useWorkbench } from './workbench.tsx';
 
 const A2uiForm = lazy(() => import('./a2ui.tsx'));
 const day = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
-const titleOf = ({ topic }: ConversationState) => (topic.kind === 'refinement' ? `Refinement #${topic.ticket} ${plainTitle(topic.title)}` : topic.title);
-const STATUS = { antwortet: t('KI antwortet', 'AI is answering'), bereit: t('offen', 'open'), beendet: t('beendet', 'ended') };
+const agentTitle = (agent: AgentId | null) => (agent ? AGENTS[agent].title[language] : t('KI', 'AI'));
+const placeLabel = (view: View) => (view.kind === 'ticket' ? `#${view.number}` : view.kind === 'pull-request' ? `PR #${view.number}` : view.kind === 'seite' ? view.id : view.kind === 'inbox' ? 'Inbox' : t('Allgemein', 'General'));
 
 export function ChatPanel() {
   const { conversations } = useShared();
-  const { conversation, show } = useChat();
+  const { conversation, agent, show } = useChat();
   const { setLayout } = useWorkbench();
-  const { busy, error, perform } = useAction();
+  const { error, perform } = useAction();
   const [history, setHistory] = useState(false);
-  const act = (action: 'retry' | 'stop' | 'end' | 'note') => void perform(() => api.conversationAction(conversation!.id, action));
-  const refinement = conversation?.topic.kind === 'refinement';
-  const ready = conversation?.status === 'bereit' && conversation.messages.at(-1)?.from === 'ki';
+  const act = (action: 'retry' | 'stop') => void perform(() => api.conversationAction(conversation!.id, action));
 
   return (
     <aside className="chat" aria-label="Chat">
       <header className="pane-head">
-        <h2 title={conversation ? titleOf(conversation) : undefined}>{history ? t('Verlauf', 'History') : conversation ? titleOf(conversation) : 'Chat'}</h2>
-        {conversation && !refinement && !history && !conversation.ticket && <IconButton icon="note" label={t('Ergebnis als Notiz entwerfen', 'Draft result as a note')} disabled={busy || !ready} onClick={() => act('note')} />}
-        {conversation && !history && conversation.status !== 'beendet' && <IconButton icon={refinement ? 'check-all' : 'archive'} label={refinement ? t('Refinement beenden', 'End refinement') : t('Chat beenden', 'End chat')} disabled={busy} onClick={() => act('end')} />}
+        <h2 title={conversation?.title}>{history ? t('Verlauf', 'History') : conversation?.title ?? agentTitle(agent)}</h2>
         <IconButton icon="add" label={t('Neuer Chat', 'New chat')} onClick={() => { setHistory(false); show(null); }} />
         <IconButton icon="history" label={t('Verlauf', 'History')} aria-pressed={history} onClick={() => setHistory(!history)} />
         <IconButton icon="close" label={t('Chat ausblenden', 'Hide chat')} onClick={() => setLayout({ chatOpen: false })} />
@@ -41,15 +37,14 @@ export function ChatPanel() {
       {history ? (
         <nav className="tree history" aria-label={t('Gespräche', 'Conversations')}>
           {conversations?.length ? <ul>{conversations.map((entry) => (
-            <li key={entry.id}><button type="button" className="row" aria-current={entry.id === conversation?.id ? 'true' : undefined} onClick={() => { setHistory(false); show(entry.id); }}><Icon name={entry.topic.kind === 'refinement' ? 'sparkle' : 'comment-discussion'} /><span className="row-text">{titleOf(entry)}</span><span className="count">{STATUS[entry.status]}</span></button></li>
+            <li key={entry.id}><button type="button" className="row" aria-current={entry.id === conversation?.id ? 'true' : undefined} onClick={() => { setHistory(false); show(entry); }}><Icon name={entry.status === 'antwortet' ? 'loading' : 'comment-discussion'} spin={entry.status === 'antwortet'} /><span className="row-id">{placeLabel(entry.view)}</span><span className="row-text">{entry.title}</span>{entry.status === 'antwortet' && <span className="count">{t('antwortet', 'answering')}</span>}</button></li>
           ))}</ul> : <p className="empty">{t('Noch kein Gespräch', 'No conversations yet')}</p>}
           <p className="small">{t('Gespräche sind auf diesem Rechner gespeichert und bleiben nach einem Neustart erhalten.', 'Conversations are stored on this computer and remain after a restart.')}</p>
         </nav>
       ) : (
         <>
-          {conversation?.topic.kind === 'refinement' && <Scope ticket={conversation.topic.ticket} active={conversation.status !== 'beendet'} />}
           <Messages onRetry={() => act('retry')} />
-          <Composer onStop={() => act('stop')} onNote={() => act('note')} />
+          <Composer onStop={() => act('stop')} />
         </>
       )}
     </aside>
@@ -75,7 +70,7 @@ function Messages({ onRetry }: { onRetry(): void }) {
   }, [shown]);
 
   if (!conversation) return <Welcome />;
-  const { messages, status, error, note, ticket } = conversation;
+  const { messages, status, error } = conversation;
   const last = messages.length - 1;
   return (
     <div className="messages" ref={list} tabIndex={0} role="region" aria-label={t('Gesprächsverlauf', 'Conversation')} onScroll={({ currentTarget: box }) => {
@@ -86,68 +81,66 @@ function Messages({ onRetry }: { onRetry(): void }) {
     }}>
       <div className="flow">
         <ol>{messages.map((message, index) => (
-          <Message key={index} message={message} onSend={status === 'bereit' && index === last && !sending ? (value) => void send(value) : null}
+          <Message key={`${conversation.id}-${index}`} conversation={conversation} message={message} onSend={status === 'bereit' && index === last && !sending ? (value) => void send(value) : null}
             onAdopt={status === 'bereit' && index === last ? (answer) => setText(text ? `${text}\n${answer}` : answer) : null} />
         ))}</ol>
-        {answering && <Live parts={live} since={since} />}
+        {answering && <Live agent={messages[last]?.agent ?? null} parts={live} since={since} />}
         <p className="sr" role="status">{answering ? t('Die KI antwortet.', 'The AI is answering.') : messages[last]?.from === 'ki' ? t('Die Antwort ist fertig.', 'The answer is complete.') : ''}</p>
         {error && <div className="error" role="alert">{error}{messages[last]?.from === 'person' && status === 'bereit' && <button type="button" onClick={onRetry}><Icon name="refresh" /> {t('Erneut versuchen', 'Try again')}</button>}</div>}
-        {note && (
-          <div className="card note"><Icon name={ticket ? 'inbox' : 'note'} /><span><strong>{note.title}</strong>{ticket ? <>{t('In der Inbox als', 'In the inbox as')} <a href={`#/tickets/${ticket.number}`}>Ticket #{ticket.number}</a></> : t('Entwurf, noch nicht in der Inbox', 'Draft, not in the inbox yet')}</span><a className="button" href={`#/notiz/${conversation.id}`}>{ticket ? t('Ansehen', 'View') : t('Prüfen', 'Review')}</a></div>
-        )}
       </div>
     </div>
   );
 }
 
+const PURPOSE: Record<AgentId, string> = {
+  inbox: t('Ordnet Tickets der Inbox ein, findet Duplikate und die Story, die ein Bug verletzt.', 'Sorts inbox tickets, finds duplicates and the story a bug violates.'),
+  refinement: t('Arbeitet Tickets aus, schneidet Stories und prüft sie auf „Ready“. Den Security-Experten zieht er selbst hinzu.', 'Refines tickets, splits stories and checks whether they are “Ready”. It consults the security expert by itself.'),
+  spezifikation: t('Erklärt Seiten, findet Widersprüche und entwirft Änderungen.', 'Explains pages, finds contradictions and drafts changes.'),
+  review: t('Erklärt die Änderung, nennt Risiken und gleicht sie mit der Spezifikation ab.', 'Explains the change, names risks and compares it with the specification.'),
+  security: t('Schreibt Abuse Stories und Threat Model und sucht fehlende Threats.', 'Writes abuse stories and the threat model and looks for missing threats.'),
+  allgemein: t('Beantwortet Fragen zu Spezifikation, Tickets, Pull Requests und Code.', 'Answers questions about specification, tickets, pull requests and code.'),
+};
+
+/** Häufige Aufträge. Ein Klick sendet sie ab. */
+function suggestionsFor(agent: AgentId, view: View, ref: ContextInput | undefined): string[] {
+  const marked = ref !== undefined && (ref.kind === 'ticket' ? ref.marked != null : ref.lines !== null);
+  switch (agent) {
+    case 'inbox': return view.kind === 'inbox' ? [t('Sortiere die Inbox vor.', 'Sort the inbox.'), t('Welche Tickets gehören zusammen?', 'Which tickets belong together?'), t('Worüber sollte ich zuerst entscheiden?', 'What should I decide on first?')]
+      : [t('Ordne dieses Ticket ein.', 'Sort this ticket.'), t('Gibt es dazu schon ein Ticket?', 'Is there already a ticket for this?'), t('Was fehlt, um darüber zu entscheiden?', 'What is missing to decide on it?')];
+    case 'refinement': return [t('Arbeite dieses Ticket aus.', 'Refine this ticket.'), t('Was fehlt diesem Ticket bis „Ready“?', 'What does this ticket need to be “Ready”?'), t('Welche Seiten der Spezifikation betrifft es?', 'Which specification pages does it affect?')];
+    case 'security': return [t('Überarbeite Abuse Stories und Threat Model.', 'Revise the abuse stories and threat model.'), t('Welche Threats fehlen?', 'Which threats are missing?'), t('Welche Maßnahmen gibt es im Code schon?', 'Which measures already exist in the code?')];
+    case 'review': return [marked ? t('Erkläre die markierten Zeilen und was daran schiefgehen kann.', 'Explain the selected lines and what could go wrong.') : t('Was ändert dieser Pull Request, und was davon ist am riskantesten?', 'What does this pull request change, and which part is the riskiest?'), t('Was sollte ich vor der Freigabe noch selbst prüfen?', 'What should I check myself before approving?'), t('Passt die Änderung zur Spezifikation? Was müsste dort angepasst werden?', 'Does the change match the specification? What would need to be updated there?')];
+    case 'spezifikation': return [marked ? t('Erkläre die markierten Zeilen mit einem Beispiel.', 'Explain the selected lines with an example.') : t('Fasse diese Seite in drei Sätzen zusammen.', 'Summarize this page in three sentences.'), t('Was ist hier noch offen oder widersprüchlich?', 'What is still open or contradictory here?'), t('Zeig die Zusammenhänge als Diagramm.', 'Show the relationships as a diagram.')];
+    case 'allgemein': return [t('Wo widerspricht sich die Spezifikation?', 'Where does the specification contradict itself?'), t('Was sollte ich als Nächstes umsetzen?', 'What should I implement next?'), t('Zeig den Ablauf eines Features als Diagramm.', 'Show the flow of a feature as a diagram.')];
+  }
+}
+
 function Welcome() {
-  const { context, setText, refine } = useChat();
+  const { context, agent, blocked, send } = useChat();
+  const { chatView } = useWorkbench();
   const { overview, pages, pulls } = useShared();
   const [ref] = context;
-  const suggestions = ref?.kind === 'pull-request'
-    ? [ref.lines ? t('Erkläre die markierten Zeilen und was daran schiefgehen kann.', 'Explain the selected lines and what could go wrong.') : t('Was ändert dieser Pull Request, und was davon ist am riskantesten?', 'What does this pull request change, and which part is the riskiest?'), t('Was sollte ich vor der Freigabe noch selbst prüfen?', 'What should I check myself before approving?'), t('Passt die Änderung zur Spezifikation? Was müsste dort angepasst werden?', 'Does the change match the specification? What would need to be updated there?')]
-    : ref?.kind === 'seite'
-    ? [ref.lines ? t('Erkläre die markierten Zeilen mit einem Beispiel.', 'Explain the selected lines with an example.') : t('Fasse diese Seite in drei Sätzen zusammen.', 'Summarize this page in three sentences.'), t('Was ist hier noch offen oder widersprüchlich?', 'What is still open or contradictory here?'), t('Zeig die Zusammenhänge als Diagramm.', 'Show the relationships as a diagram.')]
-    : ref ? [t('Was fehlt diesem Ticket bis „Ready“?', 'What does this ticket need to be “Ready”?'), t('Welche Seiten der Spezifikation betrifft es?', 'Which specification pages does it affect?'), t('Welche Risiken siehst du?', 'What risks do you see?')]
-      : [t('Wo widerspricht sich die Spezifikation?', 'Where does the specification contradict itself?'), t('Was sollte ich als Nächstes umsetzen?', 'What should I implement next?'), t('Zeig den Ablauf eines Features als Diagramm.', 'Show the flow of a feature as a diagram.')];
   const name = ref?.kind === 'seite' ? pages?.find((entry) => entry.id === ref.id)?.title : ref?.kind === 'pull-request' ? pulls?.find((entry) => entry.number === ref.number)?.title : overview?.tickets.find((entry) => ref && entry.number === ref.number)?.title;
   return (
     <div className="messages welcome">
-      <Icon name="comment-discussion" />
-      <h3>{refine === null ? t('Frag die KI', 'Ask the AI') : t(`Refinement von #${refine}`, `Refinement of #${refine}`)}</h3>
-      {refine === null ? (
-        <>
-          <p>{ref ? <>{t('Sie kennt', 'It knows')} <strong>{shortLabel(ref)} {name && plainTitle(name)}</strong>{t(', weil es gerade offen ist.', ' because it is open right now.')}</> : t('Öffne eine Seite, ein Ticket oder einen Pull Request, dann kennt sie es automatisch.', 'Open a page, ticket or pull request and it knows about it automatically.')} {t('Markiere Zeilen, um gezielt darüber zu sprechen.', 'Select lines to talk about them specifically.')}</p>
-          <ul>{suggestions.map((entry) => <li key={entry}><button type="button" onClick={() => { setText(entry); document.getElementById('chat-eingabe')?.focus(); }}>{entry}</button></li>)}</ul>
-        </>
-      ) : <RefineNotice ticket={refine} />}
+      <Icon name="sparkle" />
+      <h3>{agentTitle(agent)}</h3>
+      <p>{PURPOSE[agent]} {ref ? <>{t('Kennt', 'Knows')} <strong>{shortLabel(ref)} {name && plainTitle(name)}</strong>{t(', weil es gerade offen ist.', ' because it is open right now.')}</> : chatView.kind === 'inbox' && t('Kennt alle Tickets der Inbox.', 'Knows all inbox tickets.')}</p>
+      <ul>{suggestionsFor(agent, chatView, ref).map((entry) => <li key={entry}><button type="button" disabled={blocked} onClick={() => void send(entry)}>{entry}</button></li>)}</ul>
     </div>
   );
-}
-
-function RefineNotice({ ticket }: { ticket: number }) {
-  const { overview } = useShared();
-  const topic = overview?.tickets.find((entry) => entry.number === ticket);
-  if (!topic) return null;
-  const feature = topic.type === 'Feature' ? topic : overview!.tickets.find((entry) => entry.number === topic.parent && entry.type === 'Feature');
-  const family = topic.type === 'Feature';
-  const parent = feature && refinementProblem(feature) === null ? feature.number : null;
-  return <p>{t(
-    `Mit dem Absenden beauftragst du die KI. Sie ändert dann ohne weitere Rückfrage #${ticket}${family ? ' und seine Stories' : ''}${parent ? ` und legt neue Stories unter #${parent} an` : ''}. Bis du das Refinement beendest, startet das Feature nicht.`,
-    `Sending gives the AI its task. It then changes #${ticket}${family ? ' and its stories' : ''}${parent ? ` and creates new stories under #${parent}` : ''} without asking again. The feature cannot start until you end the refinement.`,
-  )}</p>;
 }
 
 const READ: [string, string] = [t('Liest', 'Reading'), t('Gelesen', 'Read')];
 const SEARCH: [string, string] = [t('Sucht', 'Searching'), t('Gesucht', 'Searched')];
 const FILES: [string, string] = [t('Sucht Dateien', 'Finding files'), t('Dateien gesucht', 'Found files')];
-const VERBS: Record<string, [string, string]> = { view: READ, Read: READ, grep: SEARCH, Grep: SEARCH, glob: FILES, Glob: FILES };
+const VERBS: Record<string, [string, string]> = { view: READ, Read: READ, grep: SEARCH, Grep: SEARCH, glob: FILES, Glob: FILES, github_search: [t('Durchsucht Tickets nach', 'Searching tickets for'), t('Tickets durchsucht nach', 'Searched tickets for')], github_ticket: [t('Liest Ticket', 'Reading ticket'), t('Ticket gelesen', 'Read ticket')], github_pull_request: [t('Liest Pull Request', 'Reading pull request'), t('Pull Request gelesen', 'Read pull request')] };
 
 /** Seiten der Spezifikation sind im Schritt anklickbar. */
 function Step({ tool, target, state }: { tool: string; target: string; state: 'läuft' | 'fertig' | 'fehler' }) {
   const id = /\/([A-Z]+-\d+)[^/]*\.md$/.exec(target)?.[1];
   const verb = VERBS[tool]?.[state === 'läuft' ? 0 : 1] ?? tool;
-  return <li className="step" data-state={state}><Icon name={state === 'läuft' ? 'loading' : state === 'fertig' ? 'check' : 'circle-slash'} spin={state === 'läuft'} /><span>{verb} {id ? <a href={`#/spezifikation/${id}`}>{target.split('/').at(-1)}</a> : <code>{target || '…'}</code>}{state === 'fehler' && t(' (abgelehnt oder fehlgeschlagen)', ' (denied or failed)')}</span></li>;
+  return <li className="step" data-state={state}><Icon name={state === 'läuft' ? 'loading' : state === 'fertig' ? 'check' : 'circle-slash'} spin={state === 'läuft'} /><span>{verb} {id ? <a href={`#/spezifikation/${id}`}>{target.split('/').at(-1)}</a> : /^#\d+$/.test(target) ? <TicketLink number={Number(target.slice(1))} /> : <code>{target || '…'}</code>}{state === 'fehler' && t(' (abgelehnt oder fehlgeschlagen)', ' (denied or failed)')}</span></li>;
 }
 
 /**
@@ -164,23 +157,23 @@ function Working({ since }: { since: number | null }) {
   return <p className="working"><Icon name="loading" spin /> {t('Arbeitet an der Antwort …', 'Working on the answer …')}{seconds > 0 && <span>{seconds} s</span>}</p>;
 }
 
-function Live({ parts, since }: { parts: LivePart[]; since: number | null }) {
+function Live({ agent, parts, since }: { agent: AgentId | null; parts: LivePart[]; since: number | null }) {
   const { overview } = useShared();
   return (
     <div className="message" data-from="ki">
-      <p className="author"><Icon name="sparkle" /><strong>{t('KI', 'AI')}</strong> <span>{overview?.chat.name}</span></p>
+      <p className="author"><Icon name="sparkle" /><strong>{agentTitle(agent)}</strong> <span>{overview?.chat.name}</span></p>
       {parts.map((part) => (part.kind === 'text' ? <Markdown key={part.id} text={part.text} unfinished /> : <ul key={part.id} className="steps"><Step {...part} /></ul>))}
       <Working since={since} />
     </div>
   );
 }
 
-function Message({ message, onSend, onAdopt }: { message: ConversationMessage; onSend: ((text: string) => void) | null; onAdopt: ((answer: string) => void) | null }) {
+function Message({ conversation, message, onSend, onAdopt }: { conversation: ConversationState; message: ConversationMessage; onSend: ((text: string) => void) | null; onAdopt: ((answer: string) => void) | null }) {
   const [copied, setCopied] = useState(false);
   const failed = message.steps.filter((step) => !step.ok).length;
   return (
     <li className="message" data-from={message.from}>
-      <p className="author"><Icon name={message.from === 'ki' ? 'sparkle' : 'account'} /><strong>{message.from === 'ki' ? t('KI', 'AI') : message.author}</strong> <span>{message.from === 'ki' && `${message.author}${message.model && !message.author.includes(message.model) ? t(`, geantwortet hat ${message.model}`, `, answered by ${message.model}`) : ''}`}</span>
+      <p className="author"><Icon name={message.from === 'ki' ? 'sparkle' : 'account'} /><strong>{message.from === 'ki' ? agentTitle(message.agent) : message.author}</strong> <span>{message.from === 'ki' && `${message.author}${message.model && !message.author.includes(message.model) ? t(`, geantwortet hat ${message.model}`, `, answered by ${message.model}`) : ''}`}</span>
         <time dateTime={message.at}>{day.format(new Date(message.at))}</time></p>
       {message.steps.length > 0 && (
         <details className="steps"><summary><Icon name="chevron-right" />{message.steps.length} {message.steps.length === 1 ? t('Schritt', 'step') : t('Schritte', 'steps')}{failed > 0 && t(`, ${failed} abgelehnt oder fehlgeschlagen`, `, ${failed} denied or failed`)}</summary>
@@ -190,8 +183,9 @@ function Message({ message, onSend, onAdopt }: { message: ConversationMessage; o
       <Markdown text={message.text} />
       {message.context.length > 0 && <p className="chips" aria-label={t('Kontext', 'Context')}>{message.context.map((ref) => <a key={placeOf(ref)} className="chip" href={placeOf(ref)} title={ref.title}><Icon name={ref.kind === 'seite' ? 'markdown' : 'issues'} />{shortLabel(ref)}</a>)}</p>}
       {message.surfaces.map((surface, index) => <Suspense key={index} fallback={<p className="thinking">{t('Formular wird geladen …', 'Loading form …')}</p>}><A2uiForm surface={surface} onSend={onSend} /></Suspense>)}
-      {message.changes.length > 0 && <ul className="changes" aria-label={t('Geänderte Tickets', 'Changed tickets')}>{message.changes.map((change, index) => <Change key={index} change={change} />)}</ul>}
-      {message.rejected.length > 0 && <div className="hint"><strong>{t('Nicht übernommen', 'Not applied')}</strong><ul>{message.rejected.map((entry, index) => <li key={index}>{entry.target}: {entry.reason}</li>)}</ul></div>}
+      {message.proposals.length > 0 && <Proposals conversation={conversation.id} proposals={message.proposals} disabled={conversation.status === 'antwortet'} />}
+      {message.notices.length > 0 && <ul className="hint" aria-label={t('Hinweise', 'Notices')}>{message.notices.map((entry, index) => <li key={index}>{entry}</li>)}</ul>}
+      {message.rejected.length > 0 && <div className="hint"><strong>{t('Verworfen', 'Rejected')}</strong><ul>{message.rejected.map((entry, index) => <li key={index}>{entry.target}: {entry.reason}</li>)}</ul></div>}
       {message.questions.length > 0 && (
         <ol className="questions" aria-label={t('Fragen der KI', 'Questions from the AI')}>{message.questions.map((entry, index) => (
           <li key={index} className="card">
@@ -211,39 +205,10 @@ function Message({ message, onSend, onAdopt }: { message: ConversationMessage; o
   );
 }
 
-function Change({ change }: { change: TicketChange }) {
-  return (
-    <li className="card">
-      <span><Icon name={change.kind === 'erstellt' ? 'diff-added' : 'diff-modified'} /> <strong>{change.kind === 'erstellt' ? t('Neu', 'New') : t('Geändert', 'Changed')}:</strong> <a href={`#/tickets/${change.number}`}>#{change.number} {plainTitle(change.after.title)}</a></span>
-      <span className="small">{change.reason}</span>
-      <details><summary><Icon name="chevron-right" />{change.before ? t('Unterschiede', 'Differences') : 'Text'}</summary>
-        {change.before ? <Code source={lineDiff(`${change.before.title}\n\n${change.before.body}`, `${change.after.title}\n\n${change.after.body}`)} language="diff" /> : <Markdown text={change.after.body} />}
-      </details>
-    </li>
-  );
-}
-
-function Scope({ ticket, active }: { ticket: number; active: boolean }) {
-  const { overview } = useShared();
-  const topic = overview?.tickets.find((entry) => entry.number === ticket);
-  if (!overview || !topic) return null;
-  const numbers = new Set(refinementScope(topic, overview.tickets).map((entry) => entry.number));
-  const entries = overview.tickets.filter((entry) => numbers.has(entry.number));
-  return (
-    <section className="scope" aria-label={t('Tickets im Refinement', 'Tickets in this refinement')}>
-      <p>{active ? t('Diese Tickets darf die KI ändern. Den Status änderst nur du.', 'The AI may change these tickets. Only you change their status.') : t('Tickets dieses Refinements', 'Tickets of this refinement')}</p>
-      <ul>{entries.map((entry) => (
-        <li key={entry.number}><a href={`#/tickets/${entry.number}`}>#{entry.number} {plainTitle(entry.title)}</a>{(entry.type === 'User Story' || entry.type === 'Bug') && <span className="small">{entry.missing.length ? t(`Für „Ready“ fehlen ${entry.missing.length} Angaben`, `${entry.missing.length} details missing for “Ready”`) : t('Vollständig für „Ready“', 'Complete for “Ready”')}</span>}</li>
-      ))}</ul>
-    </section>
-  );
-}
-
 interface Choice { key: string; icon: string; label: string; detail: string; run(): void }
 
-function Composer({ onStop, onNote }: { onStop(): void; onNote(): void }) {
-  const chat = useChat();
-  const { conversation, text, setText, refine, setRefine, pinned, togglePin, followEditor, setFollowEditor, context, sending, error, send, show } = chat;
+function Composer({ onStop }: { onStop(): void }) {
+  const { conversation, text, setText, agents, agent, setAgent, pinned, togglePin, followEditor, setFollowEditor, context, sending, error, send, show } = useChat();
   const { overview, pages, pulls } = useShared();
   const { focus } = useWorkbench();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -251,9 +216,6 @@ function Composer({ onStop, onNote }: { onStop(): void; onNote(): void }) {
   const [dismissed, setDismissed] = useState('');
   const answering = conversation?.status === 'antwortet';
   const missing = overview?.chat.name === null ? overview.chat.problem : null;
-  const ticketInFocus = focus?.kind === 'ticket' ? overview?.tickets.find((entry) => entry.number === focus.number) : undefined;
-  const refinable = ticketInFocus && refinementProblem(ticketInFocus) === null ? ticketInFocus : null;
-
   const before = text.slice(0, input.current?.selectionStart ?? text.length);
   const command = /^\/(\w*)$/.exec(text);
   const mention = /(?:^|\s)#([\p{L}\d-]*)$/u.exec(before);
@@ -266,8 +228,6 @@ function Composer({ onStop, onNote }: { onStop(): void; onNote(): void }) {
   if (text !== dismissed && command) {
     choices = [
       { key: 'neu', icon: 'add', label: t('/neu', '/new'), detail: t('Neuen Chat beginnen', 'Start a new chat'), run: () => { setText(''); show(null); } },
-      ...(conversation?.topic.kind === 'diskussion' && conversation.messages.at(-1)?.from === 'ki' && !conversation.ticket ? [{ key: 'notiz', icon: 'note', label: t('/notiz', '/note'), detail: t('Ergebnis als Notiz entwerfen', 'Draft result as a note'), run: () => { setText(''); onNote(); } }] : []),
-      ...(refinable ? [{ key: 'refine', icon: 'sparkle', label: '/refine', detail: t(`#${refinable.number} mit KI refinen`, `Refine #${refinable.number} with AI`), run: () => chat.prepareRefinement(refinable) }] : []),
     ].filter((entry) => entry.label.startsWith(`/${command[1]!.toLowerCase()}`));
   } else if (text !== dismissed && mention) {
     const word = mention[1]!.toLowerCase();
@@ -280,7 +240,6 @@ function Composer({ onStop, onNote }: { onStop(): void; onNote(): void }) {
   const chosen = Math.min(cursor, choices.length - 1);
   const pick = (choice: Choice) => { choice.run(); setCursor(0); input.current?.focus(); };
 
-  if (conversation?.status === 'beendet') return <div className="composer-end"><p className="small">{conversation.topic.kind === 'refinement' ? t('Dieses Refinement ist beendet.', 'This refinement has ended.') : t('Dieser Chat ist beendet.', 'This chat has ended.')}</p><button type="button" className="primary" onClick={() => show(null)}><Icon name="add" /> {t('Neuer Chat', 'New chat')}</button></div>;
   return (
     <form className="composer" onSubmit={(event) => { event.preventDefault(); void send(); }}>
       {(error ?? missing) && <p className="error" role="alert">{error ?? missing}</p>}
@@ -292,11 +251,11 @@ function Composer({ onStop, onNote }: { onStop(): void; onNote(): void }) {
       <div className="composer-box">
         <div className="chips" role="group" aria-label={t('Kontext der nächsten Nachricht', 'Context of the next message')}>
           <button type="button" className="chip" aria-label={t('Kontext hinzufügen', 'Add context')} title={t('Kontext hinzufügen (#)', 'Add context (#)')} onClick={() => { setText(`${text}${text && !/\s$/.test(text) ? ' ' : ''}#`); input.current?.focus(); }}><Icon name="attach" /></button>
-          {focus && <button type="button" className="chip" aria-pressed={followEditor} title={followEditor ? t('Im Editor offen und Teil der Nachricht. Klicken zum Ausschließen.', 'Open in the editor and part of the message. Click to exclude.') : t('Nicht Teil der Nachricht. Klicken zum Aufnehmen.', 'Not part of the message. Click to include.')} onClick={() => setFollowEditor(!followEditor)}><Icon name={followEditor ? 'eye' : 'eye-closed'} />{shortLabel(focus)}</button>}
+          {focus?.kind === 'ticket' ? <span className="chip" title={t('Ticket dieser Ansicht. Markiere darin Text, um gezielt darüber zu sprechen.', 'Ticket of this view. Select text in it to talk about it specifically.')}><Icon name="eye" />{shortLabel(focus)}</span> : focus && <button type="button" className="chip" aria-pressed={followEditor} title={followEditor ? t('Im Editor offen und Teil der Nachricht. Klicken zum Ausschließen.', 'Open in the editor and part of the message. Click to exclude.') : t('Nicht Teil der Nachricht. Klicken zum Aufnehmen.', 'Not part of the message. Click to include.')} onClick={() => setFollowEditor(!followEditor)}><Icon name={followEditor ? 'eye' : 'eye-closed'} />{shortLabel(focus)}</button>}
           {pinned.filter((ref) => context.includes(ref)).map((ref) => <button key={shortLabel(ref)} type="button" className="chip" title={t('Entfernen', 'Remove')} aria-label={t(`${shortLabel(ref)} entfernen`, `Remove ${shortLabel(ref)}`)} onClick={() => togglePin(ref)}><Icon name="close" />{shortLabel(ref)}</button>)}
         </div>
         <textarea ref={input} id="chat-eingabe" aria-label={t('Nachricht an die KI', 'Message to the AI')} rows={2} maxLength={8000} value={text}
-          placeholder={refine === null ? t('Frag etwas, # für Kontext, / für Befehle', 'Ask anything, # for context, / for commands') : t('Auftrag für das Refinement', 'Task for the refinement')}
+          placeholder={t('Frag etwas, # für Kontext', 'Ask anything, # for context')}
           role="combobox" aria-expanded={choices.length > 0} aria-controls="chat-auswahl" aria-autocomplete="list" aria-activedescendant={choices.length ? `auswahl-${chosen}` : undefined}
           onChange={(event) => { setText(event.target.value); setCursor(0); setDismissed(''); }}
           onKeyDown={(event) => {
@@ -309,10 +268,8 @@ function Composer({ onStop, onNote }: { onStop(): void; onNote(): void }) {
             if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (!answering) void send(); }
           }} />
         <div className="composer-bar">
-          <select aria-label={t('Modus', 'Mode')} value={refine === null && conversation?.topic.kind !== 'refinement' ? 'fragen' : 'refinement'} disabled={conversation !== null} title={refinable || refine !== null ? undefined : t('Für ein Refinement öffne zuerst ein Ticket vor „Doing“.', 'To refine, first open a ticket that is not in “Doing” yet.')}
-            onChange={(event) => { if (event.target.value === 'fragen') setRefine(null); else if (refinable) chat.prepareRefinement(refinable); }}>
-            <option value="fragen">{t('Fragen', 'Ask')}</option>
-            <option value="refinement" disabled={!refinable && refine === null && conversation === null}>Refinement{refinable ? ` #${refinable.number}` : refine !== null ? ` #${refine}` : ''}</option>
+          <select aria-label="Agent" title={PURPOSE[agent]} value={agent} disabled={answering} onChange={(event) => setAgent(event.target.value as AgentId)}>
+            {agents.map((entry) => <option key={entry} value={entry}>{agentTitle(entry)}</option>)}
           </select>
           <ModelSelect use="chat" disabled={answering} />
           {answering
@@ -322,49 +279,4 @@ function Composer({ onStop, onNote }: { onStop(): void; onNote(): void }) {
       </div>
     </form>
   );
-}
-
-/** Notiz im Editor: links der Text, rechts die Vorschau. */
-export function NotePage({ id }: { id: string }) {
-  const { conversations } = useShared();
-  const conversation = conversations?.find((entry) => entry.id === id);
-  if (!conversation?.note) return <p className="empty">{conversations ? t('Diese Notiz gibt es nicht mehr.', 'This note no longer exists.') : t('Notiz wird geladen …', 'Loading note …')}</p>;
-  return <NoteForm key={`${conversation.note.title}|${conversation.note.markdown}`} conversation={conversation} note={conversation.note} />;
-}
-
-function NoteForm({ conversation: { id, ticket, status }, note }: { conversation: ConversationState; note: { title: string; markdown: string } }) {
-  const { reload } = useShared();
-  const { busy, error, perform } = useAction();
-  const [title, setTitle] = useState(note.title);
-  const [markdown, setMarkdown] = useState(note.markdown);
-  return (
-    <div className="page wide">
-      <h1>{t('Ergebnis der Diskussion', 'Outcome of the discussion')}</h1>
-      {ticket
-        ? <p className="lead" role="status">{t('Die Notiz liegt in der Inbox:', 'The note is in the inbox:')} <a href={`#/tickets/${ticket.number}`}>Ticket #{ticket.number}</a>. {t('Dort entscheidest du, was daraus wird.', 'Decide there what becomes of it.')}</p>
-        : <p className="lead">{t('Prüfe den Entwurf und lege ihn als Ticket in die Inbox. Die Spezifikation ändert sich erst, wenn du ihn übernimmst und die Arbeit erledigt ist.', 'Review the draft and add it to the inbox as a ticket. The specification only changes once you accept it and the work is done.')}</p>}
-      <form className="stack" onSubmit={(event) => { event.preventDefault(); void perform(async () => { await api.submitNote(id, { title, markdown }); await reload(); }); }}>
-        <label>{t('Titel', 'Title')}<input required maxLength={120} readOnly={ticket !== null} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-        <div className="note-columns">
-          <label>{t('Notiz', 'Note')}<textarea rows={20} required readOnly={ticket !== null} value={markdown} onChange={(event) => setMarkdown(event.target.value)} /></label>
-          <section aria-label={t('Vorschau', 'Preview')}><Markdown text={markdown} /></section>
-        </div>
-        {error && <p className="error" role="alert">{error}</p>}
-        {!ticket && <footer><button type="submit" className="primary" disabled={busy || status !== 'bereit'}>{busy ? t('Wird abgelegt …', 'Adding …') : t('In die Inbox legen', 'Add to inbox')}</button></footer>}
-      </form>
-    </div>
-  );
-}
-
-/** Öffnet einen frischen Notizentwurf im Editor. */
-export function useOpenDraftedNote(): void {
-  const { conversation } = useChat();
-  const key = conversation?.note && !conversation.ticket ? `${conversation.id}|${conversation.note.markdown}` : null;
-  const seen = useRef<{ id: string | null; key: string | null }>({ id: null, key: null });
-  const id = conversation?.id ?? null;
-  useEffect(() => {
-    const known = seen.current;
-    seen.current = { id, key };
-    if (known.id === id && key && key !== known.key) open(`notiz/${id}`);
-  }, [id, key]);
 }

@@ -4,7 +4,7 @@ type: functional-requirement
 title: Spezifikation nutzen
 status: draft
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 sources: ["[[SRC-001-software-factory-konzept]]"]
 related: []
 tags: [functional-requirement]
@@ -28,7 +28,7 @@ Das Team benötigt eine gemeinsame und zugängliche Wissensgrundlage.
 
 ## Requirement
 
-Das Dashboard zeigt und durchsucht die Spezifikation und ermöglicht die Diskussion mit KI über das Copilot SDK. Der Chat ist dauerhaft sichtbar und nicht an ein Kapitel gebunden: Die geöffnete Seite, das geöffnete Ticket und markierte Zeilen gehören automatisch zum Kontext, weitere Seiten und Tickets lassen sich anhängen. Das Modell ist im Chat wählbar und gilt ab der nächsten Antwort. Jede Antwort nennt ihr Modell. Systemweite Anforderungen, Architektur und Glossar liegen im Repository; Story-Scope und Akzeptanzkriterien bleiben in GitHub Issues.
+Das Dashboard zeigt und durchsucht die Spezifikation und ermöglicht die Diskussion mit KI über das Copilot SDK. Der Chat ist dauerhaft sichtbar und nicht an ein Kapitel gebunden: Die geöffnete Seite, das geöffnete Ticket und markierte Zeilen gehören automatisch zum Kontext, weitere Seiten und Tickets lassen sich anhängen. Die Ansicht bestimmt auch den voreingestellten Agenten, und jede behält ihre Gespräche und die nicht abgeschickte Eingabe. Das Modell ist im Chat wählbar und gilt ab der nächsten Antwort. Jede Antwort nennt Agent und Modell. Systemweite Anforderungen, Architektur und Glossar liegen im Repository; Story-Scope und Akzeptanzkriterien bleiben in GitHub Issues.
 
 ## Hierarchy
 

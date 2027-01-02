@@ -25,11 +25,12 @@ export function splitSurfaces(text: string): { text: string; surfaces: Surface[]
 
 /** Der lesbare Teil einer Nachricht, die noch entsteht: bei JSON nur `reply`, sonst alles ohne Bedienelemente. */
 export function visibleText(raw: string): string {
+  const readable = (text: string) => text.replace(/```a2ui[\s\S]*?(?:\n```|$)/g, '').replace(/`{1,3}(?:a(?:2(?:u(?:i)?)?)?)?$/, '');
   const json = /^\s*(?:```json\s*)?\{/.test(raw);
-  if (!json) return raw.replace(/```a2ui[\s\S]*?(?:\n```|$)/g, '').replace(/`{1,3}(?:a(?:2(?:u(?:i)?)?)?)?$/, '');
+  if (!json) return readable(raw);
   const body = /"reply"\s*:\s*"((?:[^"\\]|\\(?:u[0-9a-fA-F]{4}|[^u]))*)/.exec(raw)?.[1] ?? '';
   try {
-    return (JSON.parse(`"${body}"`) as string).replace(/[\ud800-\udbff]$/, '');
+    return readable((JSON.parse(`"${body}"`) as string).replace(/[\ud800-\udbff]$/, ''));
   } catch {
     // Zum Beispiel ein roher Zeilenumbruch. Die fertige Antwort prüft ohnehin das Schema.
     return '';
@@ -37,7 +38,7 @@ export function visibleText(raw: string): string {
 }
 
 /** Worauf sich ein Werkzeugaufruf bezieht. Beide SDKs nennen Pfad und Suchmuster unterschiedlich. */
-const targetOf = (input: Record<string, unknown>) => ['path', 'file_path', 'pattern', 'glob'].flatMap((key) => (typeof input[key] === 'string' ? [input[key]] : [])).join(' ');
+const targetOf = (input: Record<string, unknown>) => (typeof input.number === 'number' ? `#${input.number}` : ['query', 'path', 'file_path', 'pattern', 'glob'].flatMap((key) => (typeof input[key] === 'string' ? [input[key]] : [])).join(' '));
 
 /**
  * Eine Antwort der KI als Folge von AG-UI-Ereignissen. Sie hält alle Ereignisse, damit auch ein später

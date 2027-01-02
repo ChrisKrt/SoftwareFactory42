@@ -6,6 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./agents": "./src/agents.ts",
+    "./proposals": "./src/proposals.ts",
     "./lenses": "./src/lenses.ts",
     "./model": "./src/model.ts",
     "./patch": "./src/patch.ts",
