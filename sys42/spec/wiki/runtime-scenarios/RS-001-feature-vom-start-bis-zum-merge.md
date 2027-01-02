@@ -4,7 +4,7 @@ type: runtime-scenario
 title: Feature vom Start bis zum Merge
 status: draft
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 sources: ["[[SRC-001-software-factory-konzept]]"]
 related: []
 tags: [runtime-scenario]
@@ -42,4 +42,4 @@ superseded-by:
 
 Dargestellt ist der lokale Weg. Beim späteren Cloud-Weg übernimmt [[BB-002-github-gehostete-agentenruntime]] dieselben Schritte.
 
-Der Ablauf ist Zielbild, kein Machbarkeitsnachweis: [Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79), [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76).
+Der Ablauf ist Zielbild, kein Machbarkeitsnachweis: [[BB-003-lokale-agentenruntime]], [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76).

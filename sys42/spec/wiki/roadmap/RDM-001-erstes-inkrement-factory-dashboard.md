@@ -4,7 +4,7 @@ type: roadmap-entry
 title: Erstes Inkrement Factory Dashboard
 status: draft
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 sources: ["[[SRC-001-software-factory-konzept]]", "[[SRC-002-auftrag-zur-agentenruntime]]"]
 related: []
 tags: [roadmap-entry]
@@ -24,6 +24,6 @@ uses: ["[[RES-001-team-und-werkzeuge]]"]
 
 **Liefergegenstand.** Eigenständiges Dashboard für die Factory selbst und genau ein GitHub Project: Backlog bearbeiten, Spezifikation nutzen, Features lokal ausführen und Ergebnisse verfolgen. Claude ist über das Copilot SDK nutzbar ([[DR-008-copilot-sdk-als-einziges-agenten-sdk]]). „An Cloud delegieren“ aus [[FR-003-feature-delegieren]] gehört nicht zu diesem Inkrement.
 
-**Voraussetzungen.** [Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79) ist das harte Go/No-go für den lokalen Weg. [[ISS-003-github-konfiguration]] und [Ticket #77](https://github.com/ChrisKrt/SoftwareFactory42/issues/77) sind zu prüfen. [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76) blockiert nur die spätere Cloud-Delegation, nicht dieses Inkrement.
+**Voraussetzungen.** Der Nachweis der Machbarkeit in [[BB-003-lokale-agentenruntime]] ist das harte Go/No-go für den lokalen Weg. [[ISS-003-github-konfiguration]] und [Ticket #77](https://github.com/ChrisKrt/SoftwareFactory42/issues/77) sind zu prüfen. [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76) blockiert nur die spätere Cloud-Delegation, nicht dieses Inkrement.
 
 **Termin und Verantwortung.** Noch nicht festgelegt. ATIF und Open Factory Spec nur bei einfacher Integration ohne nennenswerten Zusatzaufwand; ansonsten außerhalb des MVP.
