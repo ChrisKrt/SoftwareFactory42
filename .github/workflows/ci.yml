@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .node-version
       - run: node scripts/check-commits.ts origin/main "$HEAD" "$PULL"
         env:
           PULL: ${{ github.event.pull_request.number }}
@@ -40,13 +40,16 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .node-version
           cache: npm
       - name: Sandbox-Voraussetzungen unter Linux
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update && sudo apt-get install -y bubblewrap socat ripgrep
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Festgelegte Version von npm
+        shell: bash
+        run: npm install -g "$(node -p "require('./package.json').packageManager")"
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
@@ -59,9 +62,12 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .node-version
           cache: npm
       - run: node scripts/check-licenses.ts
+      - name: Festgelegte Version von npm
+        shell: bash
+        run: npm install -g "$(node -p "require('./package.json').packageManager")"
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

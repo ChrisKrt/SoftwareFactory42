@@ -13,7 +13,7 @@ npm run demo
 
 ## Echter Betrieb
 
-1. Node ab 22.18, `git` und `gh` installieren. Mit dem GitHub-Konto anmelden, das Copilot hat: `gh auth login`. Dann das Recht auf Projects ergänzen: `gh auth refresh -s project`.
+1. Node ab 22.18 (die CI nutzt die Version aus `.node-version`), `git` und `gh` installieren. Mit dem GitHub-Konto anmelden, das Copilot hat: `gh auth login`. Dann das Recht auf Projects ergänzen: `gh auth refresh -s project`.
 2. In [`factory.config.json`](../../factory.config.json) steht das GitHub Project der Factory, hier [Nummer 11](https://github.com/users/ChrisKrt/projects/11). Ein anderes Project braucht ein Auswahlfeld `Status` mit `Backlog`, `Ready`, `Doing`, `In Review`, `Done` und für Sprints ein Iterationsfeld `Sprint`. Der Workflow „Item closed“ des Projects muss eingeschaltet sein und auf `Done` setzen, „Pull request linked to issue“ auf `In Review`. Sonst fallen Tickets auf `Doing` zurück, sobald ein PR sie verlinkt. Neue Tickets dürfen dort nicht automatisch einen Status bekommen, sonst umgehen sie die [Inbox](#inbox).
 3. Die KI läuft über GitHub Copilot mit der Anmeldung aus Schritt 1, ein Schlüssel ist nicht nötig. Voreingestellt ist Copilot Fusion (`agent.model`: `fusion`). Jede Person wählt ihr Modell im Dashboard, siehe [Modelle](#modelle).
 4. Bei Bedarf Umgebungsvariablen setzen:
