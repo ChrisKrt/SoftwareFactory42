@@ -1,4 +1,4 @@
-/** Ausnahme von CON-004: Die Aktualisierungen von Dependabot haben kein Ticket. */
+/** Ausnahme von CON-004: Die Aktualisierungen von Dependabot haben keine Task und schließen kein Ticket. */
 
 export const UPDATE_BOT = 'dependabot[bot]';
 
