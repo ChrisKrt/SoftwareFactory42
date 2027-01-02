@@ -1,6 +1,7 @@
 import { LANGUAGE_NAMES } from './commit-message.ts';
 import type { Implementation } from './contracts.ts';
 import type { CriterionState, Finding, Language, Ticket } from './model.ts';
+import { EXPERTS, REVIEW_SKILL } from './experts.ts';
 import type { Lens } from './lenses.ts';
 import { specReferences } from './story.ts';
 
@@ -124,9 +125,10 @@ export function implementationPrompt(assignment: Assignment, story: Ticket | nul
 
 export function reviewPrompt(assignment: Assignment, lens: Lens, commit: string, diff: string): string {
   return [
-    `Du bist Review-Agent für „${lens.title}“. Schwerpunkt: ${lens.focus}.`,
+    `Du bist ${EXPERTS[lens.expert].title} im Review für „${lens.title}“. ${EXPERTS[lens.expert].knowledge}`,
+    `Schwerpunkt: ${lens.focus}.`,
     `Prüfe die Änderungen von ${assignment.baseCommit} bis ${commit}. Du hast nur Leserechte. Bleib bei deiner Linse.`,
-    'blocker: muss vor dem PR behoben werden. hinweis: darf eine Person begründet akzeptieren. belegt nur, wenn du es am Code zeigen kannst. Verwende für denselben Befund in jeder Runde denselben Titel. Nenne, was du geprüft und was du nicht geprüft hast.',
+    REVIEW_SKILL,
     ...(isChore(assignment) ? ['Dies ist ein Chore: Jede Änderung am Verhalten der Anwendung ist ein blocker, ebenso eine neue Abhängigkeit, die der Chore nicht braucht oder deren Herkunft oder Lizenz fraglich ist.'] : []),
     `Schreibe auf ${LANGUAGE_NAMES[assignment.language]}.`,
     context(assignment),

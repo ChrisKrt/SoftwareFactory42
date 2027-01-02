@@ -1,5 +1,6 @@
 export * from './model.ts';
 export * from './ports.ts';
+export * from './experts.ts';
 export * from './lenses.ts';
 export * from './lifecycle.ts';
 export * from './story.ts';
