@@ -2,31 +2,21 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { AgentResult, AgentTask, Denial, Phase } from "./contract.ts";
+import { Rules, baseList, type RuleInput } from "./rules.ts";
 
 export type Action =
   | { kind: "read" | "write"; paths: string[] }
   | { kind: "shell"; command: string; bypassSandbox?: boolean }
   | { kind: "other"; name: string };
 
-/** Nur die Implementierung darf schreiben und Befehle ausführen. */
+/** Ob eine Phase schreiben und Befehle ausführen darf. */
 export function mayChange(phase: Phase): boolean {
-  return phase === "implementation";
+  return baseList("writing_phases").includes(phase);
 }
-
-/**
- * Git, Editoren und Agenten führen daraus Befehle aus, und zwar außerhalb der Sandbox.
- * Wer das ändern könnte, käme beim nächsten Commit oder Run ungeschützt zum Zug.
- */
-const PROTECTED = [
-  ".git", ".claude", ".copilot", ".mcp.json", ".vscode",
-  ".github/hooks", ".github/copilot", ".github/mcp.json",
-  // Regeln, Agenten und Skills des Projekts. Kein Agent ändert seine eigenen Vorgaben.
-  "AGENTS.md", ".github/agents", ".github/skills",
-];
 
 /** Geschützte Pfade im Worktree, für die Sandbox der Shell-Befehle. */
 export function protectedPaths(worktree: string): string[] {
-  return PROTECTED.map((entry) => path.join(worktree, entry));
+  return baseList("protected_paths").map((entry) => path.join(worktree, entry));
 }
 
 /**
@@ -45,12 +35,6 @@ function fingerprint(file: string): string {
     return entries.length > 0 ? hash(JSON.stringify(entries)) : "";
   }
   return stat.size === 0 ? "" : hash(stat.isFile() ? readFileSync(file) : "keine Datei");
-}
-
-function isProtected(relative: string): boolean {
-  const parts = relative.toLowerCase().split(path.sep);
-  const normalized = parts.join("/");
-  return parts.includes(".git") || PROTECTED.map((entry) => entry.toLowerCase()).some((entry) => normalized === entry || normalized.startsWith(`${entry}/`));
 }
 
 /**
@@ -92,9 +76,6 @@ export function isAmbiguousOnWindows(file: string): boolean {
   return /^\\\\[?.]\\/.test(normalized) || rest.includes(":") || rest.split("\\").some((part) => part !== "." && part !== ".." && /[. ]$/.test(part));
 }
 
-/** Steuer- und Richtungszeichen könnten der Person einen anderen Befehl zeigen, als ausgeführt wird. */
-const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
-
 function relativeInside(worktree: string, file: string): string | undefined {
   const root = resolveReal(worktree);
   const relative = path.relative(root, resolveReal(path.resolve(root, file)));
@@ -103,7 +84,7 @@ function relativeInside(worktree: string, file: string): string | undefined {
 }
 
 /**
- * Gemeinsame Rechteprüfung für alle Runtimes. Unbekanntes wird abgelehnt.
+ * Gemeinsame Rechteprüfung für alle Runtimes. Es entscheiden die Rego-Regeln, ein Fehler gilt als Ablehnung.
  * Eine Instanz gehört zu genau einem Auftrag und sammelt dessen Ablehnungen.
  */
 export class Gate {
@@ -111,10 +92,13 @@ export class Gate {
   readonly #task: AgentTask;
   readonly #answers = new Map<string, Promise<boolean>>();
 
+  readonly #rules: Rules;
   readonly #violation: () => string | undefined;
 
+  /** Wirft, wenn sich die Regeln nicht laden lassen. */
   constructor(task: AgentTask) {
     this.#task = task;
+    this.#rules = new Rules(task.rules);
     this.#violation = watchProtected(task.worktree);
   }
 
@@ -138,27 +122,33 @@ export class Gate {
     }
     if (reason !== undefined) {
       const target = action.kind === "shell" ? action.command : action.kind === "other" ? action.name : action.paths.join(", ");
-      this.denials.push({ action: action.kind, target, reason });
+      const denial = { action: action.kind, target, reason };
+      this.denials.push(denial);
+      this.#task.onDenial?.(denial);
     }
     return reason;
   }
 
   async #reason(action: Action, callId?: string): Promise<string | undefined> {
+    const decision = this.#rules.decide(this.#input(action));
+    if (decision.effect === "deny") return decision.reason;
+    if (decision.effect === "allow") return undefined;
+    // Fragen kann die Factory die Person nur zu Befehlen.
+    if (action.kind !== "shell") return "Zu diesem Aufruf gibt es keine Rückfrage.";
+    return (await this.#askPerson(action.command, callId)) ? undefined : "Die verantwortliche Person hat den Befehl nicht bestätigt.";
+  }
+
+  /** Symlinks und Eigenheiten von Windows löst die Factory auf, die Regeln sehen nur das Ergebnis. */
+  #input(action: Action): RuleInput {
     const { phase, worktree } = this.#task;
-    if (action.kind === "other") return "Dieses Werkzeug ist nicht freigegeben.";
-    if (action.kind !== "read" && !mayChange(phase)) return `Die Phase ${phase} ist nur lesend.`;
-    if (action.kind === "shell") {
-      if (action.bypassSandbox) return "Befehle außerhalb der Sandbox sind nicht erlaubt.";
-      if (HIDDEN.test(action.command)) return "Der Befehl enthält unsichtbare Zeichen und lässt sich nicht verlässlich bestätigen.";
-      return (await this.#askPerson(action.command, callId)) ? undefined : "Die verantwortliche Person hat den Befehl nicht bestätigt.";
-    }
-    for (const file of action.paths) {
-      if (process.platform === "win32" && isAmbiguousOnWindows(file)) return "Der Pfad ist unter Windows mehrdeutig.";
+    if (action.kind === "shell") return { phase, action: "shell", command: action.command, unsandboxed: action.bypassSandbox === true };
+    if (action.kind === "other") return { phase, action: "other", tool: action.name };
+    const paths = action.paths.map((file) => {
+      if (process.platform === "win32" && isAmbiguousOnWindows(file)) return { path: file, inside: false, ambiguous: true };
       const relative = relativeInside(worktree, file);
-      if (relative === undefined) return "Der Pfad liegt außerhalb des Worktrees.";
-      if (action.kind === "write" && isProtected(relative)) return "Git- und Agentenkonfiguration samt Regeln und Skills des Projekts ist geschützt.";
-    }
-    return undefined;
+      return { path: relative?.replaceAll(path.sep, "/") ?? file, inside: relative !== undefined, ambiguous: false };
+    });
+    return { phase, action: action.kind, paths };
   }
 
   /** Ein SDK darf für denselben Aufruf mehrfach fragen, die Person aber nur einmal. */

@@ -1,0 +1,47 @@
+# Baut regorus.wasm aus einer festen Version neu und vergleicht es mit der eingecheckten Datei (#100).
+# Die Tests des Pakets laufen in ci.yml auf allen Plattformen.
+name: Regorus
+on:
+  pull_request:
+    paths:
+      - packages/policy-engine/**
+      - scripts/check-licenses.ts
+      - scripts/crate*.ts
+      - .github/workflows/regorus.yml
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Bauen
+        working-directory: packages/policy-engine/rust
+        run: |
+          rustup toolchain install
+          cargo build --release --locked --target wasm32-unknown-unknown
+          cp target/wasm32-unknown-unknown/release/factory_regorus.wasm ../regorus.wasm
+          cargo metadata --locked --format-version 1 --filter-platform wasm32-unknown-unknown > target/metadata.json
+        env:
+          # Ohne Pfade des Rechners entsteht in jedem Lauf dieselbe Datei.
+          # Höchstens 64 MB Speicher: Eine aus dem Ruder gelaufene Regel bricht ab.
+          RUSTFLAGS: -Clink-arg=--max-memory=67108864 --remap-path-prefix=/home/runner/.cargo=/cargo --remap-path-prefix=${{ github.workspace }}=/factory
+      - run: node scripts/check-licenses.ts packages/policy-engine/rust/target/metadata.json
+      - run: node scripts/crate-licenses.ts packages/policy-engine/rust/target/metadata.json > packages/policy-engine/THIRD-PARTY.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regorus
+          path: |
+            packages/policy-engine/regorus.wasm
+            packages/policy-engine/THIRD-PARTY.txt
+      - name: Mit der eingecheckten Datei vergleichen
+        run: |
+          sha256sum packages/policy-engine/regorus.wasm
+          git add --intent-to-add packages/policy-engine
+          git diff --exit-code --stat -- packages/policy-engine || { echo "::error::Der Bau weicht ab. Die neuen Dateien liegen als Artefakt regorus am Lauf, die Prüfsumme gehört nach src/index.ts."; exit 1; }

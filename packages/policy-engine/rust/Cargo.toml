@@ -1,0 +1,21 @@
+[package]
+name = "factory-regorus"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Nur, was die Regeln brauchen. Ohne "std", "time", "http" und "rand" kommt die Datei ohne Zugriff nach außen aus.
+regorus = { version = "=0.15.0", default-features = false, features = ["arc", "regex"] }
+# Regorus schaltet Unicode in regex ab. Ohne diese Tabellen scheitern \w, \d und \s.
+regex = { version = "1", default-features = false, features = ["unicode-perl", "unicode-case"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

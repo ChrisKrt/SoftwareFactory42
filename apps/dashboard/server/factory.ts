@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { rulesProblem } from '@factory/agent-runtime';
 import { FeatureRun, LOCK_LABEL, OBSOLETE_LABEL, bugCriteria, inInbox, isContentLocked, mayEditLockedContent, missingFor, permissionsFor, readiness, templatePath, templateProblems, violatedBy } from '@factory/workflow';
 import type { AgentRuntime, Criterion, HumanAnswer, IssueType, Language, PlanningMode, RunState, Status, Ticket, TicketPermissions, Violable } from '@factory/workflow';
 import type { Backlog, PullRequestStatus } from './backlog.ts';
 import type { FactoryConfig } from './config.ts';
-import { GitWorkspace, checkoutState, projectInstructions, slug } from './git.ts';
+import { GitWorkspace, checkoutState, projectInstructions, projectRules, slug } from './git.ts';
 import type { CheckoutState, RunCommand } from './git.ts';
 import type { Submitter } from './github.ts';
 import type { Models } from './models.ts';
@@ -327,7 +328,9 @@ export class Factory {
     const { language } = this;
     const kind = bug ? 'bug' : 'feature';
     const pullRequestTemplate = await this.#template(kind, language);
-    const instructions = await projectInstructions(root, commit);
+    const [instructions, rules] = await Promise.all([projectInstructions(root, commit), projectRules(root, commit)]);
+    const problem = rulesProblem(rules);
+    if (problem !== undefined) throw new RuleError(`Die Rechteprüfung ist nicht einsatzbereit: ${problem}`);
 
     const id = randomUUID();
     const branch = `${kind}/${feature.number}-${slug(feature.title)}-${id.slice(0, 6)}`;
@@ -352,6 +355,7 @@ export class Factory {
         language,
         pullRequestTemplate,
         instructions,
+        rules,
         workspace,
         runtime,
         pullRequests: submitter,

@@ -1,5 +1,12 @@
-/** Phasen eines Agenten-Runs. Die Phase bestimmt die Rechte, siehe policy.ts. */
+/** Phasen eines Agenten-Runs. Die Phase bestimmt die Rechte, siehe rules/factory.rego. */
 export type Phase = "planning" | "plan-review" | "implementation" | "review" | "refinement" | "discussion";
+
+/** Regeldatei in Rego. */
+export interface Rule {
+  /** Pfad, erscheint in Fehlermeldungen. */
+  name: string;
+  rego: string;
+}
 
 /** Was ein Agent gerade tut, zur Anzeige. Für Ablauf und Rechte zählt nur das Ergebnis. */
 export type AgentEvent =
@@ -18,9 +25,13 @@ export interface AgentTask {
   prompt: string;
   /** Regeln des Projekts. Der Aufrufer liest sie aus einem freigegebenen Commit: Im Worktree könnte ein Agent sie geändert haben. */
   instructions?: string;
+  /** Rego-Regeln des Projekts, aus demselben Commit. Sie können die Rechte nur einschränken, siehe rules.ts. */
+  rules?: readonly Rule[];
   model: string;
   /** Fragt die verantwortliche Person vor jedem Shell-Befehl. Ohne Antwortweg wird abgelehnt. */
   approveShell?: (command: string) => Promise<boolean>;
+  /** Erfährt sofort, was Rechteprüfung oder Person ablehnen. */
+  onDenial?: (denial: Denial) => void;
   signal?: AbortSignal;
   /** Erhält Text und Werkzeugaufrufe, während der Agent arbeitet. */
   onEvent?: (event: AgentEvent) => void;

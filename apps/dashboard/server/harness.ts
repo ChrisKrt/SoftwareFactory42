@@ -1,6 +1,6 @@
 import { samplePrompts } from '@factory/workflow';
 import type { AgentPhase } from '@factory/workflow';
-import { git } from './git.ts';
+import { RULES_FOLDER, git } from './git.ts';
 import { agentAccess } from './runtime.ts';
 
 export const HARNESS_KINDS = ['instructions', 'agent', 'skill', 'prompt', 'hook', 'mcp', 'settings'] as const;
@@ -40,9 +40,9 @@ const PATTERNS: [HarnessKind, RegExp][] = [
   ['prompt', /^\.github\/prompts\/.+\.prompt\.md$|^\.claude\/commands\/.+\.md$/],
   ['hook', /^\.github\/hooks\/.+|^\.claude\/hooks\/.+/],
   ['mcp', /^(\.github\/|\.vscode\/)?\.?mcp\.json$/],
-  ['settings', /^factory\.config\.json$|^\.claude\/settings\.json$|^\.github\/copilot\/.+|^\.github\/workflows\/copilot-setup-steps\.ya?ml$/],
+  ['settings', /^factory\/policies\/.+\.rego$|^factory\.config\.json$|^\.claude\/settings\.json$|^\.github\/copilot\/.+|^\.github\/workflows\/copilot-setup-steps\.ya?ml$/],
 ];
-/** AGENTS.md liest projectInstructions() aus dem Start-Commit, die Konfiguration liest das Dashboard. Alles andere lädt heute niemand. */
+/** AGENTS.md liest projectInstructions() aus dem Start-Commit, die Konfiguration liest das Dashboard, die Rego-Regeln liest projectRules(). Alles andere lädt heute niemand. */
 const USED = new Set(['AGENTS.md', 'factory.config.json']);
 
 /**
@@ -65,7 +65,7 @@ export async function readHarness(root: string): Promise<Harness> {
         path, kind,
         name: meta.name ?? (kind === 'skill' ? folder.split('/').at(-2)! : path),
         description: meta.description ?? '',
-        used: USED.has(path),
+        used: USED.has(path) || (path.startsWith(`${RULES_FOLDER}/`) && path.endsWith('.rego')),
         attachments: kind === 'skill' ? paths.filter((entry) => entry.startsWith(folder) && entry !== path) : [],
       };
     })),

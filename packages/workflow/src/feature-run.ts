@@ -9,7 +9,7 @@ import { LENSES, SECURITY_LENS } from './lenses.ts';
 import type { Lens } from './lenses.ts';
 import { phasesOf } from './model.ts';
 import type { Criterion, Finding, HumanAnswer, HumanRequest, Language, Outcome, Phase, PlanningMode, ReviewRound, RunEvent, RunState, Ticket } from './model.ts';
-import type { AgentPhase, AgentRuntime, PullRequestPort, Screenshots, StackedCommit, TestReport, Workspace } from './ports.ts';
+import type { AgentPhase, AgentRuntime, PullRequestPort, Rule, Screenshots, StackedCommit, TestReport, Workspace } from './ports.ts';
 import { implementationPrompt, planPrompt, planReviewPrompt, reviewPrompt, testsPrompt } from './prompts.ts';
 import type { Assignment } from './prompts.ts';
 import { pullRequestBody, pullRequestTitle } from './pull-request-body.ts';
@@ -33,6 +33,7 @@ export interface FeatureRunOptions {
   pullRequestTemplate: string;
   /** Regeln des Projekts aus dem Start-Commit. Sie gelten für alle Agenten des Runs. */
   instructions: string;
+  rules: readonly Rule[];
   workspace: Workspace;
   runtime: AgentRuntime;
   pullRequests: PullRequestPort;
@@ -459,17 +460,25 @@ export class FeatureRun {
   async #agent<S extends z.ZodType>(phase: AgentPhase, role: string, schema: S, prompt: string): Promise<z.infer<S>> {
     const { runtime, workspace } = this.#options;
     this.#abort.signal.throwIfAborted();
+    const denied = new Set<string>();
     const output = await runtime.run({
       phase,
       role,
       worktree: workspace.path,
       prompt,
       instructions: this.#options.instructions,
+      rules: this.#options.rules,
       outputSchema: jsonSchema(schema),
       signal: this.#abort.signal,
       confirmShell: async (command) => {
         const { answer } = await this.#ask({ kind: 'shell', role, command });
         return answer.kind === 'shell' && answer.allow;
+      },
+      onDenial: ({ target, reason }) => {
+        const text = `${role}: abgelehnt – ${target.length > 200 ? `${target.slice(0, 200)}…` : target}: ${reason}`;
+        // Agenten versuchen Abgelehntes oft mehrmals.
+        if (!denied.has(text)) this.#event(text, 'warnung');
+        denied.add(text);
       },
     });
     this.#abort.signal.throwIfAborted();
