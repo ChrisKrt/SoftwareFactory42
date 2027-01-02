@@ -24,7 +24,7 @@ superseded-by:
 
 Tickets, Dokumente, Repositories und Tool-Ausgaben sind potenziell unvertrauenswürdige Eingaben. Prompt Injection, Secrets, Supply Chain, externe Zugriffe und Tool-Rechte sind im Threat Modeling zu berücksichtigen.
 
-Refinement erhält nur im expliziten Auftrag die erforderlichen Issue-Schreibrechte; Planungs-, Implementierungs- und Review-Agenten ändern keine Issue- oder Project-Felder. Review-Agenten sind read-only. Die Runtime muss diese Grenzen technisch durchsetzen; andernfalls ist der betroffene Weg blockiert: lokal nach [[BB-003-lokale-agentenruntime]], Cloud nach [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76).
+Kein Agent erhält Schreibrechte auf Issues oder Project-Felder und keiner ein GitHub-Token. Im Chat schlagen Agenten Änderungen vor; das Dashboard schreibt sie erst nach der Entscheidung der Person ([[RS-002-ticket-refinen-und-spezifikation-diskutieren]]). Tickets und Pull Requests liest es für sie, nur aus dem eigenen Repository und in begrenztem Umfang. Review-Agenten sind read-only. Die Runtime muss diese Grenzen technisch durchsetzen; andernfalls ist der betroffene Weg blockiert: lokal nach [[BB-003-lokale-agentenruntime]], Cloud nach [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76).
 
 Was ein Agent darf, steht in Rego-Regeln ([[DR-011-rego-regeln-mit-regorus-als-webassembly]]). Die Grundregeln bringt die Factory mit, ein Repository kann sie nur verschärfen.
 

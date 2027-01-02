@@ -7,7 +7,7 @@ import { Rules, baseList, type RuleInput } from "./rules.ts";
 export type Action =
   | { kind: "read" | "write"; paths: string[] }
   | { kind: "shell"; command: string; bypassSandbox?: boolean }
-  | { kind: "other"; name: string };
+  | { kind: "lookup" | "other"; name: string };
 
 /** Ob eine Phase schreiben und Befehle ausführen darf. */
 export function mayChange(phase: Phase): boolean {
@@ -121,7 +121,7 @@ export class Gate {
       reason = `Prüfung fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`;
     }
     if (reason !== undefined) {
-      const target = action.kind === "shell" ? action.command : action.kind === "other" ? action.name : action.paths.join(", ");
+      const target = action.kind === "shell" ? action.command : "name" in action ? action.name : action.paths.join(", ");
       const denial = { action: action.kind, target, reason };
       this.denials.push(denial);
       this.#task.onDenial?.(denial);
@@ -142,7 +142,7 @@ export class Gate {
   #input(action: Action): RuleInput {
     const { phase, worktree } = this.#task;
     if (action.kind === "shell") return { phase, action: "shell", command: action.command, unsandboxed: action.bypassSandbox === true };
-    if (action.kind === "other") return { phase, action: "other", tool: action.name };
+    if ("name" in action) return { phase, action: action.kind, tool: action.name };
     const paths = action.paths.map((file) => {
       if (process.platform === "win32" && isAmbiguousOnWindows(file)) return { path: file, inside: false, ambiguous: true };
       const relative = relativeInside(worktree, file);

@@ -64,3 +64,19 @@ test("gibt nach zwei Korrekturen auf", { timeout: 60_000 }, async () => {
   assert.match(result.error ?? "", /kein gültiges JSON/);
   assert.equal(requests.length, 3);
 });
+
+test("führt eine Abfrage im Dashboard aus und lehnt nicht freigegebene ab", { timeout: 60_000 }, async () => {
+  const seen: unknown[] = [];
+  const tool = (name: string) => ({ name, description: "Liest ein Ticket", parameters: { type: "object", properties: { number: { type: "integer" } }, required: ["number"] }, run: async (input: unknown) => { seen.push([name, input]); return "INHALT-TICKET"; } });
+  const tools = [tool("github_ticket"), tool("github_update")];
+  const events: AgentEvent[] = [];
+  const read = await run([{ tool: "github_ticket", input: { number: 7 } }, "Fertig"], { phase: "discussion", tools, onEvent: (event: AgentEvent) => events.push(event) });
+  assert.deepEqual(read, { status: "completed", text: "Fertig", denials: [] });
+  assert.match(requests.at(-1)!.body, /INHALT-TICKET/);
+  assert.ok(events.some((event) => event.type === "tool" && event.name === "github_ticket" && event.input.number === 7), JSON.stringify(events));
+  const write = await run([{ tool: "github_update", input: { number: 7 } }, "Fertig"], { phase: "discussion", tools });
+  assert.deepEqual(write.denials.map(({ action, target }) => [action, target]), [["lookup", "github_update"]]);
+  const review = await run([{ tool: "github_ticket", input: { number: 7 } }, "Fertig"], { tools });
+  assert.equal(review.denials.length, 1);
+  assert.deepEqual(seen, [["github_ticket", { number: 7 }]]);
+});

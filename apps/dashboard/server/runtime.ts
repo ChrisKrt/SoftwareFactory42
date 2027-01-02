@@ -52,6 +52,7 @@ export class SdkAgentRuntime implements AgentRuntime {
       rules: task.rules,
       model: this.#model,
       ...(task.outputSchema ? { schema: task.outputSchema } : {}),
+      ...(task.tools ? { tools: task.tools } : {}),
       signal: task.signal,
       approveShell: (command) => task.confirmShell(command),
       onDenial: ({ target, reason }) => task.onDenial?.({ target: shorten({ target }, task.worktree).target as string, reason }),

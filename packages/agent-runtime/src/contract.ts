@@ -18,6 +18,16 @@ export type AgentEvent =
   | { type: "tool"; id: string; name: string; input: Record<string, unknown> }
   | { type: "tool-end"; id: string; ok: boolean };
 
+/** Lesende Abfrage, die der Aufrufer selbst ausführt. So braucht der Agent weder Netz noch Zugangsdaten. */
+export interface LookupTool {
+  /** Muss in den Regeln freigegeben sein, siehe lookup_tools in rules/factory.rego. */
+  name: string;
+  description: string;
+  /** JSON Schema (Wurzel: object). Die Angaben kommen vom Modell, also vor Gebrauch prüfen. */
+  parameters: Record<string, unknown>;
+  run(input: unknown): Promise<string>;
+}
+
 export interface AgentTask {
   phase: Phase;
   /** Worktree des Features. Der Agent arbeitet nur darin. */
@@ -28,6 +38,8 @@ export interface AgentTask {
   /** Rego-Regeln des Projekts, aus demselben Commit. Sie können die Rechte nur einschränken, siehe rules.ts. */
   rules?: readonly Rule[];
   model: string;
+  /** Zusätzliche Abfragen für diesen Auftrag. */
+  tools?: readonly LookupTool[];
   /** Fragt die verantwortliche Person vor jedem Shell-Befehl. Ohne Antwortweg wird abgelehnt. */
   approveShell?: (command: string) => Promise<boolean>;
   /** Erfährt sofort, was Rechteprüfung oder Person ablehnen. */

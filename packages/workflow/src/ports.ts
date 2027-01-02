@@ -18,6 +18,14 @@ export interface Rule {
   rego: string;
 }
 
+/** Lesende Abfrage, die das Dashboard für den Agenten ausführt. */
+export interface LookupTool {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  run(input: unknown): Promise<string>;
+}
+
 export interface AgentTask {
   phase: AgentPhase;
   /** Anzeigename, z. B. „Planungsagent“ oder „Review: Dokumentation“. */
@@ -30,6 +38,7 @@ export interface AgentTask {
   rules: readonly Rule[];
   /** JSON-Schema, dem das Ergebnis entsprechen muss. null: Das Ergebnis ist freier Text. */
   outputSchema: Record<string, unknown> | null;
+  tools?: readonly LookupTool[];
   signal: AbortSignal;
   /** Wird vor jedem Shell-Befehl gefragt. */
   confirmShell(command: string): Promise<boolean>;

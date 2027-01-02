@@ -2,18 +2,24 @@
 #
 # Eingabe:
 #   input.phase    Phase des Auftrags, siehe Phase in src/contract.ts
-#   input.action   "read", "write", "shell" oder "other"
+#   input.action   "read", "write", "shell", "lookup" (Abfrage über das Dashboard) oder "other"
 #   input.paths    bei read und write, je Pfad:
 #                  path       relativ zum Worktree, mit "/" und ohne Symlinks. Außerhalb: wie der Agent ihn nennt
 #                  inside     ob er im Worktree liegt
 #                  ambiguous  ob Windows darunter etwas anderes öffnen könnte, als dasteht
 #   input.command  bei shell der Befehl
 #   input.unsandboxed  bei shell, ob er die Sandbox verlassen will
-#   input.tool     bei other der Name des Werkzeugs
+#   input.tool     bei lookup und other der Name des Werkzeugs
 package factory
 
 # Phasen, die schreiben und Befehle ausführen dürfen. Nur sie bekommen die Werkzeuge dafür.
 writing_phases := ["implementation"]
+
+# Abfragen, die das Dashboard für den Agenten ausführt. Alle lesen nur.
+lookup_tools := ["github_search", "github_ticket", "github_pull_request"]
+
+# Phasen mit Zugriff auf diese Abfragen: nur der Chat mit der Person.
+lookup_phases := ["refinement", "discussion"]
 
 # Ohne Schreibrecht, auch für Shell-Befehle und Testläufe. Git, Editoren, Agenten und die Factory führen daraus
 # Befehle aus, und zwar außerhalb der Sandbox, oder es sind die Vorgaben der Agenten selbst.
@@ -42,10 +48,20 @@ decision := {"effect": "deny", "reason": concat(" ", deny)} if {
 } else := {"effect": "ask"} if {
 	input.action == "shell"
 } else := {"effect": "allow"} if {
-	input.action in {"read", "write"}
+	input.action in {"read", "write", "lookup"}
 }
 
-deny contains "Dieses Werkzeug ist nicht freigegeben." if not input.action in {"read", "write", "shell"}
+deny contains "Dieses Werkzeug ist nicht freigegeben." if not input.action in {"read", "write", "shell", "lookup"}
+
+deny contains sprintf("Die Abfrage %s ist nicht freigegeben.", [input.tool]) if {
+	input.action == "lookup"
+	not input.tool in lookup_tools
+}
+
+deny contains sprintf("In der Phase %s gibt es keine Abfragen.", [input.phase]) if {
+	input.action == "lookup"
+	not input.phase in lookup_phases
+}
 
 deny contains sprintf("Die Phase %s ist nur lesend.", [input.phase]) if {
 	input.action in {"write", "shell"}

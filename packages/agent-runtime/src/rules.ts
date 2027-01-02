@@ -5,7 +5,7 @@ import type { Phase, Rule } from "./contract.ts";
 /** Eingabe der Regeln. Was die Felder bedeuten, steht in rules/factory.rego. */
 export interface RuleInput {
   phase: Phase;
-  action: "read" | "write" | "shell" | "other";
+  action: "read" | "write" | "shell" | "lookup" | "other";
   paths?: { path: string; inside: boolean; ambiguous: boolean }[];
   command?: string;
   unsandboxed?: boolean;

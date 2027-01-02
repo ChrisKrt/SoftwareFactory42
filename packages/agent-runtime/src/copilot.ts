@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { CopilotClient, RuntimeConnection, ToolSet } from "@microsoft/copilot-sdk";
+import { CopilotClient, RuntimeConnection, ToolSet, defineTool } from "@microsoft/copilot-sdk";
 import type { CopilotSession, PermissionRequest, SandboxConfig, SessionEvent } from "@microsoft/copilot-sdk";
 import type { AgentEvent, AgentResult, AgentRuntime, AgentTask, Phase } from "./contract.ts";
 import { isolate, message, type Isolation } from "./isolation.ts";
@@ -42,6 +42,8 @@ export function toAction(request: PermissionRequest): Action {
       const edited = (request.fileEdits ?? []).flatMap((edit) => [edit.before?.path, edit.after?.path]);
       return { kind: "write", paths: defined([request.fileName, request.resolvedPath, ...edited]) };
     }
+    case "custom-tool":
+      return { kind: "lookup", name: request.toolName };
     default:
       return { kind: "other", name: request.kind };
   }
@@ -192,6 +194,7 @@ export class CopilotRuntime implements AgentRuntime {
 
     const isolation = isolate();
     const auth = this.#auth;
+    const lookups = task.tools ?? [];
     const client = connect(auth, isolation, task.worktree);
     let session: CopilotSession | undefined;
     const onAbort = () => void (session ? session.abort() : client.forceStop()).catch(() => {});
@@ -204,7 +207,10 @@ export class CopilotRuntime implements AgentRuntime {
         ...inference(auth, task.model),
         workingDirectory: task.worktree,
         ...(task.onEvent ? { events: { streaming: true } } : {}),
-        tools: { availableTools: new ToolSet().addBuiltIn(mayChange(task.phase) ? [...READ_TOOLS, ...CHANGE_TOOLS] : READ_TOOLS) },
+        tools: {
+          availableTools: lookups.reduce((set, { name }) => set.addCustom(name), new ToolSet().addBuiltIn(mayChange(task.phase) ? [...READ_TOOLS, ...CHANGE_TOOLS] : READ_TOOLS)),
+          definitions: lookups.map(({ name, description, parameters, run }) => defineTool(name, { description, parameters, handler: (input) => run(input) })),
+        },
         instructions: { skipCustomInstructions: true },
         ...(task.instructions ? { systemMessage: { mode: "append" as const, content: task.instructions } } : {}),
         permissions: {
