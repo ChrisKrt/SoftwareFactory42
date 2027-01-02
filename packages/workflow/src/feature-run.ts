@@ -8,7 +8,7 @@ import type { TestMapping } from './gates.ts';
 import { LENSES, SECURITY_LENS } from './lenses.ts';
 import type { Lens } from './lenses.ts';
 import { phasesOf } from './model.ts';
-import type { Finding, HumanAnswer, HumanRequest, Language, Outcome, Phase, PlanningMode, ReviewRound, RunEvent, RunState, Ticket } from './model.ts';
+import type { Criterion, Finding, HumanAnswer, HumanRequest, Language, Outcome, Phase, PlanningMode, ReviewRound, RunEvent, RunState, Ticket } from './model.ts';
 import type { AgentPhase, AgentRuntime, PullRequestPort, Screenshots, StackedCommit, TestReport, Workspace } from './ports.ts';
 import { implementationPrompt, planPrompt, planReviewPrompt, reviewPrompt, testsPrompt } from './prompts.ts';
 import type { Assignment } from './prompts.ts';
@@ -18,8 +18,12 @@ import { criteriaOf } from './story.ts';
 
 export interface FeatureRunOptions {
   id?: string;
+  /** Das Feature des Runs oder der einzelne Bug. */
   feature: Ticket;
+  /** Was je einen Commit bekommt: die Stories des Features, bei einem Bug er selbst. */
   stories: Ticket[];
+  /** Nur bei einem Bug: die verletzten Stories und die Kriterien, an denen er gemessen wird. */
+  bug?: { violated: Ticket[]; criteria: Criterion[] };
   startedBy: string;
   baseCommit: string;
   planning: PlanningMode;
@@ -64,6 +68,8 @@ export class FeatureRun {
   #testGateCommit: string | null = null;
   #screenshots: Screenshots = { images: new Map(), problem: null, output: '' };
   #screenshotsRepaired = false;
+  /** Kriterien, deren Test vor der Korrektur fehlschlug. */
+  #reproduced: string[] = [];
   /** Welche Dateien eine Story geändert hat und der Arbeitsstand danach. */
   readonly #touched = new Map<number, { files: Set<string>; commit: string }>();
 
@@ -71,6 +77,7 @@ export class FeatureRun {
     const { feature, stories, workspace } = options;
     this.#options = options;
     this.state = {
+      kind: feature.type === 'Bug' ? 'bug' : 'feature',
       id: options.id ?? randomUUID(),
       feature: { number: feature.number, title: feature.title },
       stories: stories.map(({ number, title }) => ({ number, title, description: '', tasks: [] })),
@@ -83,14 +90,14 @@ export class FeatureRun {
       phase: phasesOf(options.planning)[0]!,
       outcome: 'läuft',
       reason: null,
-      criteria: stories.flatMap(criteriaOf).map((criterion) => ({ ...criterion, test: null, status: null })),
+      criteria: (options.bug?.criteria ?? stories.flatMap(criteriaOf)).map((criterion) => ({ ...criterion, test: null, status: null })),
       rounds: [],
       accepted: [],
       waiting: [],
       events: [],
       pullRequest: null,
     };
-    this.#assignment = { feature, stories, criteria: this.state.criteria, baseCommit: options.baseCommit, decisions: [], language: options.language };
+    this.#assignment = { feature, stories, violated: options.bug?.violated ?? [], criteria: this.state.criteria, baseCommit: options.baseCommit, decisions: [], language: options.language };
   }
 
   get active(): boolean {
@@ -215,8 +222,9 @@ export class FeatureRun {
       }
       const report = await this.#runTests();
       this.#setCriteria(tests, report);
-      const reasons = testFirstGate(this.state.criteria, changed.filter((file) => !isSpecFile(file)), (path) => workspace.isTestFile(path));
+      const reasons = testFirstGate(this.state.criteria, changed.filter((file) => !isSpecFile(file)), (path) => workspace.isTestFile(path), this.state.kind === 'bug');
       if (reasons.length === 0) {
+        this.#reproduced = this.state.criteria.filter((criterion) => criterion.status === 'fehlgeschlagen').map((criterion) => criterion.id);
         this.#testGateCommit = await workspace.commit('wip: acceptance tests');
         // Gemeinsame Hilfsdateien der Tests und die Spezifikation gehören zur ersten Story.
         const ownerOf = (file: string) => this.state.criteria.find((entry) => entry.test?.file === file)?.story ?? this.#assignment.stories[0]!.number;
@@ -366,7 +374,7 @@ export class FeatureRun {
       const { files, commit } = this.#touched.get(number)!;
       const own = new Set([...files, ...[...last].filter(([, story]) => story === number).map(([file]) => file)]);
       return {
-        message: commitMessage({ type: 'feat', ticket: number, title, description, tasks }),
+        message: commitMessage({ type: this.state.kind === 'bug' ? 'fix' : 'feat', ticket: number, title, description, tasks }),
         files: [...own].sort().map((path) => ({ path, from: last.get(path) === number ? head : commit })),
       };
     });
@@ -440,7 +448,7 @@ export class FeatureRun {
     this.state.pullRequest = await pullRequests.create({
       branch: workspace.branch,
       title,
-      body: pullRequestBody({ state: this.state, result, assignment: this.#assignment, template: this.#options.pullRequestTemplate, changedTests, specChanges, screenshots }),
+      body: pullRequestBody({ state: this.state, result, assignment: this.#assignment, template: this.#options.pullRequestTemplate, changedTests, specChanges, screenshots, reproduced: this.#reproduced }),
     });
     this.state.outcome = 'pr-offen';
     this.#event(`Pull Request #${this.state.pullRequest.number} ist offen. Freigabe und Merge liegen bei ${this.state.startedBy}.`);

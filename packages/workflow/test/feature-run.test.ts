@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { FeatureRun, LENSES, closedBy, templatePath } from '../src/index.ts';
+import { FeatureRun, LENSES, bugCriteria, closedBy, templatePath, templateProblems, testFirstGate } from '../src/index.ts';
 import type { AgentTask, HumanAnswer, Language, PlanningMode, Screenshots, StackedCommit, TestReport, Ticket, Workspace } from '../src/index.ts';
 
 const story: Ticket = {
@@ -393,5 +393,28 @@ describe('Feature-Lauf', () => {
     const { run, finished } = play({ answer: (current) => { current.cancel('petra'); return null; } });
     await finished;
     expect(run.state).toMatchObject({ outcome: 'abgebrochen', waiting: [] });
+  });
+});
+
+describe('Bug-Lauf', () => {
+  const page = { id: 'QR-001', markdown: '**Scenario (Q42 quality scenario).** Schnell\n\n- **Measure.** eine Sekunde\n' };
+
+  test('misst an den Kriterien der verletzten Stories und Qualitätsszenarien', () => {
+    expect(bugCriteria(7, [story], [page]).map((entry) => [entry.id, entry.story, entry.title])).toEqual([['#2-AK1', 7, 'A'], ['QR-001-S1', 7, 'Schnell']]);
+  });
+
+  test('verlangt einen fehlschlagenden Test, bevor der Fehler behoben wird', () => {
+    const criteria = [{ id: '#2-AK1', story: 7, title: 'A', gherkin: '', test: { file: 'test/a.js', name: 'a' }, status: 'bestanden' as const }];
+    const isTest = (path: string) => path.startsWith('test/');
+    expect(testFirstGate(criteria, ['test/a.js'], isTest)).toEqual([]);
+    expect(testFirstGate(criteria, ['test/a.js'], isTest, true).join()).toContain('nicht nachgewiesen');
+    expect(testFirstGate([{ ...criteria[0]!, status: 'fehlgeschlagen' }], ['test/a.js'], isTest, true)).toEqual([]);
+  });
+
+  test('verlangt in der Vorlage für Bugs den Abschnitt zum verletzten Kriterium', () => {
+    for (const language of ['de', 'en'] as const) {
+      const template = readFileSync(new URL(`../../../${templatePath('bug', language)}`, import.meta.url), 'utf8');
+      expect(templateProblems(template, 'bug')).toEqual([]);
+    }
   });
 });

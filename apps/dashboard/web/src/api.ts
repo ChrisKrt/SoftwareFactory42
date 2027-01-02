@@ -79,6 +79,7 @@ export const api = {
   rejectTicket: (number: number, reason: string) => request<object>('POST', `/tickets/${number}/reject`, { reason }),
   obsolete: (number: number, copy: boolean) => request<{ replacement: Ticket | null }>('POST', `/tickets/${number}/obsolete`, { copy }),
   startFeature: (number: number, planning: PlanningMode) => request<RunState>('POST', `/features/${number}/start`, { planning }),
+  startBug: (number: number, planning: PlanningMode) => request<RunState>('POST', `/bugs/${number}/start`, { planning }),
   pullRequest: (number: number) => request<{ pullRequest: PullRequestStatus | null }>('GET', `/features/${number}/pull-request`),
   cancelRun: (id: string) => request<object>('POST', `/runs/${id}/cancel`),
   answer: (run: string, id: string, answer: HumanAnswer) => request<object>('POST', `/runs/${run}/answers/${id}`, answer),

@@ -1,5 +1,5 @@
 import type { Criterion, Ticket } from './model.ts';
-import { scenariosIn } from './spec-changes.ts';
+import { qualityScenariosIn, scenariosIn } from './spec-changes.ts';
 
 /** Überschrift aus .github/ISSUE_TEMPLATE/bug.yml. */
 export const VIOLATED_HEADING = 'Verletzt: User Story oder Qualitätsanforderung';
@@ -69,11 +69,29 @@ export function readiness(ticket: Pick<Ticket, 'number' | 'body'>): string[] {
   return missing;
 }
 
+/** Worauf der Bug verweist, ob es das gibt oder nicht. */
+export function violatedBy(ticket: Pick<Ticket, 'body'>): { stories: number[]; qualities: string[] } {
+  const text = sections(ticket.body).get(VIOLATED_HEADING) ?? '';
+  return {
+    stories: [...new Set([...text.matchAll(/(?:#|\/issues\/)(\d+)\b/g)].map((match) => Number(match[1])))],
+    qualities: [...new Set(text.match(/\bQR-\d{3}\b/g) ?? [])],
+  };
+}
+
+/**
+ * Die Maßstäbe eines Bugs: die Kriterien der verletzten Stories und die Szenarien der verletzten Qualitätsanforderungen.
+ * Alle zählen zum Bug, denn er wird der Commit.
+ */
+export function bugCriteria(bug: number, stories: readonly Pick<Ticket, 'number' | 'body'>[], pages: readonly { id: string; markdown: string }[]): Criterion[] {
+  return [
+    ...stories.flatMap(criteriaOf).map((criterion) => ({ ...criterion, story: bug })),
+    ...pages.flatMap(({ id, markdown }) => qualityScenariosIn(markdown).map((scenario, index) => ({ id: `${id}-S${index + 1}`, story: bug, ...scenario }))),
+  ];
+}
+
 /** Ein Bug verletzt eine User Story oder eine Qualitätsanforderung, sonst fehlt der Maßstab für die Korrektur (CC-002). */
 function bugReadiness(ticket: Pick<Ticket, 'body'>, { stories, qualities }: Violable): string[] {
-  const text = sections(ticket.body).get(VIOLATED_HEADING) ?? '';
-  const numbers = [...new Set([...text.matchAll(/(?:#|\/issues\/)(\d+)\b/g)].map((match) => Number(match[1])))];
-  const ids = [...new Set(text.match(/\bQR-\d{3}\b/g) ?? [])];
+  const { stories: numbers, qualities: ids } = violatedBy(ticket);
   if (!numbers.length && !ids.length) return [`Abschnitt „${VIOLATED_HEADING}“ nennt weder eine User Story (#Nummer) noch eine Qualitätsanforderung (QR-…)`];
   return [
     ...numbers.filter((number) => !stories.has(number)).map((number) => `#${number} ist keine User Story`),

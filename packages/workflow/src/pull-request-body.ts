@@ -23,7 +23,7 @@ function gherkin(text: string): string {
 }
 
 export function pullRequestTitle(state: RunState): string {
-  return `feat(#${state.feature.number}): ${plainTitle(state.feature.title)}`;
+  return `${state.kind === 'bug' ? 'fix' : 'feat'}(#${state.feature.number}): ${plainTitle(state.feature.title)}`;
 }
 
 interface Texts {
@@ -39,6 +39,7 @@ const DE = {
   change: { neu: 'neu', geändert: 'geändert', entfernt: 'entfernt' },
   spec: 'Spezifikation', noRefs: 'keine Verknüpfung', startedBy: 'Gestartet und verantwortet von', plan: 'Planung',
   start: 'Anwendung starten', noStart: 'Der Agent nennt keine Schritte zum Starten.', criteria: 'Akzeptanzkriterien im Wortlaut der Stories',
+  violated: 'Verletzt', failed: 'Vor der Korrektur fehlgeschlagen', verbatim: 'Alle Kriterien stehen unter den Schritten.',
   noVisible: 'Keine sichtbare Änderung.', noReason: 'Der Agent nennt keinen Grund.', noImage: 'Bild fehlt', unknownProblem: 'nicht aufgenommen',
   blast: 'Blast Radius', risk: 'Risk Score', riskNote: 'von 10 (Einschätzung des Agenten, keine Freigabe)',
   noChecks: 'Der Agent nennt nichts.', lensGaps: 'Von den Reviews nicht geprüft', noAssumptions: 'Der Agent nennt keine.',
@@ -55,6 +56,7 @@ const EN: typeof DE = {
   change: { neu: 'new', geändert: 'changed', entfernt: 'removed' },
   spec: 'Specification', noRefs: 'not linked', startedBy: 'Started and owned by', plan: 'Planning',
   start: 'Start the application', noStart: 'The agent names no steps to start it.', criteria: 'Acceptance criteria, word for word from the stories',
+  violated: 'Violated', failed: 'Failed before the fix', verbatim: 'All criteria are listed with the steps.',
   noVisible: 'No visible change.', noReason: 'The agent gives no reason.', noImage: 'Picture missing', unknownProblem: 'not taken',
   blast: 'Blast radius', risk: 'Risk score', riskNote: 'out of 10 (the agent\'s estimate, not an approval)',
   noChecks: 'The agent names nothing.', lensGaps: 'Not checked by the reviews', noAssumptions: 'The agent names none.',
@@ -76,12 +78,20 @@ export interface PullRequestInput {
   specChanges: readonly SpecChange[];
   /** Adressen der Bilder nach Name. problem: warum Bilder fehlen. */
   screenshots: { urls: ReadonlyMap<string, string>; problem: string | null };
+  /** Kriterien, deren Test vor der Korrektur fehlschlug. */
+  reproduced?: readonly string[];
 }
 
 /** Füllt die Vorlage des Repositories. Was nicht zutrifft, steht ausdrücklich da. GitHub schließt Stories und Tasks beim Merge. Das Feature schließt das Dashboard, sobald keine Story mehr offen ist. */
-export function pullRequestBody({ state, result, assignment, template, changedTests, specChanges, screenshots }: PullRequestInput): string {
+export function pullRequestBody({ state, result, assignment, template, changedTests, specChanges, screenshots, reproduced = [] }: PullRequestInput): string {
   const t = TEXTS[assignment.language];
-  const refs = [...new Set([assignment.feature, ...assignment.stories].flatMap((ticket) => specReferences(ticket.body)))];
+  const violated = assignment.violated ?? [];
+  const refs = [...new Set([assignment.feature, ...assignment.stories, ...violated].flatMap((ticket) => specReferences(ticket.body)))];
+  const bug = state.kind === 'bug';
+  const subject = bug
+    ? state.stories.flatMap((entry) => [`- Bug: Closes #${entry.number}`, ...entry.tasks.map((task) => `  - Task: Closes #${task.number} ${line(task.title)}`)]).join('\n')
+    : `- Feature: #${state.feature.number}\n${state.stories.map((story) => [`- Story: Closes #${story.number}`, ...story.tasks.map((task) => `  - Task: Closes #${task.number} ${line(task.title)}`)].join('\n')).join('\n')}`;
+  const targets = [...violated.map((ticket) => `#${ticket.number}`), ...refs.filter((ref) => ref.startsWith('QR-'))];
   const round = state.rounds.at(-1)!;
   const lensTitle = (lens: (typeof LENSES)[number]) => (assignment.language === 'de' ? lens.title : lens.titleEn);
   const gaps = LENSES.flatMap((lens) => {
@@ -91,11 +101,14 @@ export function pullRequestBody({ state, result, assignment, template, changedTe
   return fillTemplate(template, {
     beschreibung: `${line(result.summary)}
 
-- Feature: #${state.feature.number}
-${state.stories.map((story) => [`- Story: Closes #${story.number}`, ...story.tasks.map((task) => `  - Task: Closes #${task.number} ${line(task.title)}`)].join('\n')).join('\n')}
+${subject}
 - ${t.spec}: ${refs.join(', ') || t.noRefs}
 - ${t.startedBy}: ${state.startedBy}
 - ${t.plan}: ${t.planning[state.planning]}`,
+
+    kriterium: bug
+      ? `${t.violated}: ${targets.join(', ')}\n\n**${t.failed}**\n\n${state.criteria.filter((entry) => reproduced.includes(entry.id)).map((entry) => `${entry.id}\n\n${gherkin(entry.gherkin)}`).join('\n\n')}`
+      : '',
 
     schritte: `**${t.start}**
 
