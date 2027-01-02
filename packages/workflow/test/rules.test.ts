@@ -24,6 +24,31 @@ describe('Story', () => {
     expect(readiness(ticket({ body: body('_No response_') }))).toEqual(['Kein Akzeptanzkriterium als Gherkin-Szenario']);
   });
 
+  test.each([
+    ['zwei When', 'Scenario: A\n  When x\n  When y\n  Then z', 2],
+    ['And nach When', 'Scenario: A\n  When x\n  And y\n  But z\n  Then z', 3],
+    ['Stern nach When', 'Scenario: A\n  When x\n  * y\n  Then z', 2],
+    ['When nach Then', 'Scenario: A\n  When x\n  Then y\n  When z\n  Then z', 2],
+    ['auf Deutsch', 'Szenario: A\n  Wenn x\n  Und y\n  Dann z', 2],
+  ])('ist mit mehreren Aktionen je Szenario nicht startbereit: %s', (_name, criteria, count) => {
+    const story = ticket({ status: 'Backlog', body: body(`Scenario: Gut\n  When x\n  Then y\n\n${criteria}`) });
+    expect(readiness(story)).toEqual([`#7-AK2 hat ${count} When, erlaubt ist genau eines (And und But danach zählen mit)`]);
+    expect(allowedStatuses(story, violable)).toEqual([]);
+  });
+
+  test('prüft auch Sicherheitskriterien auf mehrere Aktionen', () => {
+    const security = `${complete}\n\n### Sicherheitsakzeptanzkriterien (optional)\n\nScenario: B\n  When x\n  And y\n  Then z`;
+    expect(readiness(ticket({ body: security })).join()).toContain('#7-AK2 hat 2 When');
+  });
+
+  test.each([
+    ['Given und Then', 'Scenario: A\n  Given a\n  And b\n  When x\n  Then y\n  And z\n  But w'],
+    ['deutschem Gegeben und Dann', 'Szenario: A\n  Angenommen a\n  Und b\n  Wenn x\n  Dann y\n  Und z\n  Aber w'],
+    ['einer Tabelle am When', 'Scenario: A\n  When x\n    | a | b |\n  Then y\n  And z'],
+  ])('erlaubt And bei %s', (_name, criteria) => {
+    expect(readiness(ticket({ body: body(criteria) }))).toEqual([]);
+  });
+
   test('findet verknüpfte IDs der Spezifikation', () => {
     expect(specReferences('FR-001, QR-002 und FR-001, nicht REQ-9')).toEqual(['FR-001', 'QR-002']);
   });

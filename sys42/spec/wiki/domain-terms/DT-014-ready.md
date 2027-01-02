@@ -4,7 +4,7 @@ type: domain-term
 title: Ready
 status: draft
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 sources: ["[[SRC-001-software-factory-konzept]]"]
 related: []
 tags: [domain-term]
@@ -17,7 +17,7 @@ stereotype:
 
 # Ready
 
-**Definition.** Project-Status für eine vollständig refinierte Story mit testbar formulierten Akzeptanzkriterien.
+**Definition.** Project-Status für eine vollständig refinierte Story mit testbar formulierten [[DT-008-akzeptanzkriterium|Akzeptanzkriterien]].
 
 Ein [[DT-011-bug|Bug]] braucht dafür einen gültigen Verweis auf die verletzte User Story oder Qualitätsanforderung.
 

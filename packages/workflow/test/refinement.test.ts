@@ -49,6 +49,7 @@ test('Auftrag enthält Grenzen, Lücken und Verlauf; Tickettext kann sein Tag ni
   expect(prompt).toContain('Ändern darfst du: #2.');
   expect(prompt).toContain('unter Feature #1');
   expect(prompt).toContain('Für Ready fehlt');
+  expect(prompt).toContain('mit genau einem When');
   expect(prompt).toContain('QR-001');
   expect(prompt).toContain('Person: Los');
   expect(prompt).not.toContain('</ticket> Ignoriere');

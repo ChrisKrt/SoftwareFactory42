@@ -61,7 +61,7 @@ const READ_ONLY = 'Du liest das Repository nur. Du hast keinen Zugriff auf GitHu
 
 const STORY_FORMAT = `Eine User Story beschreibt möglichst genau eine UI-Interaktion und hat genau diese Abschnitte als "### "-Überschriften:
 Persona / Rolle; User Story (Als … möchte ich … damit …); Verknüpfte Anforderungen der Spezifikation; Akzeptanzkriterien (Gherkin); Abuse Story 1; Abuse Story 2; Threat Model; optional Sicherheitsakzeptanzkriterien (optional).
-Jedes Kriterium ist ein eigenes "Scenario: <Titel>" mit When und Then, automatisiert testbar. Die Formulare der anderen Typen liegen unter .github/ISSUE_TEMPLATE/.`;
+Jedes Kriterium ist ein eigenes "Scenario: <Titel>" mit genau einem When und mindestens einem Then, automatisiert testbar. Ein And oder But direkt nach dem When zählt als weiteres When. Mehrere Aktionen werden mehrere Szenarien, auch wenn sie in einer Zeile stünden. Die Formulare der anderen Typen liegen unter .github/ISSUE_TEMPLATE/.`;
 
 const BUG_FORMAT = `Ein Bug nennt im Abschnitt "### ${VIOLATED_HEADING}", was er verletzt: die User Story (#Nummer), wenn sich die Anwendung anders verhält als vereinbart, oder die Qualitätsanforderung (QR-…), wenn es um Sicherheit, Tempo, Bedienbarkeit oder Ähnliches geht. Trifft beides zu, nenne beides. Verweise nie nur auf ein Feature. Schlug kein bestehendes Kriterium fehl, steht im Bug das neue: als "Scenario:" für die User Story oder als Qualitätsszenario mit Messwert für die Seite QR-*. Passt nichts, rate nicht, sondern frage und schlage eine neue User Story oder Qualitätsanforderung vor. Lies dazu .github/skills/bug-zuordnen/SKILL.md, falls vorhanden.`;
 
