@@ -15,7 +15,7 @@ const KINDS: { kind: HarnessKind; icon: string; title(): string; purpose(): stri
   { kind: 'prompt', icon: 'comment-discussion', title: () => 'Prompts', purpose: () => t('Vorlagen für wiederkehrende Aufträge', 'Templates for recurring tasks'), place: '.github/prompts/' },
   { kind: 'hook', icon: 'zap', title: () => 'Hooks', purpose: () => t('Befehle, die Copilot bei bestimmten Ereignissen ausführt', 'Commands Copilot runs on certain events'), place: '.github/hooks/' },
   { kind: 'mcp', icon: 'mcp', title: () => t('MCP-Server', 'MCP servers'), purpose: () => t('Zusätzliche Werkzeuge über das Model Context Protocol', 'Extra tools through the Model Context Protocol'), place: '.mcp.json' },
-  { kind: 'settings', icon: 'settings-gear', title: () => t('Einstellungen', 'Settings'), purpose: () => t('Konfiguration der Factory und der KI-Werkzeuge', 'Configuration of the factory and the AI tools'), place: 'factory.config.json' },
+  { kind: 'settings', icon: 'settings-gear', title: () => t('Einstellungen', 'Settings'), purpose: () => t('Konfiguration der Factory und der KI-Werkzeuge', 'Configuration of the factory and the AI tools'), place: 'factory/factory.config.json' },
 ];
 
 const AGENT_TITLES: Record<string, () => string> = {

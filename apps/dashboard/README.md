@@ -14,7 +14,7 @@ npm run demo
 ## Echter Betrieb
 
 1. Node ab 22.18 (die CI nutzt die Version aus `.node-version`), `git` und `gh` installieren. Mit dem GitHub-Konto anmelden, das Copilot hat: `gh auth login`. Dann das Recht auf Projects ergänzen: `gh auth refresh -s project`.
-2. In [`factory.config.json`](../../factory.config.json) steht das GitHub Project der Factory, hier [Nummer 11](https://github.com/users/ChrisKrt/projects/11). Ein anderes Project braucht ein Auswahlfeld `Status` mit `Backlog`, `Ready`, `Doing`, `In Review`, `Done` und für Sprints ein Iterationsfeld `Sprint`. Der Workflow „Item closed“ des Projects muss eingeschaltet sein und auf `Done` setzen, „Pull request linked to issue“ auf `In Review`. Sonst fallen Tickets auf `Doing` zurück, sobald ein PR sie verlinkt. Neue Tickets dürfen dort nicht automatisch einen Status bekommen, sonst umgehen sie die [Inbox](#inbox).
+2. In [`factory/factory.config.json`](../../factory/factory.config.json) steht das GitHub Project der Factory, hier [Nummer 11](https://github.com/users/ChrisKrt/projects/11). Ein anderes Project braucht ein Auswahlfeld `Status` mit `Backlog`, `Ready`, `Doing`, `In Review`, `Done` und für Sprints ein Iterationsfeld `Sprint`. Der Workflow „Item closed“ des Projects muss eingeschaltet sein und auf `Done` setzen, „Pull request linked to issue“ auf `In Review`. Sonst fallen Tickets auf `Doing` zurück, sobald ein PR sie verlinkt. Neue Tickets dürfen dort nicht automatisch einen Status bekommen, sonst umgehen sie die [Inbox](#inbox).
 3. Die KI läuft über GitHub Copilot mit der Anmeldung aus Schritt 1, ein Schlüssel ist nicht nötig. Voreingestellt ist Copilot Fusion (`agent.model`: `fusion`). Jede Person wählt ihr Modell im Dashboard, siehe [Modelle](#modelle).
 4. Bei Bedarf Umgebungsvariablen setzen:
 
@@ -70,7 +70,7 @@ Die KI liest in beiden Fällen nur eine saubere Kopie des aktuellen Commits und 
 
 ## Plan und Planreview überspringen
 
-Beim Start eines Features wählst du unter „Planung“, ob der Run mit Plan und Planreview, nur mit Plan oder ganz ohne Planung läuft. Die Voreinstellung steht als `planning` in `factory.config.json`: `mit-review`, `ohne-review` oder `ohne`. Ohne Plan leitet der Implementierungsagent das Vorgehen selbst ab und stellt fachliche Fragen, bevor er die Tests schreibt. Test first Gate, alle zwölf Reviews, Sandbox und deine Freigabe bleiben in jedem Fall.
+Beim Start eines Features wählst du unter „Planung“, ob der Run mit Plan und Planreview, nur mit Plan oder ganz ohne Planung läuft. Die Voreinstellung steht als `planning` in `factory/factory.config.json`: `mit-review`, `ohne-review` oder `ohne`. Ohne Plan leitet der Implementierungsagent das Vorgehen selbst ab und stellt fachliche Fragen, bevor er die Tests schreibt. Test first Gate, alle zwölf Reviews, Sandbox und deine Freigabe bleiben in jedem Fall.
 
 ## Pull Requests
 
@@ -89,7 +89,7 @@ Der Feature-Lauf füllt [`feature.md`](../../.github/PULL_REQUEST_TEMPLATE/featu
 
 - **Kriterien** stehen im Wortlaut der Stories darin.
 - **Spezifikation:** Der Agent ändert betroffene Seiten im selben PR, vor Tests und Code ([DR-006](../../sys42/spec/wiki/decisions/DR-006-spezifikation-im-selben-pull-request.md)). Akzeptanzkriterien gehören nicht dazu, sie stehen nur in User Stories. Fehlt dort eines, fragt der Agent dich, und du trägst es nach dem Run in der Story nach. Geänderte und entfernte Qualitätsszenarien findet die Factory durch Vergleich und stellt sie voran. Änderungen an Fließtext nennt sie nur als geänderte Seite.
-- **Screenshots** nimmt `screenshotCommand` aus `factory.config.json` nach jeder Umsetzung in der Sandbox auf, hier [`scripts/screenshots.ts`](../../scripts/screenshots.ts) gegen die Demo. Die Bilder liegen auf dem Branch `pr-screenshots` und sind so öffentlich wie das Repository. Löschst du den Branch, fehlen sie in allen PRs. Scheitert die Aufnahme zweimal, öffnet der PR ohne Bild und nennt den Grund.
+- **Screenshots** nimmt `screenshotCommand` aus `factory/factory.config.json` nach jeder Umsetzung in der Sandbox auf, hier [`scripts/screenshots.ts`](../../scripts/screenshots.ts) gegen die Demo. Die Bilder liegen auf dem Branch `pr-screenshots` und sind so öffentlich wie das Repository. Löschst du den Branch, fehlen sie in allen PRs. Scheitert die Aufnahme zweimal, öffnet der PR ohne Bild und nennt den Grund.
 - Die Sandbox sieht den Benutzerordner nicht. Deshalb lädt `setupCommand` vor dem ersten Agenten den Browser von Playwright in den Worktree. Misslingt das, läuft der Run ohne Bilder weiter.
 - In der Aufnahme kann ein Feature-Lauf der Demo nichts pushen. Den Zustand nach dem Öffnen des PR zeigt sie deshalb nicht.
 
@@ -97,7 +97,7 @@ Der Feature-Lauf füllt [`feature.md`](../../.github/PULL_REQUEST_TEMPLATE/featu
 
 Drei Bereiche zeigen das Repository selbst. Alle lesen nur den letzten Commit, keine ungespeicherten oder persönlichen Dateien.
 
-- **Harness:** die eingebauten Agenten mit Auftrag und Rechten, dazu Instructions, Agent-Dateien, Skills, Prompts, Hooks, MCP-Server und Einstellungen. An jeder Datei steht, ob die Factory sie lädt. Das sind heute nur `AGENTS.md` im Hauptordner, `factory.config.json` und die Rego-Regeln unter `factory/policies/` ([Anleitung](../../packages/agent-runtime/README.md#regeln-eines-repositories)). `AGENTS.md` gilt in der Fassung des Start-Commits, und Agenten können den Harness nicht ändern. Arbeiten daran macht deshalb die Person selbst. Ändert sich das in `packages/agent-runtime`, muss `USED` in `server/harness.ts` mit.
+- **Harness:** die eingebauten Agenten mit Auftrag und Rechten, dazu Instructions, Agent-Dateien, Skills, Prompts, Hooks, MCP-Server und Einstellungen. An jeder Datei steht, ob die Factory sie lädt. Das sind heute nur `AGENTS.md` im Hauptordner, `factory/factory.config.json` und die Rego-Regeln unter `factory/policies/` ([Anleitung](../../packages/agent-runtime/README.md#regeln-eines-repositories)). `AGENTS.md` gilt in der Fassung des Start-Commits, und Agenten können den Harness nicht ändern. Arbeiten daran macht deshalb die Person selbst. Ändert sich das in `packages/agent-runtime`, muss `USED` in `server/harness.ts` mit.
 - **Git:** `main` mit seinen Commits, Tasks und Änderungen. Der Abstand zu GitHub wird bei jedem Laden geprüft, geholt wird nichts.
 - **Pipelines:** jeder Workflow unter `.github/workflows` als Graph aus Auslösern, Jobs und Schritten.
 
@@ -126,7 +126,7 @@ Drei Bereiche zeigen das Repository selbst. Alle lesen nur den letzten Commit, k
 
 ## Tests
 
-`npm test` prüft Ablauf und Server, `npm run test:e2e` Feature-Lauf, Refinement und Diskussion im Browser samt WCAG-Regeln. Der Testbefehl in `factory.config.json` läuft in der Sandbox. Dort gibt es kein Netz und `npx` nicht überall, deshalb ruft er Vitest direkt über `node` auf.
+`npm test` prüft Ablauf und Server, `npm run test:e2e` Feature-Lauf, Refinement und Diskussion im Browser samt WCAG-Regeln. Der Testbefehl in `factory/factory.config.json` läuft in der Sandbox. Dort gibt es kein Netz und `npx` nicht überall, deshalb ruft er Vitest direkt über `node` auf.
 
 ## Lizenzen
 

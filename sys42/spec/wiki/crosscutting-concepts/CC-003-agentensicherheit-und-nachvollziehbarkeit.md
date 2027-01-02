@@ -4,7 +4,7 @@ type: crosscutting-concept
 title: Agentensicherheit und Nachvollziehbarkeit
 status: draft
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 sources: ["[[SRC-001-software-factory-konzept]]"]
 related: []
 tags: [crosscutting-concept]
@@ -29,5 +29,7 @@ Refinement erhält nur im expliziten Auftrag die erforderlichen Issue-Schreibrec
 Was ein Agent darf, steht in Rego-Regeln ([[DR-011-rego-regeln-mit-regorus-als-webassembly]]). Die Grundregeln bringt die Factory mit, ein Repository kann sie nur verschärfen.
 
 Regeln, Agenten und Skills des Projekts gelten in der Fassung des Start-Commits und sind für Agenten schreibgeschützt. Änderungen daran macht vorerst die Person, nicht die Factory ([[QR-001-sicherheit-und-rechte]]).
+
+Ebenso schreibgeschützt ist der Ordner `factory/` ([[DR-010-factory-als-ordner-und-npm-paket]]). Darin stehen Befehle, die die Factory ausführt, auch außerhalb der Sandbox.
 
 Anforderungen, Issues, Änderungen, Tests, Releases und Risiken werden verlinkt. Vollständige Agenten-Trajectories und der Plan werden nicht dauerhaft gespeichert; der finale PR enthält eine knappe Review- und Testzusammenfassung. Anwendbare CRA-Pflichten benötigen eine belegte Kette Pflicht → Anforderung → Umsetzung → Prüf-/Betriebsnachweis; die Spezifikation allein ist kein Konformitätsnachweis.

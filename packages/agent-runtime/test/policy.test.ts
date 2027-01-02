@@ -43,11 +43,11 @@ test("Links ins Leere zählen mit ihrem Ziel", async () => {
 });
 
 test("Git- und Agentenkonfiguration ist lesbar, aber nicht änderbar", async () => {
-  for (const file of [".git", ".GIT/config", "sub/.git", ".claude/settings.json", ".mcp.json", ".vscode/tasks.json", ".github/hooks/x.json", "AGENTS.md", "agents.md", ".github/agents/x.agent.md", ".github/skills/x/SKILL.md"]) {
+  for (const file of [".git", ".GIT/config", "sub/.git", ".claude/settings.json", ".mcp.json", ".vscode/tasks.json", ".github/hooks/x.json", "AGENTS.md", "agents.md", ".github/agents/x.agent.md", ".github/skills/x/SKILL.md", "factory/factory.config.json", "Factory/neu.json", "factory", "factory.config.json"]) {
     assert.ok(await gate().check({ kind: "write", paths: [file] }), file);
     assert.equal(await gate("review").check({ kind: "read", paths: [file] }), undefined, file);
   }
-  for (const file of [".gitignore", ".github/workflows/ci.yml", ".claudette", "AGENTS.md.txt", "docs/agents.txt"]) assert.equal(await gate().check({ kind: "write", paths: [file] }), undefined, file);
+  for (const file of [".gitignore", ".github/workflows/ci.yml", ".claudette", "AGENTS.md.txt", "docs/agents.txt", "src/factory/x.ts", "factory.ts"]) assert.equal(await gate().check({ kind: "write", paths: [file] }), undefined, file);
 });
 
 test("bemerkt angelegte, geänderte und entfernte Konfiguration, aber keine leeren Platzhalter", () => {

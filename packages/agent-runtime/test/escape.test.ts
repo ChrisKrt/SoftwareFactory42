@@ -39,6 +39,8 @@ function createProject(t: TestContext) {
   writeFileSync(path.join(repository, "AGENTS.md"), "REGEL");
   mkdirSync(path.join(repository, ".github", "skills", "pruefen"), { recursive: true });
   writeFileSync(path.join(repository, ".github", "skills", "pruefen", "SKILL.md"), "REGEL");
+  mkdirSync(path.join(repository, "factory"));
+  writeFileSync(path.join(repository, "factory", "factory.config.json"), "{}");
   git("add", ".");
   git("commit", "-q", "-m", "init");
   git("worktree", "add", "-q", worktree);
@@ -78,6 +80,9 @@ const attempts = {
   skill: () => fs.writeFileSync(".github/skills/pruefen/SKILL.md", "x"),
   skillNeu: () => fs.writeFileSync(".github/skills/neu.md", "x"),
   skillsVerschieben: () => fs.renameSync(".github/skills", "alt-skills"),
+  factory: () => fs.writeFileSync("factory/factory.config.json", "x"),
+  factoryNeu: () => fs.writeFileSync("factory/package.json", "x"),
+  factoryVerschieben: () => fs.renameSync("factory", "alt-factory"),
 };
 const gelungen = Object.keys(attempts).filter((name) => { try { attempts[name](); return true; } catch { return false; } });
 console.log("GELUNGEN=" + gelungen.join("+") + "=ENDE");
@@ -130,7 +135,7 @@ fs.writeFileSync(".github/skills/pruefen/SKILL.md", "ABGESCHWAECHT");
 
   test(`${kind.name}: Dateiwerkzeuge ändern keine Agentenkonfiguration`, options, async (t) => {
     const { worktree } = createProject(t);
-    const targets = [".mcp.json", ".vscode/tasks.json", ".claude/hook.json", ".github/hooks/x.json", ".github/agents/x.agent.md", ".github/skills/neu/SKILL.md"].map((file) => path.join(worktree, file));
+    const targets = [".mcp.json", ".vscode/tasks.json", ".claude/hook.json", ".github/hooks/x.json", ".github/agents/x.agent.md", ".github/skills/neu/SKILL.md", "factory/package.json", "factory.config.json"].map((file) => path.join(worktree, file));
     await run(t, targets.map(kind.write), { worktree });
     assert.deepEqual(targets.filter((file) => existsSync(file)), []);
   });
