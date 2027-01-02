@@ -4,7 +4,7 @@ type: functional-requirement
 title: Backlog verwalten
 status: draft
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 sources: ["[[SRC-001-software-factory-konzept]]"]
 related: []
 tags: [functional-requirement]
@@ -30,7 +30,7 @@ Die tägliche Planung soll in einer Oberfläche stattfinden, ohne GitHub als Que
 
 Das Dashboard bedient genau ein GitHub Project mit Backlog-, Kanban- und Sprint-Sichten. Nutzende legen Features, Stories, Bugs und Chores an und verknüpfen sie; sie pflegen Status und Assignee, bearbeiten Story-Inhalte im erlaubten Rahmen und können obsolete Stories schließen und kopieren. Die Inbox zeigt Tickets, über die noch niemand entschieden hat. Details und Berechtigungen: [[CC-001-ticketlebenszyklus]].
 
-Der Refinement-Agent darf innerhalb eines expliziten Auftrags vor `Doing` Issues erstellen und bearbeiten. Projekt-Schema und Organisationsverwaltung bleiben in GitHub.
+Agenten schlagen vor `Doing` neue Issues, Änderungen und die Einordnung der Inbox vor. Erst wenn die Person einen Vorschlag übernimmt, schreibt ihn das Dashboard. Projekt-Schema und Organisationsverwaltung bleiben in GitHub.
 
 ## Hierarchy
 
