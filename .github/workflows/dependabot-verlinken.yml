@@ -1,0 +1,24 @@
+# Dependabot lässt keinen eigenen Text in der Beschreibung zu. Deshalb hängt dieser Workflow
+# die Qualitätsanforderung und das dauerhafte Ticket an (CON-004), auch nach jedem Überschreiben.
+name: Dependabot verlinken
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+permissions:
+  pull-requests: write
+jobs:
+  verlinken:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Ohne "Closes", das Ticket bleibt offen.
+      - run: |
+          body=$(gh api "$PULL" --jq '.body // ""')
+          if [[ $body != *"$LINE"* ]]; then
+            gh api --method PATCH "$PULL" -f body="$body"$'\n\n'"$LINE" --silent
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+          LINE: 'Qualität: [QR-003](https://github.com/${{ github.repository }}/blob/main/sys42/spec/wiki/quality-requirements/QR-003-aktuelle-abhaengigkeiten.md) · Ticket: #192'

@@ -64,6 +64,7 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 
 - [QR-001](wiki/quality-requirements/QR-001-sicherheit-und-rechte.md) - Sicherheit und Rechte (draft)
 - [QR-002](wiki/quality-requirements/QR-002-benutzbarkeit-und-barrierefreiheit.md) - Benutzbarkeit und Barrierefreiheit (draft)
+- [QR-003](wiki/quality-requirements/QR-003-aktuelle-abhaengigkeiten.md) - Aktuelle Abhängigkeiten (draft)
 
 ## Constraints
 

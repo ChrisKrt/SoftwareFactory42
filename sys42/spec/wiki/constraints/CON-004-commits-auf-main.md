@@ -21,7 +21,7 @@ category: technical
 
 Darunter stehen eine Beschreibung und je [[DT-025-task]] eine Zeile `task(#<Task>): <Titel der Task>`. Titel stimmen mit den Issues überein; Präfixe der Formulare wie `[Story]` entfallen.
 
-**Ausnahme für Aktualisierungen.** Commits von Dependabot haben kein Ticket und keine Task. Die Ausnahme gilt nur, wenn alles zutrifft:
+**Ausnahme für Aktualisierungen.** Commits von Dependabot haben keine Task und verlinken kein Ticket mit `Closes`. Ihre erste Zeile beginnt mit `chore(#192)`: Auf das dauerhafte Ticket [#192](https://github.com/ChrisKrt/SoftwareFactory42/issues/192) (Label `dauerhaft`) werden sie gebucht, es bleibt offen. Die Beschreibung des PR nennt zusätzlich [[QR-003-aktuelle-abhaengigkeiten]]. Die Ausnahme gilt nur, wenn alles zutrifft:
 
 - Pull Request und Commit stammen vom Konto `dependabot[bot]`.
 - GitHub bestätigt die Signatur des Commits. Den Autor allein kann jeder frei eintragen.
