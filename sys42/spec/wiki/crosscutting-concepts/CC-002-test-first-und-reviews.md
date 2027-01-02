@@ -4,7 +4,7 @@ type: crosscutting-concept
 title: Test first und Reviews
 status: draft
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 sources: ["[[SRC-001-software-factory-konzept]]"]
 related: []
 tags: [crosscutting-concept]
@@ -40,4 +40,6 @@ Die Beschreibung folgt der Vorlage unter `.github/PULL_REQUEST_TEMPLATE/`, je ei
 
 Der PR nennt außerdem betroffene Tickets und Anforderungen, Abweichungen bzw. fehlgeschlagene Akzeptanztests, Blast Radius, Risk Score und eine knappe Zusammenfassung der Reviews, Tests und offenen nicht blockierenden Findings. Der Risk Score ersetzt weder menschliche Entscheidung noch Security-Gate.
 
-**Pipelines.** Vorgesehen sind PR-Merge-Prüfung, nächtliche Regression, Release-Candidate-Prüfung für Tags, versionierte Releases und Deployment. Deployment und Installationsanleitung sollen dieselben Schritte verwenden; der technische Nachweis dafür ist offen. Semantic Versioning, Dependabot oder Alternative sowie Dependency-Track für `main`, Release Candidates und Releases sind vorgesehen; konkrete Datenflüsse und Aufbewahrung sind offen.
+**Pipelines.** Vorgesehen sind PR-Merge-Prüfung, nächtliche Regression, Release-Candidate-Prüfung für Tags, versionierte Releases und Deployment. Deployment und Installationsanleitung sollen dieselben Schritte verwenden; der technische Nachweis dafür ist offen. Semantic Versioning, Dependabot oder Alternative sowie Dependency-Track für `main`, Release Candidates und Releases sind vorgesehen; konkrete Datenflüsse und Aufbewahrung sind offen. Welches Dependency-Track die Pipeline nutzt, ist konfigurierbar. Ist keines konfiguriert, wird der Job dafür übersprungen und lässt den Lauf nicht scheitern. Schwachstellen prüft die Pipeline nicht mit Werkzeugen einer einzelnen Programmiersprache wie `npm audit`, denn die Factory ist unabhängig von der Programmiersprache.
+
+**Nächtliche Regression.** Sie prüft `main` jede Nacht, auch ohne Änderung: alle Tests auf allen Plattformen der CI, die Browser-Tests und den Stand von Node und npm. Tests gegen ein echtes Modell gehören nicht dazu, sie kosten Kontingent. Schlägt sie fehl, entsteht ein Ticket in der Inbox ([[DR-007-inbox-als-tickets-ohne-status]]), solange keines offen ist.

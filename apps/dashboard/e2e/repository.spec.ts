@@ -42,9 +42,9 @@ test('zeigt einen Workflow als Graph mit den Schritten des gewählten Jobs', asy
   await page.goto('/');
   await area(page, 'Pipelines').click();
   const graph = page.getByRole('group', { name: 'Ablauf von CI' });
-  await expect(graph.getByRole('list', { name: 'Auslöser' }).getByRole('listitem')).toHaveCount(2);
+  await expect(graph.getByRole('list', { name: 'Auslöser' }).getByRole('listitem')).toHaveCount(3);
   // Kein Job der CI braucht einen anderen: eine Linie je Auslöser und je Job.
-  await expect(graph.locator('svg > path')).toHaveCount(2 + await graph.getByRole('button').count());
+  await expect(graph.locator('svg > path')).toHaveCount(3 + await graph.getByRole('button').count());
   await graph.getByRole('button', { name: /^dashboard/ }).click();
   await expect(page.getByRole('region', { name: 'Schritte von dashboard' }).getByText('npm run test:e2e')).toBeVisible();
   await accessible(page);
