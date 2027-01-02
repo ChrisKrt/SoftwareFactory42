@@ -118,6 +118,7 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 - [DR-007](wiki/decisions/DR-007-inbox-als-tickets-ohne-status.md) - Inbox als Tickets ohne Status (draft)
 - [DR-008](wiki/decisions/DR-008-copilot-sdk-als-einziges-agenten-sdk.md) - Copilot SDK als einziges Agenten-SDK (draft)
 - [DR-009](wiki/decisions/DR-009-systems42-methode-nicht-mitliefern.md) - systems42-Methode nicht mitliefern (draft)
+- [DR-011](wiki/decisions/DR-011-rego-regeln-mit-regorus-als-webassembly.md) - Rego-Regeln mit Regorus als WebAssembly (draft)
 
 ## Issues
 

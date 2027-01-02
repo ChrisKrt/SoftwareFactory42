@@ -25,3 +25,19 @@ updates:
     groups:
       klein:
         update-types: [minor, patch]
+  # Danach weicht regorus.wasm ab, und der Workflow regorus.yml schlägt fehl. Er legt die neuen Dateien als Artefakt ab.
+  - package-ecosystem: cargo
+    directory: /packages/policy-engine/rust
+    schedule:
+      # Täglich, auch am Wochenende. "daily" liefe nur Montag bis Freitag.
+      interval: cron
+      cronjob: '0 3 * * *'
+    groups:
+      klein:
+        update-types: [minor, patch]
+  - package-ecosystem: rust-toolchain
+    directory: /packages/policy-engine/rust
+    schedule:
+      # Täglich, auch am Wochenende. "daily" liefe nur Montag bis Freitag.
+      interval: cron
+      cronjob: '0 3 * * *'

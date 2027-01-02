@@ -65,7 +65,7 @@ function play(script: Script = {}) {
   const write = (file: string) => files.set(file, clock + 0.5);
   const run: FeatureRun = new FeatureRun({
     feature, stories: script.stories ?? [story], startedBy: 'petra', baseCommit: 'c0', planning: script.planning ?? 'mit-review', language: script.language ?? 'de',
-    pullRequestTemplate: readFileSync(new URL(`../../../${templatePath('feature', script.language ?? 'de')}`, import.meta.url), 'utf8'), instructions: 'REGELN', workspace,
+    pullRequestTemplate: readFileSync(new URL(`../../../${templatePath('feature', script.language ?? 'de')}`, import.meta.url), 'utf8'), instructions: 'REGELN', rules: [], workspace,
     runtime: {
       name: 'Test',
       unavailable: async () => undefined,

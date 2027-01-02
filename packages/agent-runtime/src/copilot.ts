@@ -6,6 +6,7 @@ import type { AgentEvent, AgentResult, AgentRuntime, AgentTask, Phase } from "./
 import { isolate, message, type Isolation } from "./isolation.ts";
 import { accountModels, enforcesSchema, fusionTier, type ModelInfo } from "./models.ts";
 import { Gate, mayChange, protectedPaths, type Action } from "./policy.ts";
+import { rulesProblem } from "./rules.ts";
 import { correction, parseData, withSchema } from "./structured.ts";
 
 export type CopilotAuth =
@@ -164,6 +165,8 @@ export class CopilotRuntime implements AgentRuntime {
   }
 
   async unavailable(phase: Phase, model?: string): Promise<string | undefined> {
+    const problem = rulesProblem();
+    if (problem !== undefined) return `Die Rechteprüfung ist nicht einsatzbereit: ${problem}`;
     const auth = this.#auth;
     if (!mayChange(phase) && auth.kind !== "github") return undefined;
     const isolation = isolate();
@@ -181,6 +184,8 @@ export class CopilotRuntime implements AgentRuntime {
   }
 
   async run(task: AgentTask): Promise<AgentResult> {
+    const invalid = rulesProblem(task.rules);
+    if (invalid !== undefined) return { status: "failed", text: "", denials: [], error: `Die Rechteprüfung ist nicht einsatzbereit: ${invalid}` };
     const gate = new Gate(task);
     const result = gate.result.bind(gate);
     if (task.signal?.aborted) return result("aborted", "");

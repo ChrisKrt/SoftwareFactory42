@@ -3,7 +3,7 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } fro
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { runSandboxed } from '@factory/agent-runtime';
-import type { Screenshots, StackedCommit, TestReport, Workspace } from '@factory/workflow';
+import type { Rule, Screenshots, StackedCommit, TestReport, Workspace } from '@factory/workflow';
 import type { FactoryConfig } from './config.ts';
 import { exec } from './exec.ts';
 import { parseJUnit } from './junit.ts';
@@ -31,6 +31,21 @@ export async function projectInstructions(root: string, commit: string): Promise
   if (/^[0-9a-f]+ blob \d+$/.test(head)) return end < 0 ? '' : answer.slice(end + 1);
   if (head === `${commit}:AGENTS.md missing`) return '';
   throw new Error(`AGENTS.md lässt sich in Commit ${commit.slice(0, 8)} nicht lesen: ${head}`);
+}
+
+/** Hier liegen die Rego-Regeln eines Repositories. Agenten können den Ordner nicht ändern. */
+export const RULES_FOLDER = 'factory/policies';
+
+/** Rego-Regeln des Projekts aus einem Commit, aus demselben Grund. */
+export async function projectRules(root: string, commit: string): Promise<Rule[]> {
+  // Jeder Eintrag lautet „<Modus> <Art> <Hash>\t<Pfad>“.
+  const entries = (await git(root, ['ls-tree', '-r', '-z', '--full-tree', commit, '--', `${RULES_FOLDER}/`])).split('\0').filter((entry) => entry.endsWith('.rego'));
+  return Promise.all(entries.map(async (entry) => {
+    const [head, name] = entry.split('\t') as [string, string];
+    const [mode, , hash] = head.split(' ') as [string, string, string];
+    if (!mode.startsWith('100')) throw new Error(`${name} muss eine Datei sein, keine Verknüpfung.`);
+    return { name, rego: await git(root, ['cat-file', 'blob', hash]) };
+  }));
 }
 
 export interface CheckoutState {

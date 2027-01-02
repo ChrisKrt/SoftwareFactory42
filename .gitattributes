@@ -1,1 +1,4 @@
 *.sh text eol=lf
+*.wasm binary
+packages/policy-engine/THIRD-PARTY.txt text eol=lf
+packages/policy-engine/rust/Cargo.lock text eol=lf

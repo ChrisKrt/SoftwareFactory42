@@ -24,4 +24,4 @@ category: organizational
 
 **Herkunft.** Christian, 2027-01-01.
 
-**Auswirkung.** Die CI prüft alle Abhängigkeiten aus `package-lock.json`. Sie liest nur die Lizenzangabe des Pakets, nicht dessen Inhalt. Mitgelieferte Programme in einem Paket prüft vor einem Release die Person. Was nicht über npm kommt, prüft die Person vor der Aufnahme und trägt es in `NOTICE` ein. Die Bedingungen von Diensten wie GitHub Copilot sind keine Softwarelizenz und gelten zusätzlich.
+**Auswirkung.** Die CI prüft alle Abhängigkeiten aus `package-lock.json` und die Rust-Bausteine von `regorus.wasm` ([[DR-011-rego-regeln-mit-regorus-als-webassembly]]). Sie liest nur die Lizenzangabe des Pakets, nicht dessen Inhalt. Mitgelieferte Programme in einem Paket prüft vor einem Release die Person. Was nicht über npm kommt, prüft die Person vor der Aufnahme und trägt es in `NOTICE` ein. Die Bedingungen von Diensten wie GitHub Copilot sind keine Softwarelizenz und gelten zusätzlich.

@@ -12,6 +12,12 @@ export type AgentEvent =
   | { type: 'tool'; id: string; name: string; input: Record<string, unknown> }
   | { type: 'tool-end'; id: string; ok: boolean };
 
+/** Regeldatei in Rego aus dem Start-Commit. */
+export interface Rule {
+  name: string;
+  rego: string;
+}
+
 export interface AgentTask {
   phase: AgentPhase;
   /** Anzeigename, z. B. „Planungsagent“ oder „Review: Dokumentation“. */
@@ -20,12 +26,16 @@ export interface AgentTask {
   prompt: string;
   /** Regeln des Projekts aus dem Start-Commit, nicht aus dem Worktree. Leer, wenn es keine gibt. */
   instructions: string;
+  /** Rego-Regeln des Projekts aus dem Start-Commit. Sie können die Rechte nur einschränken. */
+  rules: readonly Rule[];
   /** JSON-Schema, dem das Ergebnis entsprechen muss. null: Das Ergebnis ist freier Text. */
   outputSchema: Record<string, unknown> | null;
   signal: AbortSignal;
   /** Wird vor jedem Shell-Befehl gefragt. */
   confirmShell(command: string): Promise<boolean>;
   onEvent?(event: AgentEvent): void;
+  /** Erfährt, was Rechteprüfung oder Person ablehnen, mit Grund. */
+  onDenial?(denial: { target: string; reason: string }): void;
 }
 
 export interface AgentRuntime {

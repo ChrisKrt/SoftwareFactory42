@@ -13,6 +13,10 @@ License above does not apply to them.
   MIT License. Details: sys42/method/LICENSE
 - .github/skills/grill-me: Copyright (c) 2026 Matt Pocock, MIT License.
   Details: .github/skills/grill-me/LICENSE
+- packages/policy-engine/regorus.wasm: contains Regorus
+  (https://github.com/microsoft/regorus), Copyright (c) Microsoft Corporation,
+  MIT, Apache-2.0 and BSD-3-Clause, and further Rust libraries under permissive
+  licenses. Details: packages/policy-engine/THIRD-PARTY.txt
 
 The user interface uses Codicons (https://github.com/microsoft/vscode-codicons)
 by Microsoft, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).

@@ -4,7 +4,7 @@ import { afterEach, expect, test } from 'vitest';
 import type { AgentRuntime, HumanAnswer, HumanRequest, RunState } from '@factory/workflow';
 import { DEMO_CONFIG, createDemo } from '../demo/create-demo.ts';
 import { DEMO_SPEC, DemoAgent } from '../demo/demo-agent.ts';
-import { GitWorkspace, childEnvironment, git, projectInstructions, slug } from '../server/git.ts';
+import { GitWorkspace, childEnvironment, git, projectInstructions, projectRules, slug } from '../server/git.ts';
 import { Settings } from '../server/settings.ts';
 
 const open: Awaited<ReturnType<typeof createDemo>>[] = [];
@@ -282,6 +282,34 @@ test('alle Agenten eines Runs erhalten AGENTS.md vom Start-Commit', async () => 
   expect(new Set(seen.values())).toEqual(new Set(['# Regeln\n\nGenau prüfen']));
 });
 
+test('Rego-Regeln gelten vom Start-Commit, unbrauchbare verhindern den Start', async () => {
+  const good = 'package repository\n\ndeny contains "Nicht ändern." if input.action == "write"';
+  const seen: unknown[] = [];
+  const agent = new DemoAgent(0, 'Demo');
+  const created = await demo({ runtime: { name: 'meldet Ablehnungen', unavailable: async () => undefined, run: async (task) => {
+    seen.push(task.rules);
+    await writeFile(join(task.worktree, 'factory', 'policies', 'x.rego'), 'package repository\n\ndeny := set()');
+    if (task.phase === 'planung') for (let i = 0; i < 2; i++) task.onDenial?.({ target: 'a.ts', reason: 'Nicht ändern.' });
+    return agent.run(task);
+  } } });
+  const save = async (rego: string) => {
+    await mkdir(join(created.root, 'factory', 'policies'), { recursive: true });
+    await writeFile(join(created.root, 'factory', 'policies', 'x.rego'), rego);
+    await git(created.root, ['add', '--all']);
+    await git(created.root, ['commit', '-qm', 'Regeln']);
+    await git(created.root, ['push', '-q', 'origin', 'main']);
+  };
+  await save('package repository\n\ndeny contains');
+  await expect(created.factory.startFeature(1)).rejects.toThrow(/Rechteprüfung ist nicht einsatzbereit: .*factory\/policies\/x\.rego/s);
+  await save(good);
+  const done = finish(created, agree);
+  await created.factory.startFeature(1);
+  const state = await done;
+  expect(seen[0]).toEqual([{ name: 'factory/policies/x.rego', rego: good }]);
+  expect(new Set(seen.map((rules) => JSON.stringify(rules))).size).toBe(1);
+  expect(state.events.filter((event) => event.text.includes('abgelehnt – a.ts: Nicht ändern.'))).toHaveLength(1);
+});
+
 test('liest die Regeln auch über einen Symlink und meldet einen kaputten', async () => {
   const { root } = await demo();
   const commit = async (entry: string, content: string, mode = '100644') => {
@@ -294,6 +322,7 @@ test('liest die Regeln auch über einen Symlink und meldet einen kaputten', asyn
   expect(await projectInstructions(root, await commit('AGENTS.md', 'CLAUDE.md', '120000')).catch((error: Error) => error.message)).toContain('nicht lesen');
   expect(await projectInstructions(root, await commit('CLAUDE.md', '# Größe\n'))).toBe('# Größe');
   expect(await projectInstructions(root, await commit('AGENTS.md', ''))).toBe('');
+  await expect(projectRules(root, await commit('factory/policies/x.rego', '../../README.md', '120000'))).rejects.toThrow('keine Verknüpfung');
 });
 
 test('ordnet Dateien den Commits zu, auch gelöschte und durch Ordner ersetzte', async () => {
