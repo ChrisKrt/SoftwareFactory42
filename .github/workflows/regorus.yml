@@ -34,7 +34,7 @@ jobs:
           RUSTFLAGS: -Clink-arg=--max-memory=67108864 --remap-path-prefix=/home/runner/.cargo=/cargo --remap-path-prefix=${{ github.workspace }}=/factory
       - run: node scripts/check-licenses.ts packages/policy-engine/rust/target/metadata.json
       - run: node scripts/crate-licenses.ts packages/policy-engine/rust/target/metadata.json > packages/policy-engine/THIRD-PARTY.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: regorus
           path: |
