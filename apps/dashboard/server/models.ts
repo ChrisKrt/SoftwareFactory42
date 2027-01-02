@@ -7,7 +7,7 @@ import { RuleError } from './rule-error.ts';
 import { SdkAgentRuntime } from './runtime.ts';
 import type { ModelUse, Settings } from './settings.ts';
 
-/** Anbindung aus factory.config.json, zum Beispiel das Copilot-Abo. */
+/** Anbindung aus factory/factory.config.json, zum Beispiel das Copilot-Abo. */
 export interface ModelSource {
   name: string;
   /** Ein Text ist der Grund, warum sie fehlt. */

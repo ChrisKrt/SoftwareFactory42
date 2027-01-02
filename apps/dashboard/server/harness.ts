@@ -1,5 +1,6 @@
 import { samplePrompts } from '@factory/workflow';
 import type { AgentPhase } from '@factory/workflow';
+import { CONFIG_FILE } from './config.ts';
 import { RULES_FOLDER, git } from './git.ts';
 import { agentAccess } from './runtime.ts';
 
@@ -40,10 +41,10 @@ const PATTERNS: [HarnessKind, RegExp][] = [
   ['prompt', /^\.github\/prompts\/.+\.prompt\.md$|^\.claude\/commands\/.+\.md$/],
   ['hook', /^\.github\/hooks\/.+|^\.claude\/hooks\/.+/],
   ['mcp', /^(\.github\/|\.vscode\/)?\.?mcp\.json$/],
-  ['settings', /^factory\/policies\/.+\.rego$|^factory\.config\.json$|^\.claude\/settings\.json$|^\.github\/copilot\/.+|^\.github\/workflows\/copilot-setup-steps\.ya?ml$/],
+  ['settings', /^factory\/policies\/.+\.rego$|^factory\/factory\.config\.json$|^\.claude\/settings\.json$|^\.github\/copilot\/.+|^\.github\/workflows\/copilot-setup-steps\.ya?ml$/],
 ];
 /** AGENTS.md liest projectInstructions() aus dem Start-Commit, die Konfiguration liest das Dashboard, die Rego-Regeln liest projectRules(). Alles andere lädt heute niemand. */
-const USED = new Set(['AGENTS.md', 'factory.config.json']);
+const USED = new Set(['AGENTS.md', CONFIG_FILE]);
 
 /**
  * Liest den letzten Commit statt des Arbeitsordners: Aus ihm entstehen die Worktrees der Agenten.

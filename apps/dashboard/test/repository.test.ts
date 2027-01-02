@@ -32,6 +32,8 @@ beforeAll(async () => {
   await write('.github/skills/pruefen/SKILL.md', '---\nname: pruefen\ndescription: "Prüft Code"\n---\n\nInhalt\n');
   await write('.github/skills/pruefen/scripts/run.sh', 'echo ok\n');
   await write('.github/hooks/start.json', '{}\n');
+  await write('factory/factory.config.json', '{}\n');
+  await write('factory.config.json', '{}\n');
   await write('src/geheim.ts', 'export {};\n');
   await commit('chore: Anfang');
   await git(root, ['push', '--quiet', 'origin', 'main']);
@@ -55,6 +57,7 @@ test('zeigt den eingecheckten Harness und was die Factory davon lädt', async ()
     ['.github/skills/pruefen/SKILL.md', 'skill', false],
     ['AGENTS.md', 'instructions', true],
     ['docs/AGENTS.md', 'instructions', false],
+    ['factory/factory.config.json', 'settings', true],
   ]);
   expect(body.files[1]).toMatchObject({ name: 'pruefen', description: 'Prüft Code', attachments: ['.github/skills/pruefen/scripts/run.sh'] });
   expect(body.agents.filter((agent) => agent.writes).map((agent) => agent.id)).toEqual(['tests', 'implementierung']);

@@ -38,9 +38,15 @@ const configSchema = z.object({
 
 export type FactoryConfig = z.infer<typeof configSchema>;
 
+/** Der Ordner ist für Agenten gesperrt (packages/agent-runtime/src/policy.ts). */
+export const CONFIG_FILE = 'factory/factory.config.json';
+
 export async function loadConfig(root: string): Promise<FactoryConfig> {
-  const file = join(root, 'factory.config.json');
-  const parsed = configSchema.safeParse(JSON.parse(await readFile(file, 'utf8')));
+  const file = join(root, CONFIG_FILE);
+  const text = await readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    throw error.code === 'ENOENT' ? new Error(`Die Konfiguration ${CONFIG_FILE} fehlt in ${root}.`) : error;
+  });
+  const parsed = configSchema.safeParse(JSON.parse(text));
   if (!parsed.success) throw new Error(`${file}: ${z.prettifyError(parsed.error)}`);
   return parsed.data;
 }

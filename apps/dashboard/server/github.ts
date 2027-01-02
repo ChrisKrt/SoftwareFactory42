@@ -4,6 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { ISSUE_TYPES, STATUSES, TASK_TYPE } from '@factory/workflow';
 import type { IssueType, PullRequestPort, Status, Ticket } from '@factory/workflow';
 import type { Backlog, Check, PullRequestStatus } from './backlog.ts';
+import { CONFIG_FILE } from './config.ts';
 import type { FactoryConfig } from './config.ts';
 import type { PushCredentials } from './git.ts';
 import { GitHubApi, checkState, gh } from './github-api.ts';
@@ -74,13 +75,13 @@ export class GitHubBacklog implements Backlog {
 
   async notices(): Promise<string[]> {
     return this.#config.project.number === null
-      ? ['In factory.config.json fehlt die Nummer des GitHub Projects. Ohne sie gibt es weder Status noch Sprint.']
+      ? [`In ${CONFIG_FILE} fehlt die Nummer des GitHub Projects. Ohne sie gibt es weder Status noch Sprint.`]
       : [];
   }
 
   get #project(): string {
     const { owner, ownerType, number } = this.#config.project;
-    if (number === null) throw new Error('In factory.config.json fehlt die Nummer des GitHub Projects.');
+    if (number === null) throw new Error(`In ${CONFIG_FILE} fehlt die Nummer des GitHub Projects.`);
     return `${ownerType === 'user' ? 'users' : 'orgs'}/${owner}/projectsV2/${number}`;
   }
 

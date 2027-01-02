@@ -11,7 +11,7 @@ export type ModelUse = (typeof MODEL_USES)[number];
 const model = z.string().nullable().default(null);
 const schema = z.object({
   language: z.enum(LANGUAGES).default('de'),
-  /** null: Voreinstellung aus factory.config.json. */
+  /** null: Voreinstellung aus factory/factory.config.json. */
   models: z.object({ chat: model, lauf: model }).default({ chat: null, lauf: null }),
 });
 type Values = z.infer<typeof schema>;

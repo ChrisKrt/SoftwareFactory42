@@ -30,6 +30,8 @@ protected_paths := [
 	".github/agents",
 	".github/skills",
 	"factory",
+	# Früherer Ort der Konfiguration (DR-010).
+	"factory.config.json",
 ]
 
 # Gibt es einen Grund zur Ablehnung, hilft keine Erlaubnis.
