@@ -92,9 +92,9 @@ test('behält Anbieter und Wahl über einen Neustart', async () => {
 });
 
 test('eine Antwort nennt das gewählte und das tatsächliche Modell', async () => {
-  const runtime: AgentRuntime = { name: 'SDK mit Copilot Fusion', unavailable: async () => undefined, run: async (task: AgentTask) => { task.onEvent?.({ type: 'model', model: 'gpt-x' }); return 'Hallo'; } };
+  const runtime: AgentRuntime = { name: 'SDK mit Copilot Fusion', unavailable: async () => undefined, run: async (task: AgentTask) => { task.onEvent?.({ type: 'model', model: 'gpt-x' }); return { reply: 'Hallo', questions: [], changes: [], sortings: [], drafts: [] }; } };
   const created = await createDemo({ delay: 0, runtime });
-  const { id } = await created.conversations.startDiscussion({ text: 'Hi', context: [] });
+  const { id } = await created.conversations.start({ kind: 'sonst' }, { text: 'Hi', context: [] });
   await expect.poll(() => created.conversations.list().find((entry) => entry.id === id)!.messages.at(-1)).toMatchObject({ from: 'ki', author: 'SDK mit Copilot Fusion', model: 'gpt-x' });
   created.factory.close();
   await created.conversations.close();

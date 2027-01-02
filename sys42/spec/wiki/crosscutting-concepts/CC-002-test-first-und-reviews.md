@@ -32,6 +32,8 @@ superseded-by:
 
 Die Linsen sind Verhalten und Schnittstellen, betroffene Aufrufer, Design und Komplexität, Wiederverwendung, externe Annahmen, Daten und Zustand, Security und Vertrauensgrenzen, Betrieb und Fehlerfälle, Tests, Anforderungen und Scope, Dokumentation sowie Projektregeln und Accessibility. UI/UX, Performance, fachliche Korrektheit und Patterns werden passenden Linsen zugeordnet. Jede Linse nennt Geprüftes, belegte und offene Findings sowie nicht geprüfte Bereiche.
 
+Jede Linse prüft ein **Experte**. Er bringt das Fachwissen mit, der Review-Skill beschreibt die Aufgabe, die Linse den Schwerpunkt. Es gibt Experten für Security, Test, Fachlichkeit (Verhalten, Anforderungen), Architektur (Design, Wiederverwendung, Aufrufer, Annahmen, Daten), Betrieb, UX (Projektregeln, Accessibility) und Spezifikation (Dokumentation). Ein Experte mit mehreren Linsen prüft jede einzeln.
+
 **Formale Invarianten.** Story-Lifecycle und Rollenrechte, Run-Invalidierung, Test-first und PR-/Merge-Gates werden formal modelliert. Bei betroffenen Änderungen ist die formale Prüfung ein Pflicht-Check; PDD Kit ist bevorzugt, aber nicht zwingend.
 
 **Integration.** Der finale PR entsteht erst nach den Agenten-Reviews; mindestens eine menschliche Freigabe und erforderliche grüne Checks sind Pflicht. [[CON-002-geschutzte-integration]].

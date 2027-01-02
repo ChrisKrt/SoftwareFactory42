@@ -31,6 +31,15 @@ test("lehnt Unbekanntes und Befehle ohne Sandbox ab", async () => {
   assert.equal(await open.check({ kind: "shell", command: "ls" }), undefined);
 });
 
+test("gibt nur bekannte Abfragen frei, und nur im Chat", async () => {
+  const chat = new Gate({ phase: "discussion", worktree, prompt: "", model: "" });
+  for (const name of ["github_search", "github_ticket", "github_pull_request"]) {
+    assert.equal(await chat.check({ kind: "lookup", name }), undefined);
+    assert.match((await gate().check({ kind: "lookup", name }))!, /gibt es keine Abfragen/);
+  }
+  for (const name of ["github_update", "GITHUB_TICKET", "", "*"]) assert.match((await chat.check({ kind: "lookup", name }))!, /nicht freigegeben/);
+});
+
 test("eine fehlgeschlagene Rückfrage gilt als Ablehnung", async () => {
   const broken = new Gate({ phase: "implementation", worktree, prompt: "", model: "", approveShell: async () => { throw new Error("weg"); } });
   assert.match((await broken.check({ kind: "shell", command: "ls" }))!, /weg/);

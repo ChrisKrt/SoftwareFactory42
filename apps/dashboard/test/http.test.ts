@@ -72,8 +72,10 @@ test('führt Gespräche über die API und prüft Eingaben', async () => {
   expect((await post('/api/agui', run('x', context({ kind: 'seite', id: '../x', lines: null })))).statusCode).toBe(400);
   expect((await post('/api/agui', run('x', { context: [{ description: 'x', value: '{' }] }))).statusCode).toBe(400);
   expect((await post('/api/agui', run('x', { threadId: '../x' }))).statusCode).toBe(400);
-  expect((await post('/api/agui', run(' ', { forwardedProps: { refine: 4 } }))).statusCode).toBe(400);
-  expect((await post('/api/agui', run('x', { forwardedProps: { refine: 6 } }))).json().error).toBe('#6 ist geschlossen.');
+  expect((await post('/api/agui', run(' '))).statusCode).toBe(400);
+  expect((await post('/api/agui', run('x', { forwardedProps: { view: { kind: 'seite', id: '../x' } } }))).statusCode).toBe(400);
+  expect((await post('/api/agui', run('x', { forwardedProps: { agent: 'admin' } }))).statusCode).toBe(400);
+  expect((await post('/api/agui', run('x', { forwardedProps: { view: { kind: 'ticket', number: 99 } } }))).json().error).toBe('Ticket #99 gibt es nicht.');
   const input = run('Frage', context({ kind: 'seite', id: 'FR-001', lines: null }));
   const answered = await post('/api/agui', input);
   expect(answered.headers['content-type']).toContain('text/event-stream');
@@ -81,8 +83,7 @@ test('führt Gespräche über die API und prüft Eingaben', async () => {
   expect((await app.inject({ url: `/api/agui/${input.threadId}`, headers })).statusCode).toBe(204);
   expect((await post('/api/agui', { ...input, runId: randomUUID() })).statusCode).toBe(200);
   expect(conversations.list()[0]!.messages).toHaveLength(4);
-  expect((await post(`/api/conversations/${input.threadId}/end`)).statusCode).toBe(200);
-  expect((await post('/api/agui', input)).statusCode).toBe(409);
+  expect((await post(`/api/conversations/${input.threadId}/end`)).statusCode).toBe(400);
   expect((await post(`/api/conversations/${input.threadId}/loeschen`)).statusCode).toBe(400);
 });
 
@@ -109,4 +110,21 @@ test('prüft Review und Merge über die API', async () => {
   expect(pullStore.merged).toEqual([]);
   expect((await post(`${own}/merge`, { head, exception: true })).statusCode).toBe(200);
   expect((await app.inject({ url: '/api/pull-requests', headers })).json().find((pull: { number: number }) => pull.number === own).state).toBe('gemergt');
+});
+
+test('übernimmt Vorschläge nur über eine Anfrage des Dashboards und nur einmal', async () => {
+  const threadId = randomUUID();
+  await app.inject({ method: 'POST', url: '/api/agui', headers, payload: { ...run('Mach daraus ein Ticket', { forwardedProps: { view: { kind: 'inbox' } } }), threadId } });
+  const [proposal] = conversations.list().find((entry) => entry.id === threadId)!.messages[1]!.proposals;
+  const settle = (payload: object, custom: Record<string, string> = headers) => app.inject({ method: 'POST', url: `/api/conversations/${threadId}/proposals`, headers: custom, payload });
+  const before = backlog.tickets.size;
+  const input = { ids: [proposal!.id], action: 'übernehmen' };
+  expect((await settle(input, { host: 'localhost:4242' })).statusCode).toBe(403);
+  expect((await settle({ ...input, action: 'mergen' })).statusCode).toBe(400);
+  expect((await settle({ ...input, edited: { title: 'a\nb', body: 'x' } })).statusCode).toBe(400);
+  expect((await settle({ ...input, ids: [randomUUID()] })).statusCode).toBe(409);
+  expect(backlog.tickets.size).toBe(before);
+  expect((await settle({ ...input, edited: { title: 'Meine Fassung', body: 'Mein Text' } })).json()).toEqual({ settled: 1, failed: 0 });
+  expect((await settle(input)).statusCode).toBe(409);
+  expect([...backlog.tickets.values()].filter((ticket) => ticket.title === 'Meine Fassung')).toMatchObject([{ type: null, status: null, body: expect.stringContaining('Mein Text') }]);
 });

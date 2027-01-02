@@ -5,8 +5,13 @@ import { addModelRoutes } from '../server/model-routes.ts';
 import { addRepositoryRoutes } from '../server/repository-routes.ts';
 import { createDemo } from './create-demo.ts';
 
-const { factory, conversations, models, pulls, pullStore, specification, folder } = await createDemo({ delay: Number(process.env.DEMO_DELAY ?? 1200), sandboxed: process.env.DEMO_SANDBOXED === '1' });
+const { factory, conversations, models, pulls, pullStore, specification, backlog, folder } = await createDemo({ delay: Number(process.env.DEMO_DELAY ?? 1200), sandboxed: process.env.DEMO_SANDBOXED === '1' });
 await pullStore.seed();
+for (const [title, body] of [
+  ['Stories nach Stichwort suchen', 'Bei vielen Stories finde ich nichts wieder.'],
+  ['Suche friert bei Klammern ein', 'Nach der Eingabe von (((( reagiert die Seite nicht mehr.'],
+  ['Node auf die nächste LTS-Version heben', 'Die aktuelle läuft im Frühjahr aus.'],
+] as const) backlog.add({ type: null, status: null, title, body });
 const app = await createServer(factory, specification, join(import.meta.dirname, '../web/dist'), conversations, pulls);
 // Wie die Spezifikation: Gezeigt wird das echte Repository der Factory.
 addRepositoryRoutes(app, join(import.meta.dirname, '../../..'));

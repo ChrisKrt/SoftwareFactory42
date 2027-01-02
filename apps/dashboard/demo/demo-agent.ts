@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
+import { keepSecurity, withSecurity } from '@factory/workflow';
 import type { AgentRuntime, AgentTask } from '@factory/workflow';
 import { storyBody } from './story-body.ts';
 
@@ -131,6 +132,25 @@ flowchart LR
 > [!tip] Empfehlung
 > Durchsuche nur offene Tickets. Erledigte findest du in GitHub.`;
 
+const EMPTY = { questions: [], changes: [], sortings: [], drafts: [] };
+
+const SECURITY = {
+  abuse1: 'Als Angreifer möchte ich Skripte im Namen einer Suche speichern, damit sie bei anderen ausgeführt werden.',
+  abuse2: 'Als Angreifer möchte ich unbegrenzt viele Suchen speichern, damit das Dashboard nicht mehr startet.',
+  actors: 'angemeldete Person, Personen mit Schreibrecht im Repository',
+  assets: 'gespeicherte Suchen, Verfügbarkeit der Oberfläche',
+  boundaries: 'Namen und Suchtexte sind nicht vertrauenswürdig',
+  threats: 'Skripte im Namen: Namen nur als Text ausgeben. Zu viele Suchen: Anzahl und Länge begrenzen. Fremde Suchen lesen: je Person trennen.',
+};
+
+/** Einordnung nach Stichworten im Titel. */
+function sort(title: string) {
+  if (/suchen|durchsuchen/i.test(title)) return { category: 'Duplikat', duplicateOf: 2, reason: 'Dieselbe Suche beschreibt schon #2.' };
+  if (/friert|stürzt|fehler/i.test(title)) return { category: 'Bug', violates: '#2', reason: 'Die Suche liefert nicht, was #2 verlangt.' };
+  if (title.endsWith('?')) return { category: 'Offene Frage', reason: 'Die Spezifikation legt das nicht fest.' };
+  return { category: 'Chore', reason: 'Technische Arbeit ohne neues Verhalten.' };
+}
+
 /**
  * Drehbuch statt KI. Dateien, Commits und Testläufe sind echt, nur die Antworten stehen fest.
  * Der Ablauf zeigt je einen Umlauf im Planreview und in der Review-Schleife.
@@ -166,8 +186,40 @@ export class DemoAgent implements AgentRuntime {
   async run(task: AgentTask): Promise<unknown> {
     const result = await this.#act(task);
     if (task.phase === 'refinement') await this.#speak(task, ['sys42/spec/wiki/functional-requirements/FR-001-backlog-verwalten.md'], JSON.stringify(result));
-    if (task.phase === 'diskussion' && typeof result === 'string') await this.#speak(task, ['sys42/spec/index.md', 'sys42/spec/wiki/functional-requirements/FR-001-backlog-verwalten.md', 'sys42/spec/wiki/crosscutting-concepts/CC-001-ticketlebenszyklus.md'], result);
+    if (task.phase === 'diskussion') await this.#speak(task, ['sys42/spec/index.md', 'sys42/spec/wiki/functional-requirements/FR-001-backlog-verwalten.md', 'sys42/spec/wiki/crosscutting-concepts/CC-001-ticketlebenszyklus.md'], JSON.stringify(result));
     return result;
+  }
+
+  #refine(task: AgentTask) {
+    if (task.role === 'Security-Experte') {
+      const [, number, title, body] = /<ticket>\n#(\d+) \([^\n]*?\) (.*)\n\n([\s\S]*?)<\/ticket>/.exec(task.prompt) ?? [];
+      return { ...EMPTY, reply: 'Im Threat Model fehlte, wer gespeicherte Suchen lesen darf. Das habe ich ergänzt.', changes: [{ number: Number(number), type: 'User Story', title, body: withSecurity(body!, SECURITY), reason: 'Zugriff auf fremde Suchen ergänzt.', security: true }] };
+    }
+    if (!task.prompt.includes('Frage der KI: ')) {
+      return { ...EMPTY, reply: 'Die Story nennt den Wunsch, aber noch keine prüfbaren Kriterien. Eine fachliche Frage ist offen.', questions: [{ question: 'Wie soll eine gespeicherte Suche heißen?', recommendation: 'Die Person vergibt einen eigenen Namen.' }] };
+    }
+    const story = (text: string, criteria: string) => keepSecurity(storyBody(text, criteria), '');
+    return {
+      ...EMPTY,
+      reply: 'Ich habe #4 vollständig ausformuliert. Das Löschen ist eine eigene Interaktion und steht deshalb in einer neuen Story. Prüfe beide Vorschläge.',
+      changes: [
+        { number: 4, type: 'User Story', title: '[Story] Suche speichern', body: story('Als entwickelnde Person möchte ich eine Suche unter einem Namen speichern, damit ich sie nicht neu eingeben muss.', 'Scenario: Suche wird gespeichert\n  Given eine Suche nach "run"\n  When ich sie als "Läufe" speichere\n  Then steht "Läufe" in meinen Suchen'), reason: 'Kriterien ergänzt.', security: false },
+        { number: null, type: 'User Story', title: '[Story] Gespeicherte Suche löschen', body: story('Als entwickelnde Person möchte ich eine gespeicherte Suche löschen, damit die Liste übersichtlich bleibt.', 'Scenario: Suche wird gelöscht\n  Given die gespeicherte Suche "Läufe"\n  When ich sie lösche\n  Then steht "Läufe" nicht mehr in meinen Suchen'), reason: 'Löschen ist eine eigene UI-Interaktion.', security: false },
+      ],
+    };
+  }
+
+  #chat(task: AgentTask) {
+    const last = task.prompt.slice(task.prompt.lastIndexOf('Person: '));
+    if (/sortiere|ordne/i.test(last)) {
+      const sortings = [...task.prompt.matchAll(/<inbox>\n#(\d+) \([^\n]*?\) (.*)/g)].map(([, number, title]) => ({ number: Number(number), duplicateOf: null, parent: null, violates: null, ...sort(title!) }));
+      return { ...EMPTY, reply: `Ich habe ${sortings.length} ${sortings.length === 1 ? 'Ticket' : 'Tickets'} eingeordnet. Entscheiden kannst nur du.`, sortings };
+    }
+    if (/\bein(en)? ticket/i.test(last)) {
+      return { ...EMPTY, reply: 'So würde ich es festhalten. Passe den Entwurf an, wenn etwas fehlt.', drafts: [{ title: 'Suche im Backlog', body: '## Entscheidungen\n\n- Die Suche berücksichtigt nur offene Tickets.\n\n## Betroffene Seiten\n\n- FR-001' }] };
+    }
+    if (last.includes('Meine Entscheidung')) return { ...EMPTY, reply: 'Verstanden, das halte ich so fest. Betroffen ist [[FR-001]]: Dort fehlt ein Satz zum Umfang der Suche. Soll ich daraus ein Ticket entwerfen?' };
+    return { ...EMPTY, reply: `${DISCUSSION}\n\n\`\`\`a2ui\n${JSON.stringify(CHOICE)}\n\`\`\`` };
   }
 
   async #act(task: AgentTask): Promise<unknown> {
@@ -232,25 +284,9 @@ export class DemoAgent implements AgentRuntime {
         };
       }
       case 'refinement':
-        return task.prompt.includes('Frage der KI: ')
-          ? {
-              reply: 'Ich habe #4 vollständig ausformuliert. Das Löschen ist eine eigene Interaktion und steht deshalb in einer neuen Story. Prüfe beide und setze sie dann auf „Ready“.',
-              questions: [],
-              changes: [
-                { number: 4, type: 'User Story', title: '[Story] Suche speichern', body: storyBody('Als entwickelnde Person möchte ich eine Suche unter einem Namen speichern, damit ich sie nicht neu eingeben muss.', 'Scenario: Suche wird gespeichert\n  Given eine Suche nach "run"\n  When ich sie als "Läufe" speichere\n  Then steht "Läufe" in meinen Suchen'), reason: 'Kriterien, Abuse Stories und Threat Model ergänzt.' },
-                { number: null, type: 'User Story', title: '[Story] Gespeicherte Suche löschen', body: storyBody('Als entwickelnde Person möchte ich eine gespeicherte Suche löschen, damit die Liste übersichtlich bleibt.', 'Scenario: Suche wird gelöscht\n  Given die gespeicherte Suche "Läufe"\n  When ich sie lösche\n  Then steht "Läufe" nicht mehr in meinen Suchen'), reason: 'Löschen ist eine eigene UI-Interaktion.' },
-              ],
-            }
-          : {
-              reply: 'Die Story nennt den Wunsch, aber noch keine prüfbaren Kriterien. Eine fachliche Frage ist offen.',
-              questions: [{ question: 'Wie soll eine gespeicherte Suche heißen?', recommendation: 'Die Person vergibt einen eigenen Namen.' }],
-              changes: [],
-            };
+        return 'abuse1' in (task.outputSchema?.properties as object) ? SECURITY : this.#refine(task);
       case 'diskussion':
-        if (task.prompt.startsWith('Fasse das Ergebnis')) return { title: 'Suche im Backlog', markdown: '## Entscheidungen\n\n- Die Suche berücksichtigt nur offene Tickets.\n\n## Betroffene Seiten\n\n- FR-001' };
-        return task.prompt.includes('Person: Meine Entscheidung')
-          ? 'Verstanden, das halte ich so fest. Betroffen ist [[FR-001]]: Dort fehlt ein Satz zum Umfang der Suche. Soll ich die Entscheidung als Notiz entwerfen? Nutze dafür `/notiz`.'
-          : `${DISCUSSION}\n\n\`\`\`a2ui\n${JSON.stringify(CHOICE)}\n\`\`\``;
+        return this.#chat(task);
       case 'review': {
         const result = { checked: 'Diff, Tests und verknüpfte Stories gelesen.', notChecked: '', findings: [] as unknown[] };
         if (task.role.includes('Security') && task.prompt.includes('new RegExp(')) {

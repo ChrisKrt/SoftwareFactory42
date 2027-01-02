@@ -1,20 +1,11 @@
-import type { IssueType, TicketRef } from './model.ts';
+import type { AgentId, View } from './agents.ts';
 import type { DiffLines } from './patch.ts';
+import type { Content, Proposal } from './proposals.ts';
 
 export interface Question {
   question: string;
   /** Antwort, die die KI empfiehlt. */
   recommendation: string;
-}
-
-export interface TicketChange {
-  number: number;
-  url: string;
-  type: IssueType;
-  kind: 'erstellt' | 'geändert';
-  before: { title: string; body: string } | null;
-  after: { title: string; body: string };
-  reason: string;
 }
 
 /** Was die KI wollte oder behauptete und das Dashboard nicht übernommen hat. */
@@ -28,7 +19,8 @@ export type ContextRef =
   | { kind: 'seite'; id: string; title: string; lines: { from: number; to: number } | null }
   /** `head` ist der Commit, den die Person gerade sieht. Ohne ihn gilt der neueste Stand. */
   | { kind: 'pull-request'; number: number; title: string; lines: DiffLines | null; head?: string }
-  | { kind: 'ticket'; number: number; title: string };
+  /** Auf Wunsch mit einer Markierung: dem Abschnitt, in dem sie beginnt, und ihrem Wortlaut. */
+  | { kind: 'ticket'; number: number; title: string; marked?: { section: string | null; text: string } | null };
 
 /** Werkzeugaufruf der KI. */
 export interface AgentStep {
@@ -45,10 +37,12 @@ export interface Answer {
   questions: Question[];
   /** IDs von Seiten der Spezifikation. */
   sources: string[];
-  changes: TicketChange[];
+  proposals: Proposal[];
   rejected: Rejection[];
   surfaces: Surface[];
   steps: AgentStep[];
+  /** Was der Agent nicht berücksichtigen konnte. */
+  notices: string[];
   /** Modell, das geantwortet hat. Bei einer automatischen Auswahl ein anderes als das gewählte. */
   model?: string | null;
 }
@@ -57,33 +51,24 @@ export interface ConversationMessage extends Answer {
   at: string;
   from: 'person' | 'ki';
   author: string;
+  /** Agent, der geantwortet hat oder antworten soll. In Gesprächen aus älteren Fassungen fehlt er. */
+  agent: AgentId | null;
   /** Nur bei Nachrichten der Person. */
   context: ContextRef[];
 }
 
-export type ConversationTopic =
-  | { kind: 'refinement'; ticket: number; title: string }
-  | { kind: 'diskussion'; title: string };
-
-export interface Note {
-  title: string;
-  markdown: string;
-}
-
 export interface ConversationState {
   id: string;
-  topic: ConversationTopic;
+  /** Ansicht, zu der das Gespräch gehört. */
+  view: View;
+  title: string;
   startedBy: string;
   startedAt: string;
   /** Stand des Repositories, den die KI liest. */
   commit: string;
-  status: 'antwortet' | 'bereit' | 'beendet';
+  status: 'antwortet' | 'bereit';
   messages: ConversationMessage[];
   error: string | null;
-  /** Entwurf oder abgelegte Fassung des Ergebnisses. */
-  note: Note | null;
-  /** Ticket in der Inbox, das aus der Notiz entstanden ist. */
-  ticket: TicketRef | null;
 }
 
 /** Regelverstoß im Gespräch. Die Meldung geht an die Person. */
@@ -91,7 +76,8 @@ export class ConversationError extends Error {}
 
 export interface ConversationOptions {
   id: string;
-  topic: ConversationTopic;
+  view: View;
+  title: string;
   startedBy: string;
   commit: string;
   /** Name der KI, die als Nächstes antwortet. */
@@ -110,22 +96,17 @@ export class Conversation {
 
   constructor(options: ConversationOptions) {
     this.#options = options;
-    const { id, topic, startedBy, commit, restored } = options;
+    const { id, view, title, startedBy, commit, restored } = options;
     if (restored) {
-      // Älteren Ständen fehlt `ticket`.
-      this.#state = { ...structuredClone(restored), ticket: restored.ticket ?? null };
+      this.#state = structuredClone(restored);
       if (restored.status === 'antwortet') Object.assign(this.#state, { status: 'bereit', error: 'Das Dashboard wurde beendet, während die KI gearbeitet hat.' });
       return;
     }
-    this.#state = { id, topic, startedBy, commit, startedAt: new Date().toISOString(), status: 'bereit', messages: [], error: null, note: null, ticket: null };
+    this.#state = { id, view, title, startedBy, commit, startedAt: new Date().toISOString(), status: 'bereit', messages: [], error: null };
   }
 
   get state(): ConversationState {
     return structuredClone(this.#state);
-  }
-
-  get active(): boolean {
-    return this.#state.status !== 'beendet';
   }
 
   /** Die KI liest ab der nächsten Antwort einen neueren Stand. */
@@ -133,9 +114,9 @@ export class Conversation {
     this.#state.commit = commit;
   }
 
-  say(text: string, author: string, context: ContextRef[] = []): Promise<void> {
+  say(text: string, author: string, agent: AgentId, context: ContextRef[] = []): Promise<void> {
     this.#idle();
-    this.#state.messages.push({ at: new Date().toISOString(), from: 'person', author, text, context, questions: [], sources: [], changes: [], rejected: [], surfaces: [], steps: [] });
+    this.#state.messages.push({ at: new Date().toISOString(), from: 'person', author, agent, text, context, questions: [], sources: [], proposals: [], rejected: [], surfaces: [], steps: [], notices: [] });
     return this.#answer();
   }
 
@@ -147,16 +128,16 @@ export class Conversation {
   }
 
   #answer(): Promise<void> {
-    return this.work(async (signal) => {
+    return this.#work(async (signal) => {
       const author = this.#options.agent();
+      const { agent } = this.#state.messages.at(-1)!;
       const answer = await this.#options.respond(this.#state.messages, signal);
-      // Auch nach einem Abbruch zeigen: Änderungen an Tickets können schon geschrieben sein.
-      this.#state.messages.push({ at: new Date().toISOString(), from: 'ki', author, context: [], ...answer });
+      this.#state.messages.push({ at: new Date().toISOString(), from: 'ki', author, agent, context: [], ...answer });
     });
   }
 
-  /** Führt eine Arbeit der KI aus. Fehler landen im Gespräch, nicht beim Aufrufer. */
-  async work(action: (signal: AbortSignal) => Promise<void>): Promise<void> {
+  /** Fehler landen im Gespräch, nicht beim Aufrufer. */
+  async #work(action: (signal: AbortSignal) => Promise<void>): Promise<void> {
     this.#idle();
     const abort = new AbortController();
     this.#abort = abort;
@@ -166,36 +147,38 @@ export class Conversation {
     try {
       await action(abort.signal);
     } catch (error) {
-      if (this.active) this.#state.error = abort.signal.aborted ? 'Die Antwort wurde abgebrochen.' : error instanceof Error ? error.message : String(error);
+      this.#state.error = abort.signal.aborted ? 'Die Antwort wurde abgebrochen.' : error instanceof Error ? error.message : String(error);
     }
     this.#abort = null;
-    if (this.active) this.#state.status = 'bereit';
+    this.#state.status = 'bereit';
     this.#changed();
   }
 
-  setNote(note: Note): void {
-    this.#state.note = note;
+  /** Hält fest, was aus einem Vorschlag wurde. */
+  settle(proposal: string, change: Partial<Pick<Proposal, 'state' | 'problem' | 'result'>>): void {
+    Object.assign(this.#proposal(proposal), change);
     this.#changed();
   }
 
-  setTicket(ticket: TicketRef): void {
-    this.#state.ticket = ticket;
+  /** Die Fassung der Person eines Ticketentwurfs. */
+  edit(proposal: string, content: Content): void {
+    const found = this.#proposal(proposal);
+    if (found.kind !== 'entwurf') throw new ConversationError('Nur ein Ticketentwurf lässt sich hier ändern.');
+    found.after = content;
     this.#changed();
+  }
+
+  #proposal(id: string): Proposal {
+    const found = this.#state.messages.flatMap((entry) => entry.proposals).find((entry) => entry.id === id);
+    if (!found) throw new ConversationError('Diesen Vorschlag gibt es nicht.');
+    return found;
   }
 
   stop(): void {
     this.#abort?.abort();
   }
 
-  end(): void {
-    if (!this.active) return;
-    this.#state.status = 'beendet';
-    this.stop();
-    this.#changed();
-  }
-
   #idle(): void {
-    if (this.#state.status === 'beendet') throw new ConversationError('Das Gespräch ist beendet.');
     if (this.#state.status === 'antwortet') throw new ConversationError('Die KI antwortet noch.');
   }
 

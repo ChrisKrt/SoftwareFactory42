@@ -43,30 +43,42 @@ Markdown zeigt Mermaid-Diagramme, Hinweisboxen, Tabellen, eingefärbten Code und
 
 ## Inbox
 
-Die Inbox zeigt offene Tickets ohne Status: Fragen, Ideen und Meldungen, über die noch niemand entschieden hat ([DR-007](../../sys42/spec/wiki/decisions/DR-007-inbox-als-tickets-ohne-status.md)). Im Ticket wählst du einen Typ und übernimmst es ins Backlog, oder du lehnst es ab. Die Begründung ist Pflicht und steht danach als Kommentar in GitHub.
+Die Inbox zeigt offene Tickets ohne Status: Fragen, Ideen und Meldungen, über die noch niemand entschieden hat ([DR-007](../../sys42/spec/wiki/decisions/DR-007-inbox-als-tickets-ohne-status.md)). Im Ticket wählst du einen Typ und übernimmst es ins Backlog, oder du lehnst es ab. Die Begründung ist Pflicht und steht danach als Kommentar in GitHub. „Inbox vorsortieren“ gruppiert die Tickets nach den Vorschlägen des Inbox-Agenten.
 
 ## Chat
 
-- **Kontext:** Die offene Seite, das offene Ticket oder der offene Pull Request gehört automatisch zur Nachricht, markierte Zeilen ebenso. Der Knopf mit dem Auge schließt sie aus. Mit `#` hängst du weitere Seiten, Tickets und Pull Requests an.
-- **Befehle:** `/neu`, `/notiz` und `/refine`, auf Englisch `/new`, `/note` und `/refine`.
-- **Antworten** erscheinen, während sie entstehen, samt den Dateien, die die KI dafür liest. Hat die KI eine Auswahl für dich, zeigt sie ein Formular. Ein Klick darin schickt nur eine Nachricht.
+Welcher Agent antwortet, hängt von der offenen Ansicht ab. Unter dem Eingabefeld kannst du einen anderen wählen, der dort passt.
+
+| Ansicht | Agent | Schlägt vor |
+| --- | --- | --- |
+| Inbox und ihre Tickets | Inbox-Agent | Typ, Duplikat, verletzte Story |
+| Ticket im Backlog | Refinement-Agent | geänderte Tickets, neue Stories und Chores |
+| Markierung in Abuse Story oder Threat Model | Security-Experte | diese Abschnitte |
+| Seite der Spezifikation | Spezifikations-Agent | Ticketentwürfe |
+| Pull Request | Review-Agent | Ticketentwürfe |
+| alles andere | Allgemeiner Agent | Ticketentwürfe |
+
+- **Ohne Prompt:** „Inbox vorsortieren“, „Einordnen lassen“ und „Ausarbeiten lassen“ geben dem Agenten direkt seinen Auftrag.
+- **Vorschläge** stehen als Karte im Chat, bei Änderungen mit Unterschied. Nach GitHub schreibt das Dashboard erst, wenn du sie übernimmst, und nur, solange das Ticket unverändert ist.
+- **Gespräche** gehören zu ihrer Ansicht. Wechselst du die Seite, bleiben Chat und nicht abgeschickte Eingabe dort stehen, auch nach einem Neuladen. Alle früheren findest du im Verlauf.
+- **Kontext:** Die offene Seite, das offene Ticket oder der offene Pull Request gehört automatisch zur Nachricht, markierter Text ebenso. Der Knopf mit dem Auge schließt Seiten und Pull Requests aus. Mit `#` hängst du weitere an.
+- **Nachschlagen:** Die KI liest die Dateien des aktuellen Commits und fragt bei Bedarf weitere Tickets und Pull Requests des Repositories ab. Sie bekommt dafür kein Token, das Dashboard liest für sie: höchstens 20 Abfragen je Antwort.
+- **Antworten** erscheinen, während sie entstehen, samt allem, was die KI dafür liest. Hat die KI eine Auswahl für dich, zeigt sie ein Formular. Ein Klick darin schickt nur eine Nachricht.
 
 Der Server spricht [AG-UI](https://docs.ag-ui.com) unter `POST /api/agui`, Formulare kommen als [A2UI 1.0](https://a2ui.org) mit dem Basiskatalog, siehe [DR-005](../../sys42/spec/wiki/decisions/DR-005-chat-ag-ui-und-a2ui.md).
 
 ## Modelle
 
-- **Wählen:** unter dem Eingabefeld für Chat und Refinement, im Feature neben „Planung“ für den Lauf. Beide Wahlen sind getrennt und liegen in `~/.software-factory/settings.json`. Gesperrte Modelle stehen mit Grund in der Liste.
+- **Wählen:** unter dem Eingabefeld für den Chat, im Feature neben „Planung“ für den Lauf. Beide Wahlen sind getrennt und liegen in `~/.software-factory/settings.json`. Gesperrte Modelle stehen mit Grund in der Liste.
 - **Copilot Fusion** überlässt GitHub die Wahl je Anfrage. Die Antwort nennt das Modell, das geantwortet hat. Welche Stufen es gibt, hängt vom Copilot-Tarif ab. High und Max ziehen mehrere Modelle heran und verbrauchen mehr. Entwürfe, die Fusion verwirft, können laut GitHub Änderungen hinterlassen. Die Gates prüfen den Worktree, trotzdem lohnt dort ein genauer Blick auf den Diff.
 - **Eigene Anbieter (BYOK)** fügst du unter „Modelle verwalten …“ hinzu: OpenAI, Anthropic, Google Gemini, Azure OpenAI, Ollama und andere mit OpenAI-Schnittstelle. „Modelle abrufen“ prüft zugleich Adresse und Schlüssel. Prompts und gelesene Dateien gehen dann direkt an diesen Anbieter, und er rechnet ab.
 - **Schlüssel** liegen in `~/.software-factory/providers.json`, unter Windows mit deinem Konto verschlüsselt (DPAPI), unter Linux und macOS lesbar nur für dich, aber unverschlüsselt. Die Oberfläche bekommt sie nie zurück.
 
-## Refinement und Diskussion
+## Refinement
 
-- **Refinement** startest du im Ticket mit „Mit KI refinen …“. Die KI fragt nach, was fehlt, und ändert das Ticket. An einem Feature umfasst der Auftrag auch seine Stories. Neue Stories und Chores entstehen nur unter diesem Feature. Den Status änderst nur du.
-- **Bugs** erreichen `Ready` erst, wenn sie unter „Verletzt: User Story oder Qualitätsanforderung“ eine vorhandene User Story (`#48`) oder Qualitätsanforderung (`QR-001`) nennen. Beim Refinement bekommt die KI dafür die Liste aller User Stories.
-- **Diskussion** ist jeder andere Chat. Das Ergebnis entwirft die KI auf Wunsch als Notiz, du prüfst sie und legst sie als Ticket in die Inbox.
-
-Die KI liest in beiden Fällen nur eine saubere Kopie des aktuellen Commits und hat keinen Zugriff auf GitHub. Ihre Vorschläge prüft und schreibt das Dashboard: nur Tickets des Auftrags, nur vor `Doing`, nie über eine zwischenzeitliche Änderung hinweg.
+- **Umfang:** An einem Feature gehören auch seine Stories zum Auftrag. Neue Stories und Chores entstehen nur unter diesem Feature, und Tickets ändern sich nur vor `Doing`. Den Status änderst nur du.
+- **Security:** Abuse Stories und Threat Model schreibt der Security-Experte. Der Refinement-Agent zieht ihn hinzu, sobald die Abschnitte fehlen oder sich Story oder Kriterien ändern. Dieselben Experten prüfen später den Pull Request, dann mit dem Review-Skill.
+- **Bugs** erreichen `Ready` erst, wenn sie unter „Verletzt: User Story oder Qualitätsanforderung“ eine vorhandene User Story (`#48`) oder Qualitätsanforderung (`QR-001`) nennen. Der Refinement-Agent bekommt dafür die Liste aller User Stories.
 
 ## Plan und Planreview überspringen
 
@@ -109,9 +121,9 @@ Drei Bereiche zeigen das Repository selbst. Alle lesen nur den letzten Commit, k
 - Vor dem Push ersetzt das Dashboard die Arbeitscommits durch einen Commit je Story (`feat(#…)`, siehe CON-004). Eine Datei, die mehrere Stories ändern, erreicht ihren Endstand mit der letzten davon. Dort landen auch Korrekturen aus dem Review. Geprüft ist nur der Stand nach dem letzten Commit.
 - Der PR verlinkt Stories und Tasks mit `Closes #…`. GitHub schließt sie beim Merge, egal ob im Dashboard oder auf GitHub. Das Feature schließt das Dashboard, sobald keine Story mehr offen ist. Läuft es gerade nicht, holt es das beim nächsten Start nach.
 - Tasks werden erst kurz vor dem PR als Sub-Issues angelegt. Ein Fehler danach lässt sie offen unter ihrer Story stehen.
-- Die Sprache der Oberfläche liegt in `~/.software-factory/settings.json`. Ihr folgen Commits, Refinement, Diskussion und Notizen.
+- Die Sprache der Oberfläche liegt in `~/.software-factory/settings.json`. Ihr folgen Commits, Antworten im Chat und Ticketentwürfe.
 - Bei einer nicht autorisierten Änderung arbeitet der Run mit dem Story-Stand vom Start weiter und zeigt eine Warnung.
-- Während eines Refinements startet das zugehörige Feature nicht, und je Feature gibt es nur ein Refinement zur selben Zeit.
+- Solange der Refinement-Agent zu einem Feature antwortet oder Vorschläge dazu geschrieben werden, startet es nicht.
 
 ## Noch nicht enthalten
 
@@ -126,7 +138,7 @@ Drei Bereiche zeigen das Repository selbst. Alle lesen nur den letzten Commit, k
 
 ## Tests
 
-`npm test` prüft Ablauf und Server, `npm run test:e2e` Feature-Lauf, Refinement und Diskussion im Browser samt WCAG-Regeln. Der Testbefehl in `factory/factory.config.json` läuft in der Sandbox. Dort gibt es kein Netz und `npx` nicht überall, deshalb ruft er Vitest direkt über `node` auf.
+`npm test` prüft Ablauf und Server, `npm run test:e2e` Feature-Lauf und Chat im Browser samt WCAG-Regeln. Der Testbefehl in `factory/factory.config.json` läuft in der Sandbox. Dort gibt es kein Netz und `npx` nicht überall, deshalb ruft er Vitest direkt über `node` auf.
 
 ## Lizenzen
 

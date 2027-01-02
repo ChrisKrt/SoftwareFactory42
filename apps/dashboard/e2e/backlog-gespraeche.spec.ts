@@ -8,31 +8,91 @@ async function accessible(page: Page) {
 }
 
 // Läuft vor feature-lauf.spec.ts: Danach ist Feature #1 in Arbeit und nimmt keine neuen Stories mehr an.
-test('refinert eine Story im Chat bis „Ready“', async ({ page }) => {
+test('arbeitet eine Story ohne Prompt aus, der Security-Experte schreibt mit, erst die Person übernimmt', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('main').getByRole('link', { name: /Suche speichern/ }).click();
-  await page.getByRole('button', { name: 'Mit KI refinen …' }).click();
+  const main = page.getByRole('main');
+  await main.getByRole('link', { name: /Suche speichern/ }).click();
   const chat = page.getByRole('complementary', { name: 'Chat' });
-  await expect(chat.getByText(/ändert dann ohne weitere Rückfrage #4 und legt neue Stories unter #1 an/)).toBeVisible();
+  await expect(chat.getByLabel('Agent', { exact: true })).toHaveValue('refinement');
   await accessible(page);
-  await chat.getByRole('button', { name: 'Senden' }).click();
+  await main.getByRole('button', { name: 'Ausarbeiten lassen' }).click();
 
   await chat.getByRole('button', { name: 'Empfehlung übernehmen' }).click();
-  await accessible(page);
   await expect(chat.getByLabel('Nachricht an die KI')).toHaveValue(/eigenen Namen/);
   await chat.getByRole('button', { name: 'Senden' }).click();
-  await expect(chat.getByRole('list', { name: 'Geänderte Tickets' }).getByRole('link')).toHaveCount(2);
-  await expect(chat.getByText('Vollständig für „Ready“')).toBeVisible();
+  const proposals = chat.getByRole('list', { name: 'Vorschläge' });
+  await expect(proposals.getByRole('listitem')).toHaveCount(2);
+  await expect(proposals.getByText('Abuse Stories und Threat Model: Security-Experte')).toHaveCount(2);
+  await accessible(page);
+  await expect(main.getByRole('heading', { name: 'Threat Model' })).toHaveCount(0);
+  await chat.getByRole('button', { name: 'Alle übernehmen' }).click();
+  await expect(proposals.getByRole('status').filter({ hasText: 'Übernommen' })).toHaveCount(2);
+  await expect(main.getByRole('heading', { name: 'Threat Model' })).toBeVisible();
   await accessible(page);
 
-  const status = page.getByRole('main').getByLabel('Status');
+  const status = main.getByLabel('Status');
   await status.selectOption('Ready');
   await expect(status).toHaveValue('Ready');
   // Zurück in den Ausgangszustand, den feature-lauf.spec.ts erwartet.
   await status.selectOption('Backlog');
   await expect(status).toHaveValue('Backlog');
-  await chat.getByRole('button', { name: 'Refinement beenden' }).click();
-  await expect(chat.getByText('Dieses Refinement ist beendet.')).toBeVisible();
+
+  // Eine Markierung im Threat Model wechselt zum Security-Experten.
+  await main.getByText(/Skripte im Namen: Namen nur als Text/).click({ clickCount: 3 });
+  await expect(chat.getByLabel('Agent', { exact: true })).toHaveValue('security');
+  await expect(chat.getByRole('group', { name: 'Kontext der nächsten Nachricht' }).getByText('#4 Threat Model')).toBeVisible();
+  await chat.getByLabel('Nachricht an die KI').fill('Was fehlt hier?');
+  await page.keyboard.press('Enter');
+  await expect(chat.locator('li.message[data-from=ki] .author').last()).toContainText('Security-Experte');
+  await accessible(page);
+});
+
+test('behält je Seite Gespräch und nicht abgeschickte Eingabe, auch nach dem Neuladen', async ({ page }) => {
+  const chat = page.getByRole('complementary', { name: 'Chat' });
+  const input = chat.getByLabel('Nachricht an die KI');
+  const agent = chat.getByLabel('Agent', { exact: true });
+  await page.goto('/#/tickets/5');
+  await input.fill('Was ist hier offen?');
+  await input.press('Enter');
+  await expect(chat.locator('li.message[data-from=ki]')).toHaveCount(1);
+  await input.fill('Angefangene Frage');
+
+  await page.goto('/#/spezifikation/CC-001');
+  await expect(agent).toHaveValue('spezifikation');
+  await expect(input).toHaveValue('');
+  await expect(chat.locator('li.message')).toHaveCount(0);
+  await input.fill('Andere Frage');
+  await page.goto('/#/tickets/5');
+  await expect(input).toHaveValue('Angefangene Frage');
+  await expect(chat.getByText('Was ist hier offen?').first()).toBeVisible();
+  await page.reload();
+  await expect(input).toHaveValue('Angefangene Frage');
+  await expect(chat.getByText('Was ist hier offen?').first()).toBeVisible();
+
+  // Der Verlauf führt zurück zur Ansicht des Gesprächs.
+  await page.goto('/#/spezifikation/CC-001');
+  await expect(input).toHaveValue('Andere Frage');
+  await chat.getByRole('button', { name: 'Verlauf' }).click();
+  await chat.getByRole('button', { name: /#5.*Was ist hier offen/ }).click();
+  await expect(page).toHaveURL(/#\/tickets\/5$/);
+  await expect(chat.locator('li.message')).toHaveCount(2);
+});
+
+test('sortiert die Inbox vor und entscheidet am Vorschlag', async ({ page }) => {
+  await page.goto('/#/inbox');
+  const main = page.getByRole('main');
+  const chat = page.getByRole('complementary', { name: 'Chat' });
+  await expect(chat.getByLabel('Agent', { exact: true })).toHaveValue('inbox');
+  await main.getByRole('button', { name: 'Inbox vorsortieren' }).click();
+  const duplicates = main.getByRole('region', { name: 'Duplikat' });
+  await expect(duplicates.getByText('Dieselbe Suche beschreibt schon #2.')).toBeVisible();
+  await expect(main.getByRole('region', { name: 'Offene Frage' }).getByRole('button', { name: 'Übernehmen' })).toHaveCount(0);
+  await accessible(page);
+  await duplicates.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(duplicates).toHaveCount(0);
+  await main.getByRole('region', { name: 'Chore' }).getByRole('button', { name: 'Verwerfen' }).click();
+  await expect(main.getByRole('region', { name: 'Ohne Vorschlag' })).toBeVisible();
+  await accessible(page);
 });
 
 test('fragt zu markierten Zeilen, entscheidet im Formular und legt das Ergebnis in die Inbox', async ({ page }) => {
@@ -66,12 +126,14 @@ test('fragt zu markierten Zeilen, entscheidet im Formular und legt das Ergebnis 
   // Nach dem Neuladen ist das Gespräch noch da.
   await page.reload();
   await expect(chat.getByText(/Verstanden, das halte ich so fest/)).toBeVisible();
-  await chat.getByRole('button', { name: 'Ergebnis als Notiz entwerfen' }).click();
-  const main = page.getByRole('main');
-  await expect(main.getByRole('textbox', { name: 'Notiz', exact: true })).toHaveValue(/nur offene Tickets/);
+  await input.fill('Mach daraus ein Ticket.');
+  await input.press('Enter');
+  const draft = chat.getByRole('list', { name: 'Vorschläge' }).getByRole('listitem');
+  await expect(draft.getByLabel('Beschreibung')).toHaveValue(/nur offene Tickets/);
+  await draft.getByLabel('Titel').fill('Umfang der Suche festlegen');
   await accessible(page);
-  await main.getByRole('button', { name: 'In die Inbox legen' }).click();
-  await expect(main.getByRole('status').getByRole('link', { name: /Ticket #/ })).toBeVisible();
+  await draft.getByRole('button', { name: 'In die Inbox legen' }).click();
+  await expect(draft.getByRole('status').getByRole('link', { name: /#\d+/ })).toBeVisible();
   await chat.getByRole('button', { name: 'Verlauf' }).click();
   await expect(chat.getByRole('button', { name: /Was durchsucht die Suche/ })).toBeVisible();
   await accessible(page);

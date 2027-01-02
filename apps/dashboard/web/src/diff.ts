@@ -14,3 +14,10 @@ export function lineDiff(before: string, after: string): string {
   }
   return lines.join('\n');
 }
+
+/** Lässt lange unveränderte Abschnitte aus einem Ergebnis von `lineDiff` weg. */
+export function compactDiff(diff: string, around = 2): string {
+  const lines = diff.split('\n');
+  const near = lines.map((_, index) => lines.slice(Math.max(0, index - around), index + around + 1).some((line) => !line.startsWith('  ')));
+  return lines.flatMap((line, index) => (near[index] ? [line] : index === 0 || near[index - 1] ? ['  …'] : [])).join('\n');
+}

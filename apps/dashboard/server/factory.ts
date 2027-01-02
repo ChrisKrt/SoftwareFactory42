@@ -107,7 +107,7 @@ export class Factory {
     const [login, tickets, sprints, notices, checkout, problem = null] = await Promise.all([
       backlog.login(), backlog.list(), backlog.sprints(), backlog.notices(), checkoutState(root), this.#runtimeProblem(runtime, false),
     ]);
-    const violable = await this.#violable(tickets);
+    const violable = await this.violable(tickets);
     return {
       login,
       repository: `${config.repository.owner}/${config.repository.name}`,
@@ -157,11 +157,11 @@ export class Factory {
     const tickets = await this.#options.backlog.list();
     const ticket = tickets.find((entry) => entry.number === number);
     if (!ticket) throw new RuleError(`Ticket #${number} gibt es nicht.`);
-    return { ticket, violable: await this.#violable(tickets) };
+    return { ticket, violable: await this.violable(tickets) };
   }
 
   /** Was ein Bug verletzen kann: alle User Stories, auch erledigte, und die Qualitätsanforderungen im Checkout. */
-  async #violable(tickets: readonly Ticket[]): Promise<Violable> {
+  async violable(tickets: readonly Ticket[]): Promise<Violable> {
     return { stories: new Set(tickets.filter((entry) => entry.type === 'User Story').map((entry) => entry.number)), qualities: await qualityIds(this.#options.root) };
   }
 
@@ -199,6 +199,15 @@ export class Factory {
     const { backlog } = this.#options;
     await this.#inboxTicket(number);
     await backlog.comment(number, `${this.language === 'en' ? '**Rejected.**' : '**Abgelehnt.**'} ${reason}`);
+    await backlog.close(number, 'not_planned');
+  }
+
+  /** Schließt ein Ticket der Inbox mit Verweis auf das andere, das dasselbe will. */
+  async closeDuplicate(number: number, original: number): Promise<void> {
+    const { backlog } = this.#options;
+    await this.#inboxTicket(number);
+    if (original === number || !(await this.#ticket(original)).open) throw new RuleError(`#${original} ist kein offenes anderes Ticket.`);
+    await backlog.comment(number, this.language === 'en' ? `**Duplicate** of #${original}.` : `**Duplikat** von #${original}.`);
     await backlog.close(number, 'not_planned');
   }
 
@@ -273,7 +282,7 @@ export class Factory {
     }
   }
 
-  /** Weiterer Grund, aus dem ein Feature nicht starten darf, z. B. ein laufendes Refinement. */
+  /** Weiterer Grund, aus dem ein Feature nicht starten darf, z. B. eine laufende Antwort im Chat. */
   guardStart(guard: (feature: number) => string | null): void {
     this.#startGuard = guard;
   }
@@ -315,7 +324,7 @@ export class Factory {
   /** Bug oder Chore: Das Ticket ist zugleich das einzige Arbeitspaket. */
   async #dispatchSingle(ticket: Ticket, tickets: Ticket[], start: Start): Promise<RunState> {
     if (!ticket.open || (ticket.status !== 'Ready' && ticket.status !== 'Doing')) throw new RuleError(`Ein ${ticket.type} startet nur aus „Ready“ oder nach einem beendeten Run aus „Doing“.`);
-    const missing = missingFor(ticket, await this.#violable(tickets));
+    const missing = missingFor(ticket, await this.violable(tickets));
     if (missing.length) throw new RuleError(`#${ticket.number} kann nicht starten: ${missing.join(', ')}.`);
     const bug = ticket.type === 'Bug' ? await this.#bugMeasure(ticket, tickets) : undefined;
 

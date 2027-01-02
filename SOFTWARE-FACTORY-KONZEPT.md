@@ -64,7 +64,7 @@ Was dauerhaft gilt, steht in Markdown; was jemand abarbeitet und abschließt, is
 - Die Issue Types lauten `Feature`, `User Story`, `Bug` und `Chore`. Die Anforderungen der Spezifikation bleiben in Markdown und werden aus Issues über stabile IDs bzw. Links referenziert.
 - Story-Inhalte sind in Refinement und bis zum Status `Doing` bearbeitbar. Ab `Doing` dürfen nur Product Owner oder Architecture Lead Story-Inhalte direkt ändern. Solche Änderungen bleiben in der GitHub-Edit-Historie nachvollziehbar und machen den laufenden Agenten-Run ungültig.
 - Eine Story kann bei zurückgestellter Arbeit wieder auf `Ready` gesetzt werden; das hebt den Inhalts-Lock nicht auf. `Obsolete` ist ein eigener Lebenszyklusfall: Issue schließen, mit `obsolete` kennzeichnen und bei Bedarf als neue Story kopieren.
-- Refinement-Agenten dürfen innerhalb eines ausdrücklich gestarteten Refinement-Auftrags Stories vor `Doing` ohne Einzelbestätigung erstellen und bearbeiten. Planungs-, Implementierungs- und Review-Agenten ändern keine Issue- oder Project-Felder.
+- Refinement-Agenten schlagen neue Stories und Änderungen vor `Doing` vor. Erst wenn die Person sie übernimmt, schreibt sie das Dashboard. Kein Agent ändert selbst Issue- oder Project-Felder.
 - Änderungen direkt in GitHub außerhalb des Dashboards werden erkannt und protokolliert. Autorisierte Product-Owner-/Architecture-Lead-Änderungen folgen denselben Regeln und invalidieren einen laufenden Run; andere direkte Änderungen werden als nicht autorisiert markiert. Änderungen werden nicht stillschweigend zurückgesetzt.
 - Project-Statuswerte im ersten Inkrement: `Backlog`, `Ready`, `Doing`, `In Review`, `Done`. `Ready` bedeutet, dass Story und Akzeptanzkriterien vollständig refinert und testbar formuliert sind. Die menschliche Aktion zum Feature-Start setzt Parent und startbereite Child-Stories auf `Doing`.
 
@@ -148,7 +148,7 @@ Lokale Läufe nutzen die Sandbox des Copilot SDK (`permissions.sandbox`). Shell-
 
 ## 7. Agentischer Arbeitsablauf
 
-1. **Refinement:** Der Refinement-Agent unterstützt die Ticket-Diskussion über das lokale Copilot SDK. Innerhalb eines explizit gestarteten Refinement-Auftrags kann er Issues vor `Doing` ohne Einzelbestätigung erstellen und bearbeiten.
+1. **Refinement:** Der Refinement-Agent unterstützt die Ticket-Diskussion über das lokale Copilot SDK. Er schlägt Änderungen an Issues vor `Doing` vor, die Person übernimmt sie. Abuse Stories und Threat Model schreibt der Security-Experte.
 2. **Dispatch und Lock:** Die menschliche Aktion „Feature starten“ setzt das Parent-Feature und alle startbereiten Child-Stories auf `Doing` und startet den Run (lokal oder in der Cloud). Der Statuswechsel wird der handelnden Person zugerechnet. Story-Inhalte sind danach gesperrt, außer für Product Owner und Architecture Lead.
 3. **Planung:** Nach dem Dispatch, aber vor der Implementierung, erstellt ein Planungsagent einen nicht dauerhaft gespeicherten Plan. Ein separater Planreview-Agent prüft ihn; Findings werden bearbeitet und erneut geprüft. Die Person darf beim Start das Planreview oder Plan und Planreview überspringen; ohne Plan stellt der Implementierungsagent offene fachliche Fragen vor den Tests. Bei ungelösten fachlichen Entscheidungen wird an die verantwortliche Person eskaliert.
 4. **Kontextübergabe:** Übergeben werden Feature-/Story-Issue-IDs, verknüpfte Seiten der Spezifikation, Repository-Instructions/Skills und der geprüfte `main`-Commit. Der Agent liest diese Quellen selbst. Persönliche lokale MCP-Server werden nicht verwendet; ein notwendiges, nicht verfügbares Tool führt zum Abbruch.
@@ -189,7 +189,7 @@ Der Security-Agent ist **der letzte Agent jeder vollständigen Review-Runde**. F
 Neben der Security des entstehenden Produkts wird die Factory selbst betrachtet. Grundlage für Threat Modeling und Maßnahmen ist das [OWASP GenAI Security Project](https://genai.owasp.org/), insbesondere die [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/).
 
 - Unvertrauenswürdige Inhalte aus Tickets, Dokumenten, Repositories und Tool-Ausgaben als mögliche Prompt-Injection-Quelle behandeln.
-- Agenten, Subagenten und Tools pro Phase mit minimal notwendigen Rechten und klaren Vertrauensgrenzen ausstatten. Refinement erhält Issue-Schreibrechte; Plan/Implementierung/Review erhalten keine Issue-/Project-Schreibrechte. Diese Trennung muss technisch durchgesetzt werden.
+- Agenten, Subagenten und Tools pro Phase mit minimal notwendigen Rechten und klaren Vertrauensgrenzen ausstatten. Kein Agent erhält Issue-/Project-Schreibrechte; übernommene Vorschläge schreibt das Dashboard. Diese Trennung muss technisch durchgesetzt werden.
 - Besonders folgenreiche Aktionen und Zugriffe auf externe Systeme kontrollieren und gegebenenfalls menschlich freigeben lassen.
 - Secrets und sensible Daten schützen; Protokolle und mögliche Trajectories zugriffsbeschränken und datenminimierend gestalten.
 - Agenten-Skills, Abhängigkeiten, Integrationen und Tool-Ausgaben als Teil der Supply Chain und des Threat Models betrachten.

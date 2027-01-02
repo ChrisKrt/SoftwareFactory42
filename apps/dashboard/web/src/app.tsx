@@ -3,8 +3,8 @@ import { inInbox } from '@factory/workflow/model';
 import { applyLanguage, language, t } from './i18n.ts';
 import { SharedProvider, api, useAction, useShared, useSharedState } from './api.ts';
 import { BacklogTree, Board } from './board.tsx';
-import { ChatPanel, NotePage, useOpenDraftedNote } from './chat.tsx';
-import { ChatProvider, useChat } from './chat-state.tsx';
+import { ChatPanel } from './chat.tsx';
+import { ChatProvider } from './chat-state.tsx';
 import { CommitPage, GitPage } from './git.tsx';
 import { HarnessPage, HarnessTree, harnessLabel } from './harness.tsx';
 import { ModelsPage } from './models.tsx';
@@ -42,7 +42,6 @@ function Editor() {
   const [area, id] = path.split('/').map(decodeURIComponent);
   if (area === 'tickets') return <TicketPage number={Number(id)} />;
   if (area === 'modelle') return <ModelsPage />;
-  if (area === 'notiz' && id) return <NotePage id={id} />;
   return AREAS.find((entry) => entry.id === areaOf(path))!.page(id);
 }
 
@@ -64,7 +63,6 @@ function useTabInfo() {
       return { icon: 'run-all', label: id ? `Run${run ? ` #${run.feature.number}` : ''}` : t('Läufe', 'Runs'), detail: run ? plainTitle(run.feature.title) : '' };
     }
     if (area === 'modelle') return { icon: 'sparkle', label: t('Modelle', 'Models'), detail: '' };
-    if (area === 'notiz') return { icon: 'note', label: t('Notiz', 'Note'), detail: '' };
     if (area === 'git' && id) return { icon: 'git-commit', label: id.slice(0, 7), detail: '' };
     if (area === 'harness' && id) return { icon: 'robot', label: harnessLabel(decodeURIComponent(id)), detail: '' };
     const known = AREAS.find((entry) => entry.id === area && area !== 'backlog');
@@ -89,13 +87,11 @@ function Tabs() {
 }
 
 function Workbench() {
-  const { overview, runs, connected, error } = useShared();
+  const { overview, runs, conversations, connected, error } = useShared();
   const { view, show, layout, setLayout, path } = useWorkbench();
-  const { conversation } = useChat();
   const scheme = useScheme();
   const { error: failed, perform } = useAction();
   const [searching, setSearching] = useState(false);
-  useOpenDraftedNote();
   const waiting = runs?.filter((run) => run.waiting.length) ?? [];
   const undecided = overview?.tickets.filter(inInbox).length ?? 0;
   const problems = overview ? overview.notices.length + overview.checkout.problems.length + (overview.runtime.problem ? 1 : 0) : 0;
@@ -158,7 +154,7 @@ function Workbench() {
         {overview && <span title={t('Stand des lokalen Checkouts', 'State of the local checkout')}><Icon name="git-commit" /> {overview.checkout.commit.slice(0, 7)}</span>}
         {problems > 0 && <a href="#/backlog"><Icon name="warning" /> {problems} {problems === 1 ? t('Hinweis', 'notice') : t('Hinweise', 'notices')}</a>}
         {waiting.map((run) => <button key={run.id} type="button" className="attention" onClick={() => open(`laeufe/${run.id}`)}><Icon name="bell-dot" /> {t(`#${run.feature.number} wartet auf dich`, `#${run.feature.number} is waiting for you`)}</button>)}
-        <span className="push">{conversation?.status === 'antwortet' && <><Icon name="loading" spin /> {t('KI antwortet', 'AI is answering')}</>}</span>
+        <span className="push">{conversations?.some((entry) => entry.status === 'antwortet') && <><Icon name="loading" spin /> {t('KI antwortet', 'AI is answering')}</>}</span>
         {overview && <a href="#/modelle" title={t('Modelle verwalten', 'Manage models')}><Icon name="sparkle" /> {overview.chat.name ?? t('KI nicht verfügbar', 'AI unavailable')}</a>}
         {overview && <span><Icon name="github" /> {overview.login}</span>}
       </footer>

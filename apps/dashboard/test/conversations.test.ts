@@ -1,91 +1,75 @@
-import { access, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { afterEach, expect, test } from 'vitest';
-import type { AgentRuntime, AgentTask, ConversationState } from '@factory/workflow';
-import { createDemo } from '../demo/create-demo.ts';
-import type { ContextInput, Said } from '../server/conversations.ts';
+import { expect, test } from 'vitest';
+import type { View } from '@factory/workflow';
 import { git } from '../server/git.ts';
+import { ALL, INBOX, answer, demo, hanging, say, script, settled, state } from './talk.ts';
 
-type Demo = Awaited<ReturnType<typeof createDemo>>;
-const open: Demo[] = [];
-async function demo(runtime?: AgentRuntime | string): Promise<Demo> {
-  const created = await createDemo({ delay: 0, ...(runtime === undefined ? {} : { runtime }) });
-  open.push(created);
-  return created;
-}
-afterEach(async () => {
-  for (const { factory, conversations, folder } of open.splice(0)) {
-    factory.close();
-    await conversations.close();
-    await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+test('den Agenten bestimmt der Server aus der Ansicht, eine andere Wahl muss dazu passen', async () => {
+  const roles: string[] = [];
+  const created = await demo(script(async (task) => { roles.push(task.role); return answer(); }));
+  const { agent: pull } = await created.pullStore.seed();
+  const views: [View, string][] = [[INBOX, 'Inbox-Agent'], [{ kind: 'ticket', number: 7 }, 'Inbox-Agent'], [{ kind: 'ticket', number: 4 }, 'Refinement-Agent'], [{ kind: 'seite', id: 'FR-001' }, 'Spezifikations-Agent'], [{ kind: 'pull-request', number: pull }, 'Review-Agent'], [ALL, 'Allgemeiner Agent']];
+  for (const [view] of views) {
+    const { id } = await created.conversations.start(view, say('Frage'));
+    expect((await settled(created, id)).error).toBeNull();
   }
+  expect(roles).toEqual(views.map(([, role]) => role));
+  const { id } = await created.conversations.start({ kind: 'ticket', number: 4 }, { ...say('Frage'), agent: 'allgemein' });
+  expect((await settled(created, id)).messages.map((entry) => entry.agent)).toEqual(['allgemein', 'allgemein']);
+  await expect(created.conversations.start({ kind: 'pull-request', number: pull }, { ...say('x'), agent: 'refinement' })).rejects.toThrow('passt nicht zu dieser Ansicht');
+  await expect(created.conversations.start({ kind: 'ticket', number: 99 }, say('x'))).rejects.toThrow('#99 gibt es nicht');
 });
 
-const script = (run: (task: AgentTask) => Promise<unknown>): AgentRuntime => ({ name: 'Test', unavailable: async () => undefined, run });
-const state = ({ conversations }: Demo, id: string): ConversationState => conversations.list().find((entry) => entry.id === id)!;
-async function settled(created: Demo, id: string): Promise<ConversationState> {
-  await expect.poll(() => state(created, id).status).not.toBe('antwortet');
-  return state(created, id);
-}
-const say = (text: string, ...context: ContextInput[]): Said => ({ text, context });
-const proposal = { number: 4, type: 'User Story', title: 'Neu', body: 'Neu', reason: 'r' };
-
-test('refinert eine Story über Rückfrage bis „Ready“ und legt eine weitere an', async () => {
-  const created = await demo();
-  const { conversations, factory, backlog } = created;
-  const { id } = await conversations.startRefinement(4, say('Refine'));
-  expect((await settled(created, id)).messages[1]!.questions).toHaveLength(1);
-  await conversations.say(id, say('Eigener Name'));
-  const done = await settled(created, id);
-  expect(done.messages.at(-1)).toMatchObject({ rejected: [], changes: [{ number: 4, kind: 'geändert' }, { kind: 'erstellt', before: null }] });
-  const added = done.messages.at(-1)!.changes[1]!.number;
-  expect(backlog.tickets.get(added)).toMatchObject({ parent: 1, status: 'Backlog' });
-  const view = (await factory.overview()).tickets.find((entry) => entry.number === 4)!;
-  expect(view).toMatchObject({ missing: [], status: 'Backlog' });
-  await factory.changeStatus(4, 'Ready');
+test('der Inbox-Agent kennt alle Tickets der Inbox, bei sehr vielen sagt der Chat, was fehlt', async () => {
+  const prompts: string[] = [];
+  const created = await demo(script(async (task) => { prompts.push(task.prompt); return answer(); }));
+  const { id } = await created.conversations.start(INBOX, say('Frage'));
+  expect((await settled(created, id)).messages[1]!.notices).toEqual([]);
+  expect(prompts[0]).toContain('Kam im Review auf.');
+  for (let index = 0; index < 40; index++) created.backlog.add({ type: null, status: null, title: `Flut ${index}`, body: 'x'.repeat(50_000) });
+  await created.conversations.say(id, say('Frage'));
+  const { notices } = (await settled(created, id)).messages.at(-1)!;
+  expect(notices).toEqual(['Die Inbox hat 41 Tickets. Vollständig gelesen hat der Agent 30, von den übrigen kennt er nur den Titel.']);
+  expect(prompts[1]!.length).toBeLessThan(200_000);
+  expect(prompts[1]).toContain('Flut 39');
 });
 
-test('schreibt nichts außerhalb des Auftrags und nichts ab „Doing“', async () => {
-  const created = await demo(script(async () => {
-    created.backlog.tickets.get(4)!.status = 'Doing';
-    return { reply: 'x', questions: [], changes: [proposal, { ...proposal, number: 2 }, { ...proposal, number: 5, type: 'Bug' }] };
-  }));
-  const before = structuredClone(created.backlog.tickets);
-  const { id } = await created.conversations.startRefinement(4, say('Los'));
-  const { messages } = await settled(created, id);
-  expect(messages[1]!.changes).toEqual([]);
-  expect(messages[1]!.rejected.map((entry) => entry.target)).toEqual(['#4', '#2', '#5']);
-  for (const number of [2, 4, 5]) expect(created.backlog.tickets.get(number)!.body).toBe(before.get(number)!.body);
-  await expect(created.conversations.startRefinement(4, say('Los'))).rejects.toThrow('nur vor „Doing“');
-});
-
-test('überschreibt keine Änderung, die die Person während der Antwort gemacht hat', async () => {
-  const created = await demo(script(async () => {
-    await created.factory.editContent(4, { title: 'Von mir', body: 'Von mir' });
-    return { reply: 'x', questions: [], changes: [proposal] };
-  }));
-  const { id } = await created.conversations.startRefinement(4, say('Los'));
-  expect((await settled(created, id)).messages[1]!.rejected[0]!.reason).toContain('inzwischen');
-  expect(created.backlog.tickets.get(4)!.title).toBe('Von mir');
-});
-
-test('Refinement und Feature-Run schließen sich gegenseitig aus', async () => {
-  const waiting = script((task) => new Promise((_resolve, reject) => task.signal.addEventListener('abort', () => reject(task.signal.reason))));
-  const { conversations, factory, backlog } = await demo(waiting);
-  const { id } = await conversations.startRefinement(4, say('Los'));
-  await expect(factory.startFeature(1)).rejects.toThrow('läuft ein Refinement');
-  await expect(conversations.startRefinement(1, say('Los'))).rejects.toThrow('läuft schon ein Refinement');
+test('nur eine laufende Antwort sperrt den Start des Features, ein ruhendes Gespräch nicht', async () => {
+  let hang = true;
+  const { conversations, factory, backlog, ...rest } = await demo(script((task) => (hang ? hanging(task) : task.phase === 'refinement' ? Promise.resolve(answer()) : hanging(task))));
+  const { id } = await conversations.start({ kind: 'ticket', number: 4 }, say('Los'));
+  await expect(factory.startFeature(1)).rejects.toThrow('Zu #1 antwortet gerade ein Agent');
   expect(backlog.tickets.get(1)!.status).toBe('Ready');
-  await conversations.end(id);
+  conversations.stop(id);
+  const created = { conversations, factory, backlog, ...rest };
+  await settled(created, id);
   await factory.startFeature(1);
-  await expect(conversations.startRefinement(4, say('Los'))).rejects.toThrow('läuft ein Run');
+  // Auch während des Runs beantwortet der Agent Fragen.
+  hang = false;
+  await conversations.say(id, say('Was passiert gerade?'));
+  expect((await settled(created, id)).error).toBeNull();
 });
 
-test('ein sofort beendetes Gespräch startet die KI nicht mehr', async () => {
+test('Gespräche verschiedener Ansichten laufen nebeneinander und kennen sich nicht', async () => {
+  const prompts: string[] = [];
+  const created = await demo(script(async (task) => { prompts.push(task.prompt); return answer('GEHEIM-A'); }));
+  const first = await created.conversations.start({ kind: 'ticket', number: 4 }, say('Frage zu A'));
+  const second = await created.conversations.start({ kind: 'ticket', number: 5 }, say('Frage zu B'));
+  await Promise.all([settled(created, first.id), settled(created, second.id)]);
+  await created.conversations.say(second.id, say('Noch eine'));
+  await settled(created, second.id);
+  expect(prompts.at(-1)).toContain('Frage zu B');
+  expect(prompts.at(-1)).not.toContain('Frage zu A');
+});
+
+test('eine sofort abgebrochene Antwort startet die KI nicht mehr', async () => {
   let started = false;
-  const { conversations } = await demo(script(() => { started = true; return new Promise(() => {}); }));
-  const { id } = await conversations.startDiscussion(say('Frage'));
-  await conversations.end(id);
+  const created = await demo(script((task) => { started = true; return hanging(task); }));
+  const { conversations } = created;
+  const { id } = await conversations.start(ALL, say('Frage'));
+  conversations.stop(id);
+  await settled(created, id);
   expect(started).toBe(false);
 });
 
@@ -97,23 +81,22 @@ test('die KI liest einen sauberen Stand ohne lokale Dateien und verschwindet dan
     phase = task.phase;
     expect(await readdir(folder)).not.toContain('geheim.key');
     expect(await task.confirmShell('ls')).toBe(false);
-    return 'x';
+    return answer();
   }));
   await writeFile(join(created.root, 'geheim.key'), 'x');
-  const { id } = await created.conversations.startDiscussion(say('Frage'));
+  const { id } = await created.conversations.start(ALL, say('Frage'));
   expect((await settled(created, id)).error).toBeNull();
   expect(phase).toBe('diskussion');
-  await created.conversations.end(id);
-  await expect(access(folder)).rejects.toThrow();
+  await expect.poll(() => access(folder).then(() => 'da', () => 'weg')).toBe('weg');
 });
 
 test('ein Gespräch nutzt die Regeln aus dem Commit, nicht aus der Arbeitskopie', async () => {
   const seen: string[] = [];
-  const created = await demo(script(async (task) => { seen.push(task.instructions); await writeFile(join(task.worktree, 'AGENTS.md'), 'Geändert'); return 'x'; }));
+  const created = await demo(script(async (task) => { seen.push(task.instructions); await writeFile(join(task.worktree, 'AGENTS.md'), 'Geändert'); return answer(); }));
   await writeFile(join(created.root, 'AGENTS.md'), 'Regeln');
   await git(created.root, ['add', '--all']);
   await git(created.root, ['commit', '-qm', 'Regeln']);
-  const { id } = await created.conversations.startDiscussion(say('Frage'));
+  const { id } = await created.conversations.start(ALL, say('Frage'));
   await settled(created, id);
   await created.conversations.say(id, say('Weiter'));
   await settled(created, id);
@@ -122,24 +105,24 @@ test('ein Gespräch nutzt die Regeln aus dem Commit, nicht aus der Arbeitskopie'
 
 test('prüft Quellen und Formulare der KI und meldet eine leere Antwort', async () => {
   const form = '```a2ui\n{"version":"1.0","createSurface":{"surfaceId":"x","components":[]}}\n```';
-  const answers = [`Siehe [[FR-001]], FR-999 und ISO-8601.\n${form}\n\`\`\`a2ui\nkaputt\n\`\`\``, ''];
+  const answers = [answer(`Siehe [[FR-001]], FR-999 und ISO-8601.\n${form}\n\`\`\`a2ui\nkaputt\n\`\`\``), ''];
   const created = await demo(script(async () => answers.shift()));
-  const { id } = await created.conversations.startDiscussion(say('Frage'));
-  const answer = (await settled(created, id)).messages[1]!;
-  expect(answer).toMatchObject({ sources: ['FR-001'], rejected: [{ target: 'Quelle FR-999' }, { target: 'Formular der KI' }] });
-  expect(answer.surfaces).toHaveLength(1);
-  expect(answer.text).not.toContain('a2ui');
+  const { id } = await created.conversations.start(ALL, say('Frage'));
+  const given = (await settled(created, id)).messages[1]!;
+  expect(given).toMatchObject({ sources: ['FR-001'], rejected: [{ target: 'Formular der KI' }, { target: 'Quelle FR-999' }] });
+  expect(given.surfaces).toHaveLength(1);
+  expect(given.text).not.toContain('a2ui');
   await created.conversations.say(id, say('Weiter'));
-  expect((await settled(created, id)).error).toContain('keine Antwort');
+  expect((await settled(created, id)).error).toContain('unvollständig');
 });
 
 test('gibt der KI die markierten Zeilen und den neuesten Commit', async () => {
   const prompts: string[] = [];
   const seen: string[] = [];
-  const created = await demo(script(async (task) => { prompts.push(task.prompt); seen.push(...await readdir(task.worktree)); return 'x'; }));
+  const created = await demo(script(async (task) => { prompts.push(task.prompt); seen.push(...await readdir(task.worktree)); return answer(); }));
   const page = (await created.specification.page('FR-001'))!;
   const from = page.firstLine + page.markdown.split('\n').findIndex((line) => line.includes('Kanban'));
-  const { id } = await created.conversations.startDiscussion(say('Frage', { kind: 'seite', id: 'FR-001', lines: { from, to: from } }, { kind: 'ticket', number: 2 }));
+  const { id } = await created.conversations.start(ALL, say('Frage', { kind: 'seite', id: 'FR-001', lines: { from, to: from } }, { kind: 'ticket', number: 2 }));
   expect((await settled(created, id)).messages[0]!.context).toMatchObject([{ id: 'FR-001', title: page.title }, { number: 2 }]);
   expect(prompts[0]!.split('Kanban').length).toBeGreaterThan(2);
   expect(prompts[0]).toContain(created.backlog.tickets.get(2)!.title);
@@ -155,13 +138,12 @@ test('gibt der KI die markierten Zeilen und den neuesten Commit', async () => {
 
 test('bespricht einen Pull Request mit Diff und markierten Zeilen, ohne ihn anzufassen', async () => {
   const prompts: string[] = [];
-  const created = await demo(script(async (task) => { prompts.push(task.prompt); return 'Ich gebe frei.'; }));
+  const created = await demo(script(async (task) => { prompts.push(task.prompt); return answer('Ich gebe frei.'); }));
   const { agent } = await created.pullStore.seed();
   const at = { side: 'RIGHT' as const, line: 1 };
-  const { id } = await created.conversations.startDiscussion(say('Passt das?', { kind: 'pull-request', number: agent, lines: { path: 'src/title.js', from: at, to: at } }));
+  const { id } = await created.conversations.start(ALL, say('Passt das?', { kind: 'pull-request', number: agent, lines: { path: 'src/title.js', from: at, to: at } }));
   expect((await settled(created, id)).messages[0]!.context).toMatchObject([{ kind: 'pull-request', number: agent, title: 'fix(#5): Lange Titel laufen aus der Karte' }]);
   expect(prompts[0]).toContain('<markiert>\nsrc/title.js, Zeilen 1:\n+const LIMIT = 80;');
-  expect(prompts[0]).toContain('Freigeben, kommentieren und mergen kannst du nicht');
   expect(await created.pulls.get(agent)).toMatchObject({ state: 'offen', reviews: [] });
 
   // Kommt ein Commit dazu, bespricht der Chat weiter den Stand, den die Seite zeigt.
@@ -177,29 +159,9 @@ test('bespricht einen Pull Request mit Diff und markierten Zeilen, ohne ihn anzu
   await expect(created.conversations.say(id, say('x', { kind: 'pull-request', number: 999, lines: null }))).rejects.toThrow('#999 gibt es nicht');
 });
 
-test('legt das Ergebnis einer Diskussion erst nach Freigabe als Ticket in die Inbox', async () => {
-  const created = await demo();
-  const { conversations, backlog } = created;
-  const { id } = await conversations.startDiscussion(say('Was durchsucht die Suche?', { kind: 'seite', id: 'FR-001', lines: null }));
-  await settled(created, id);
-  const before = backlog.tickets.size;
-  conversations.draftNote(id);
-  const { note } = await settled(created, id);
-  expect(backlog.tickets.size).toBe(before);
-
-  const { number } = await conversations.submitNote(id, { ...note!, title: 'Suche: nur offene Tickets' });
-  const ticket = backlog.tickets.get(number)!;
-  expect(ticket).toMatchObject({ type: null, status: null, parent: null, title: 'Suche: nur offene Tickets' });
-  expect(ticket.body).toContain(note!.markdown.trim());
-  expect(ticket.body).toContain('Ergebnis einer Diskussion zu FR-001');
-  expect(backlog.pulls).toEqual([]);
-  expect(state(created, id).ticket).toMatchObject({ number });
-  await expect(conversations.submitNote(id, note!)).rejects.toThrow('schon in der Inbox');
-});
-
 test('startet ohne Runtime kein Gespräch', async () => {
   const { conversations } = await demo('Anmeldung fehlt');
-  await expect(conversations.startDiscussion(say('x'))).rejects.toThrow('Anmeldung fehlt');
+  await expect(conversations.start(ALL, say('x'))).rejects.toThrow('Anmeldung fehlt');
   expect(conversations.list()).toEqual([]);
 });
 
@@ -208,21 +170,21 @@ test('führt Gespräche nach einem Neustart fort und räumt Arbeitskopien auf', 
   let hang = false;
   const created = await demo(script((task) => {
     folders.push(task.worktree);
-    return hang ? new Promise((_resolve, reject) => task.signal.addEventListener('abort', () => reject(task.signal.reason))) : Promise.resolve(`Antwort ${folders.length}`);
+    return hang ? hanging(task) : Promise.resolve(answer(`Antwort ${folders.length}`));
   }));
-  const { id } = await created.conversations.startDiscussion(say('Erste Frage'));
+  const { id } = await created.conversations.start(ALL, say('Erste Frage'));
   await settled(created, id);
   hang = true;
   await created.conversations.say(id, say('Zweite Frage'));
   await expect.poll(() => folders.length).toBe(2);
   await created.conversations.close();
-  await expect(access(folders[0]!)).rejects.toThrow();
+  for (const folder of folders) await expect(access(folder)).rejects.toThrow();
 
   hang = false;
   created.conversations = created.openConversations();
   await created.conversations.restore();
   expect(state(created, id)).toMatchObject({ status: 'bereit', error: 'Die Antwort wurde abgebrochen.' });
-  created.conversations.retry(id);
+  await created.conversations.retry(id);
   expect((await settled(created, id)).messages.map((entry) => entry.text)).toEqual(['Erste Frage', 'Antwort 1', 'Zweite Frage', 'Antwort 3']);
 });
 
@@ -230,9 +192,9 @@ test('räumt nach einem harten Ende auf und macht eine unterbrochene Antwort wie
   let folder = '';
   const created = await demo(script((task) => {
     folder = task.worktree;
-    return new Promise((_resolve, reject) => task.signal.addEventListener('abort', () => reject(task.signal.reason)));
+    return hanging(task);
   }));
-  const { id } = await created.conversations.startDiscussion(say('Frage'));
+  const { id } = await created.conversations.start(ALL, say('Frage'));
   await expect.poll(() => folder).not.toBe('');
   const foreign = join(folder, '../gespraech-00000000');
   await mkdir(foreign);
@@ -245,4 +207,29 @@ test('räumt nach einem harten Ende auf und macht eine unterbrochene Antwort wie
   await access(foreign);
   expect(next.list()).toMatchObject([{ id, status: 'bereit', error: expect.stringContaining('beendet') }]);
   await next.close();
+});
+
+test('übernimmt Gespräche aus der ersten Fassung: Änderungen sind erledigt, eine offene Notiz wird ein Entwurf', async () => {
+  const created = await demo(script(async () => answer()));
+  const folder = join(created.folder, 'conversations', 'checkout');
+  await mkdir(folder, { recursive: true });
+  const old = { questions: [], sources: [], rejected: [], surfaces: [], steps: [], context: [], changes: [] };
+  const write = (id: string, family: number | null, rest: object) => writeFile(join(folder, `${id}.json`), JSON.stringify({ version: 1, family, state: { id, startedBy: 'p', startedAt: '2026-01-01', commit: 'c', error: null, note: null, ticket: null, ...rest } }));
+  const [refinement, discussion] = ['10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002'];
+  await write(refinement, 1, { status: 'beendet', topic: { kind: 'refinement', ticket: 4, title: 'Suche speichern' }, messages: [
+    { ...old, at: '1', from: 'person', author: 'p', text: 'Refine' },
+    { ...old, at: '2', from: 'ki', author: 'KI', text: 'Fertig', changes: [{ number: 4, url: 'u', type: 'User Story', kind: 'geändert', before: { title: 'a', body: 'a' }, after: { title: 'b', body: 'b' }, reason: 'r' }] },
+  ] });
+  await write(discussion, null, { status: 'bereit', topic: { kind: 'diskussion', title: 'Frage' }, note: { title: 'N', markdown: 'M' }, messages: [
+    { ...old, at: '1', from: 'person', author: 'p', text: 'Frage', context: [{ kind: 'seite', id: 'FR-001', title: 'x', lines: null }] },
+    { ...old, at: '2', from: 'ki', author: 'KI', text: 'Antwort' },
+  ] });
+  await created.conversations.restore();
+  expect(state(created, refinement)).toMatchObject({ view: { kind: 'ticket', number: 4 }, status: 'bereit', title: 'Suche speichern', messages: [{ agent: null, proposals: [] }, { proposals: [{ kind: 'ändern', state: 'übernommen', result: { number: 4 } }] }] });
+  const talk = state(created, discussion);
+  expect(talk).toMatchObject({ view: { kind: 'seite', id: 'FR-001' }, messages: [{}, { proposals: [{ kind: 'entwurf', state: 'offen', after: { title: 'N', body: 'M' } }] }] });
+
+  await created.conversations.settle(discussion, [talk.messages[1]!.proposals[0]!.id], 'übernehmen');
+  await created.conversations.close();
+  expect(JSON.parse(await readFile(join(folder, `${discussion}.json`), 'utf8'))).toMatchObject({ version: 2, state: { messages: [{}, { proposals: [{ state: 'übernommen' }] }] } });
 });

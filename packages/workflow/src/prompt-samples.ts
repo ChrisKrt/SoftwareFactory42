@@ -1,4 +1,5 @@
-import { discussionPrompt, notePrompt, refinementPrompt } from './conversation-prompts.ts';
+import { AGENTS, AGENT_IDS } from './agents.ts';
+import { chatPrompt, securityPrompt } from './conversation-prompts.ts';
 import { LENSES } from './lenses.ts';
 import type { Ticket } from './model.ts';
 import type { AgentPhase } from './ports.ts';
@@ -19,8 +20,10 @@ export function samplePrompts(): { id: string; title: string; phase: AgentPhase;
     { id: 'tests', title: 'Akzeptanztests', phase: 'tests', prompt: testsPrompt(assignment, '…', '…', []) },
     { id: 'implementierung', title: 'Implementierung', phase: 'implementierung', prompt: implementationPrompt(assignment, story, null, '…', '…', '…', [], []) },
     ...LENSES.map((lens) => ({ id: `review-${lens.id}`, title: `Review: ${lens.title}`, phase: 'review' as const, prompt: reviewPrompt(assignment, lens, '…', '…') })),
-    { id: 'refinement', title: 'Refinement', phase: 'refinement', prompt: refinementPrompt(story, [feature, story], []) },
-    { id: 'chat', title: 'Chat', phase: 'diskussion', prompt: discussionPrompt([], []) },
-    { id: 'notiz', title: 'Notiz', phase: 'diskussion', prompt: notePrompt([], []) },
+    ...AGENT_IDS.map((agent) => ({
+      id: `chat-${agent}`, title: `Chat: ${AGENTS[agent].title.de}`, phase: agent === 'refinement' || agent === 'security' ? 'refinement' as const : 'diskussion' as const,
+      prompt: chatPrompt({ agent, view: { kind: 'sonst' }, topic: story, tickets: [feature, story], context: [], messages: [], language: 'de' }),
+    })),
+    { id: 'security', title: 'Security im Refinement', phase: 'refinement', prompt: securityPrompt(story, feature, null, '…', 'de') },
   ];
 }
