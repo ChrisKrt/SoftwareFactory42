@@ -4,7 +4,7 @@ type: decision-record
 title: Copilot SDK als einziges Agenten-SDK
 status: draft
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 sources: ["[[SRC-001-software-factory-konzept]]", "[[SRC-002-auftrag-zur-agentenruntime]]"]
 related: ["[[BB-003-lokale-agentenruntime]]", "[[EIF-002-copilot-sdk]]", "[[EIF-004-eigene-modellanbieter]]"]
 tags: [decision-record]
@@ -46,7 +46,7 @@ Gewählt: **Option 1**.
 - Ablauf, Rechte pro Phase und Shell-Bestätigung gehören weiter der Factory. Die Schnittstelle `AgentRuntime` bleibt, damit ein anderes SDK das Copilot SDK ersetzen kann.
 - Kein SDK lädt Einstellungsdateien selbst. Projektregeln gibt die Factory mit.
 - Modell und Anbieter stehen vor dem Lauf fest. Ein laufender Run wechselt sie nicht, auch nicht bei Fehlern.
-- Ohne wirksame Sandbox für die Implementierung startet kein Run ([Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79)).
+- Ohne wirksame Sandbox für die Implementierung startet kein Run.
 
 ### Consequences
 

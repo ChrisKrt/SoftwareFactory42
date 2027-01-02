@@ -4,9 +4,9 @@ type: decision-record
 title: Zwei Agenten-SDKs hinter eigener Schnittstelle
 status: deprecated
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 sources: ["[[SRC-001-software-factory-konzept]]", "[[SRC-002-auftrag-zur-agentenruntime]]"]
-related: ["[[BB-003-lokale-agentenruntime]]", "[[EIF-002-copilot-sdk]]", "[[EIF-003-claude-agent-sdk]]"]
+related: ["[[BB-003-lokale-agentenruntime]]", "[[EIF-002-copilot-sdk]]"]
 tags: [decision-record]
 aliases: []
 kind: architecture
@@ -50,7 +50,7 @@ Gewählt: **Option 3**. Beide Anbindungen entstehen im ersten Inkrement.
 - Mit dem Claude Agent SDK läuft die Implementierung unter Windows nur in WSL2. Lesende Phasen haben keine Shell und laufen auch nativ.
 - Kein SDK lädt Einstellungsdateien selbst. Die Factory gibt beiden dieselben Projektregeln mit.
 - Die Person wählt das Modell und damit die Anbindung vor dem Lauf. Ein laufender Run wechselt sie nicht, auch nicht bei Fehlern.
-- Ohne wirksame Sandbox für die Implementierung startet kein Run. Das Go/No-go gilt je Anbindung und Betriebssystem ([Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79)).
+- Ohne wirksame Sandbox für die Implementierung startet kein Run. Das Go/No-go gilt je Anbindung und Betriebssystem.
 
 ### Consequences
 

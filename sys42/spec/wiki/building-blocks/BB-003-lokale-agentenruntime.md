@@ -43,6 +43,6 @@ Sie erhält denselben Auftrag wie der Cloud-Weg und nutzt nur Werkzeuge, Skills 
 
 ## Open issues
 
-Der Nachweis der Machbarkeit ist noch unvollständig: [Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79).
+Der Nachweis der Machbarkeit ist noch unvollständig. Es fehlen Nachweise für Windows 11 auf x64 und für den Ablauf mit Planreview und zwölf Reviews.
 
 MCP-Server und Skills des Repositories werden noch nicht geladen. [[FR-003-feature-delegieren]] verlangt sie.

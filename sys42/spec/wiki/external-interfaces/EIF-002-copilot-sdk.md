@@ -4,7 +4,7 @@ type: external-interface
 title: Copilot SDK
 status: draft
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 sources: ["[[SRC-001-software-factory-konzept]]", "[[SRC-002-auftrag-zur-agentenruntime]]"]
 related: ["[[CTX-001-systemkontext-factory-dashboard]]", "[[DR-008-copilot-sdk-als-einziges-agenten-sdk]]"]
 tags: [external-interface]
@@ -35,4 +35,4 @@ flows:
 **Kontext.** [[CTX-001-systemkontext-factory-dashboard]].
 
 > [!note] Open points
-> Technische Durchsetzung: [Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79).
+> Technische Durchsetzung: [[BB-003-lokale-agentenruntime]].

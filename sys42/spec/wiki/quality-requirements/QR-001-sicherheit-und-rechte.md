@@ -19,4 +19,4 @@ testable: false
 
 **Prüfung.** Pro Phase nachweisen, dass ein unautorisierter Schreibversuch abgewiesen wird; die konkrete Testumgebung ist noch zu bestimmen. Gilt für [[FR-003-feature-delegieren]] und [[CC-003-agentensicherheit-und-nachvollziehbarkeit]].
 
-**Offen.** Weitere messbare Sicherheitsziele: [Ticket #78](https://github.com/ChrisKrt/SoftwareFactory42/issues/78); Runtime-Fähigkeiten: [Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79) (lokal), [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76) (Cloud).
+**Offen.** Weitere messbare Sicherheitsziele: [Ticket #78](https://github.com/ChrisKrt/SoftwareFactory42/issues/78); Runtime-Fähigkeiten: [[BB-003-lokale-agentenruntime]] (lokal), [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76) (Cloud).

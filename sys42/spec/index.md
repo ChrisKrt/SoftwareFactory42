@@ -46,7 +46,6 @@ Spezifikationsentwürfe; offene Fragen sind als Issues gekennzeichnet.
 
 - [EIF-001](wiki/external-interfaces/EIF-001-github.md) - GitHub (draft)
 - [EIF-002](wiki/external-interfaces/EIF-002-copilot-sdk.md) - Copilot SDK (draft)
-- [EIF-003](wiki/external-interfaces/EIF-003-claude-agent-sdk.md) - Claude Agent SDK (deprecated)
 - [EIF-004](wiki/external-interfaces/EIF-004-eigene-modellanbieter.md) - Eigene Modellanbieter (draft)
 
 ## Diagrams

@@ -46,4 +46,4 @@ Der Start setzt Parent und startbereite Child-Stories auf `Doing` und ist der ha
 - Konkrete Start- und Fehlerinteraktionen werden als GitHub User Stories spezifiziert.
 
 > [!note] Open points
-> Die technische Durchsetzbarkeit ist ein Go/No-go: [Ticket #79](https://github.com/ChrisKrt/SoftwareFactory42/issues/79) (lokal), [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76) (Cloud). Fehlerbehandlung bei teilweisem Statuswechsel ist noch zu klären.
+> Die technische Durchsetzbarkeit ist ein Go/No-go: [[BB-003-lokale-agentenruntime]] (lokal), [Ticket #76](https://github.com/ChrisKrt/SoftwareFactory42/issues/76) (Cloud). Fehlerbehandlung bei teilweisem Statuswechsel ist noch zu klären.
