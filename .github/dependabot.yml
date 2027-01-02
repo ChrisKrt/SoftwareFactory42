@@ -1,5 +1,5 @@
 # Aktualisierungen kommen als Pull Request. Gemergt wird von Hand (CON-002).
-# npm selbst und Node kann Dependabot nicht, das prüft workflows/werkzeuge.yml.
+# npm selbst und Node kann Dependabot nicht, das prüft workflows/regression.yml.
 version: 2
 updates:
   - package-ecosystem: npm

@@ -1,0 +1,57 @@
+# Prüft main jede Nacht, auch ohne Änderung (#139). Ein Fehlschlag wird ein Ticket in der Inbox.
+name: Regression
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+# Nacheinander, damit zwei Läufe nicht zugleich ein Ticket anlegen.
+concurrency:
+  group: regression
+jobs:
+  # Alle Tests, die Ausbruchstests auf allen Plattformen und die Browser-Tests.
+  ci:
+    # Die Leserechte verlangt der Job commits, auch wenn er hier nicht läuft.
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    uses: ./.github/workflows/ci.yml
+  werkzeuge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: node scripts/check-tools.ts
+  ticket:
+    needs: [ci, werkzeuge]
+    # Auch ein Job, der die Zeit überschreitet, zählt. Ein von Hand abgebrochener Lauf nicht.
+    if: ${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Ticket anlegen, falls keines offen ist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          # Das Label erkennt das Ticket auch wieder, wenn Titel oder Text geändert sind.
+          open=$(gh issue list --state open --label regression --json url --jq '.[0].url // ""')
+          if [ -n "$open" ]; then
+            echo "Es gibt schon ein offenes Ticket: $open" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh label create regression --description 'Von der nächtlichen Regression gemeldet' --color d73a4a --force
+          gh issue create --title 'Nächtliche Regression fehlgeschlagen' --label regression --body "Die Regression auf \`$BRANCH\` ist fehlgeschlagen: $RUN_URL
+
+          Solange dieses Ticket offen ist, entsteht kein weiteres. Spätere Läufe stehen unter Actions."
