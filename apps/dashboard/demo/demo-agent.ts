@@ -177,29 +177,35 @@ export class DemoAgent implements AgentRuntime {
       await writeFile(join(task.worktree, file), content);
     };
     const finding = { severity: 'hinweis', detail: '', file: null, line: null, relatesTo: '#1', evidence: 'belegt' };
+    // Ein Bug-Lauf misst an der Suche, die er verletzt, und liefert genau einen Eintrag für den Bug.
+    const bug = Number(/^Bug #(\d+), Basis/m.exec(task.prompt)?.[1] ?? 0);
 
     switch (task.phase) {
       case 'planung':
         return { plan: `1. Tests für Suche und Sprintfilter\n2. Modul src/filter.js${task.prompt.includes('Leere Trefferliste') ? '\n3. Leere Trefferliste abdecken' : ''}`, openDecisions: [] };
       case 'planreview':
         return { findings: task.prompt.includes('3. Leere Trefferliste') ? [] : [{ ...finding, severity: 'blocker', title: 'Leere Trefferliste fehlt im Plan', detail: 'Ein Kriterium verlangt den Fall ohne Treffer.' }] };
-      case 'tests':
-        await write('test/search.test.js', SEARCH_TESTS);
-        await write('test/sprint.test.js', SPRINT_TESTS);
-        await write(DEMO_SPEC.path, DEMO_SPEC.after);
-        return { tests: [
+      case 'tests': {
+        const search = [
           { criterion: '#2-AK1', file: 'test/search.test.js', name: 'zeigt nur Stories mit dem Suchwort' },
           { criterion: '#2-AK2', file: 'test/search.test.js', name: 'zeigt ohne Treffer eine leere Liste' },
-          { criterion: '#3-AK1', file: 'test/sprint.test.js', name: 'zeigt nur Stories des gewählten Sprints' },
-        ], openDecisions: [] };
+        ];
+        await write('test/search.test.js', SEARCH_TESTS);
+        if (bug) return { tests: search, openDecisions: [] };
+        await write('test/sprint.test.js', SPRINT_TESTS);
+        await write(DEMO_SPEC.path, DEMO_SPEC.after);
+        return { tests: [...search, { criterion: '#3-AK1', file: 'test/sprint.test.js', name: 'zeigt nur Stories des gewählten Sprints' }], openDecisions: [] };
+      }
       case 'implementierung': {
         const fixing = task.prompt.includes('Behebe diese Review-Findings');
         const sprint = task.prompt.includes('Implementiere Story #3');
         if (!fixing && !sprint) await task.confirmShell('node --check src/filter.js');
-        await write('src/filter.js', fixing ? SAFE + BY_SPRINT : sprint ? UNSAFE + BY_SPRINT : UNSAFE);
+        await write('src/filter.js', bug ? SAFE : fixing ? SAFE + BY_SPRINT : sprint ? UNSAFE + BY_SPRINT : UNSAFE);
         return {
           summary: 'Stories lassen sich nach Titel durchsuchen und nach Sprint filtern.',
-          stories: [sprint
+          stories: [bug
+            ? { story: bug, description: 'Die Suche vergleicht den Text wörtlich.', tasks: ['Suche wörtlich vergleichen'] }
+            : sprint
             ? { story: 3, description: 'Die Liste lässt sich auf einen Sprint eingrenzen, damit die aktuelle Arbeit sichtbar ist.', tasks: ['Filter nach Sprint ergänzen'] }
             : { story: 2, description: 'Stories lassen sich über ihren Titel finden.', tasks: [fixing ? 'Sucheingabe nicht als Muster auswerten' : 'Suche nach Titel ergänzen'] }],
           assumptions: ['Groß- und Kleinschreibung spielt bei der Suche keine Rolle.'],

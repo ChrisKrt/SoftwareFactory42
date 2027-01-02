@@ -29,8 +29,12 @@ export function applyTests(criteria: readonly Criterion[], mapping: readonly Tes
 }
 
 /** Test first Gate: Tests für alle Kriterien, technisch ausführbar, noch kein Produktcode. */
-export function testFirstGate(criteria: readonly CriterionState[], changedFiles: readonly string[], isTestFile: (path: string) => boolean): string[] {
+export function testFirstGate(criteria: readonly CriterionState[], changedFiles: readonly string[], isTestFile: (path: string) => boolean, reproduce = false): string[] {
   const reasons: string[] = [];
+  // Bei einem Bug muss der Fehler nachgewiesen sein, bevor er behoben wird.
+  if (reproduce && !criteria.some((criterion) => criterion.status === 'fehlgeschlagen')) {
+    reasons.push('Kein Test schlägt fehl, der Fehler ist damit nicht nachgewiesen. Deckt kein Kriterium ihn ab, muss die Person es in der Story oder auf der Seite QR-* ergänzen.');
+  }
   if (criteria.length === 0) reasons.push('Es gibt keine Akzeptanzkriterien.');
   const names = new Map<string, string>();
   for (const criterion of criteria) {

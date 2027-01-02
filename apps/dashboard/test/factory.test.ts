@@ -103,6 +103,53 @@ test('blockiert den Start bei schmutzigem oder veraltetem Checkout', async () =>
   expect(backlog.tickets.get(1)!.status).toBe('Ready');
 });
 
+test('behebt einen einzelnen Bug ohne Feature bis zum Pull Request', async () => {
+  const created = await demo();
+  const { factory, backlog, origin } = created;
+  const done = finish(created, agree);
+  const started = await factory.startBug(5);
+  expect(backlog.tickets.get(5)!.status).toBe('Doing');
+  expect(backlog.tickets.get(2)!.status).toBe('Ready');
+  expect(started).toMatchObject({ kind: 'bug', feature: { number: 5 } });
+  expect(started.branch).toMatch(/^bug\/5-/);
+
+  const state = await done;
+  expect(state.reason).toBeNull();
+  expect(state.criteria.map((entry) => [entry.id, entry.status])).toEqual([['#2-AK1', 'bestanden'], ['#2-AK2', 'bestanden']]);
+  const commits = await git(origin, ['--git-dir', origin, 'log', '--format=%B', `main..${started.branch}`]);
+  expect(commits.trim()).toBe('fix(#5): Lange Titel laufen aus der Karte\n\nDie Suche vergleicht den Text wörtlich.\n\ntask(#8): Suche wörtlich vergleichen');
+  const pull = backlog.pulls[0]!;
+  expect(pull.title).toBe('fix(#5): Lange Titel laufen aus der Karte');
+  for (const part of ['- Bug: Closes #5', 'Task: Closes #8', 'Verletzt: #2', 'Vor der Korrektur fehlgeschlagen', 'Suche ohne Treffer']) expect(pull.body).toContain(part);
+  expect(pull.body).not.toContain('Closes #2\n');
+  await expect.poll(() => backlog.tickets.get(5)!.status).toBe('In Review');
+  expect(await factory.pullRequest(5)).toMatchObject({ number: pull.number });
+});
+
+test('startet einen Bug nur aus „Ready“ und mit dem, was er verletzt', async () => {
+  const { factory, backlog } = await demo({ runtime: blocked });
+  await expect(factory.startBug(1)).rejects.toThrow('kein Bug');
+  await expect(factory.startFeature(5)).rejects.toThrow('kein Feature');
+  const bug = backlog.tickets.get(5)!;
+  const body = bug.body;
+  bug.body = '### Beobachtetes Verhalten\n\nKaputt.';
+  await expect(factory.startBug(5)).rejects.toThrow('weder eine User Story');
+  bug.body = body;
+  bug.status = 'Backlog';
+  await expect(factory.startBug(5)).rejects.toThrow('nur aus „Ready“');
+  bug.status = 'Ready';
+  await factory.startBug(5);
+  await expect(factory.startBug(5)).rejects.toThrow('läuft bereits');
+});
+
+test('invalidiert den Bug-Lauf, wenn sich eine verletzte Story ändert', async () => {
+  const created = await demo({ runtime: blocked });
+  const done = finish(created, agree);
+  await created.factory.startBug(5);
+  await created.factory.editContent(2, { title: 'Neu', body: 'Neu' });
+  expect(await done).toMatchObject({ outcome: 'ungültig' });
+});
+
 test('startet nicht ohne Runtime, ohne Stories oder mit unvollständiger Story', async () => {
   await expect((await demo({ runtime: 'Schlüssel fehlt' })).factory.startFeature(1)).rejects.toThrow('Schlüssel fehlt');
   const noSandbox = await demo({ runtime: { ...blocked, unavailable: async () => 'Keine Sandbox' } });

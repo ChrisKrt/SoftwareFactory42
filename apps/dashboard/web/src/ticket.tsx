@@ -65,6 +65,7 @@ function Ticket({ ticket }: { ticket: TicketView }) {
           {ticket.missing.length > 0 && ticket.open && !undecided && <div className="hint"><strong>{t('Für „Ready“ fehlt noch:', 'Still missing for “Ready”:')}</strong><ul>{ticket.missing.map((text) => <li key={text}>{text}</li>)}</ul></div>}
           {ticket.locked && ticket.open && <p className="hint">{ticket.permissions.editContent ? t('Der Inhalt ist gesperrt. Du darfst ihn trotzdem ändern.', 'The content is locked. You may still change it.') : t('Der Inhalt ist gesperrt. Ändern dürfen ihn nur Product Owner und Architecture Lead.', 'The content is locked. Only the product owner and architecture lead may change it.')}</p>}
           {ticket.type === 'Feature' && !undecided && <FeaturePanel ticket={ticket} running={active?.id ?? null} />}
+          {ticket.type === 'Bug' && !undecided && <BugPanel ticket={ticket} running={active?.id ?? null} />}
           {!undecided && <Refinement ticket={ticket} running={active !== undefined} />}
           <Markdown text={ticket.body || t('_Keine Beschreibung_', '_No description_')} />
           <footer>
@@ -157,6 +158,55 @@ const PLANNING_LABEL: Record<PlanningMode, string> = {
   'mit-review': t('Mit Plan und Planreview', 'With plan and plan review'), 'ohne-review': t('Mit Plan, ohne Planreview', 'With plan, without plan review'), ohne: t('Ohne Plan und Planreview', 'Without plan and plan review'),
 };
 
+/** Planung und Modell für den nächsten Run. */
+function RunFields({ planning, busy, onPlanning }: { planning: PlanningMode; busy: boolean; onPlanning(mode: PlanningMode): void }) {
+  return (
+    <>
+      <div className="fields">
+        <label>{t('Planung', 'Planning')}
+          <select value={planning} disabled={busy} onChange={(event) => onPlanning(event.target.value as PlanningMode)}>
+            {PLANNING_MODES.map((mode) => <option key={mode} value={mode}>{PLANNING_LABEL[mode]}</option>)}
+          </select>
+        </label>
+        <label>{t('Modell', 'Model')}<ModelSelect use="lauf" disabled={busy} /></label>
+      </div>
+      {planning === 'ohne' && <p className="small">{t('Der Implementierungsagent beginnt direkt mit den Tests und stellt dir dort offene fachliche Fragen.', 'The implementation agent starts with the tests right away and asks you open functional questions there.')}</p>}
+    </>
+  );
+}
+
+function BugPanel({ ticket, running }: { ticket: TicketView; running: string | null }) {
+  const { overview } = useShared();
+  const { busy, error, perform } = useAction();
+  const [chosen, setChosen] = useState<PlanningMode | null>(null);
+  const planning = chosen ?? overview?.planning ?? 'mit-review';
+  const startable = ticket.open && (ticket.status === 'Ready' || ticket.status === 'Doing');
+  const blockers = [
+    ...(overview?.runtime.problem ? [overview.runtime.problem] : []),
+    ...(overview?.checkout.problems ?? []),
+    ...ticket.missing,
+  ];
+
+  return (
+    <section className="panel" aria-label={t('Umsetzung', 'Implementation')}>
+      <h2>{t('Umsetzung', 'Implementation')}</h2>
+      {running ? <p><a className="button primary" href={`#/laeufe/${running}`}>{t('Laufenden Run ansehen', 'View current run')}</a></p> : startable ? (
+        <>
+          <RunFields planning={planning} busy={busy} onPlanning={setChosen} />
+          <button type="button" className="primary" disabled={busy || blockers.length > 0} onClick={() => void perform(async () => {
+            open(`laeufe/${(await api.startBug(ticket.number, planning)).id}`);
+          })}><Icon name="play" /> {busy ? t('Wird gestartet …', 'Starting …') : t('Bug lokal beheben', 'Fix bug locally')}</button>
+          {blockers.length > 0
+            ? <ul className="small">{blockers.map((text) => <li key={text}>{text}</li>)}</ul>
+            : <p className="small">{t('Startet mit', 'Starts with')} {overview?.runtime.name} {t('auf', 'on')} {overview?.checkout.commit.slice(0, 8)} {t('und setzt den Bug auf „Doing“.', 'and sets the bug to “Doing”.')}</p>}
+        </>
+      ) : ticket.open && ticket.status !== 'In Review' && <p className="empty">{t('Ein Bug startet aus „Ready“.', 'A bug starts from “Ready”.')}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {(ticket.status === 'In Review' || ticket.status === 'Doing') && !running && <PullRequestPanel feature={ticket.number} />}
+    </section>
+  );
+}
+
 function FeaturePanel({ ticket, running }: { ticket: TicketView; running: string | null }) {
   const { overview, reload } = useShared();
   const { busy, error, perform } = useAction();
@@ -181,15 +231,7 @@ function FeaturePanel({ ticket, running }: { ticket: TicketView; running: string
       ) : <p className="empty">{t('Noch keine Stories verknüpft', 'No stories linked yet')}</p>}
       {running ? <p><a className="button primary" href={`#/laeufe/${running}`}>{t('Laufenden Run ansehen', 'View current run')}</a></p> : startable && (
         <>
-          <div className="fields">
-            <label>{t('Planung', 'Planning')}
-              <select value={planning} disabled={busy} onChange={(event) => setChosen(event.target.value as PlanningMode)}>
-                {PLANNING_MODES.map((mode) => <option key={mode} value={mode}>{PLANNING_LABEL[mode]}</option>)}
-              </select>
-            </label>
-            <label>{t('Modell', 'Model')}<ModelSelect use="lauf" disabled={busy} /></label>
-          </div>
-          {planning === 'ohne' && <p className="small">{t('Der Implementierungsagent beginnt direkt mit den Tests und stellt dir dort offene fachliche Fragen.', 'The implementation agent starts with the tests right away and asks you open functional questions there.')}</p>}
+          <RunFields planning={planning} busy={busy} onPlanning={setChosen} />
           <button type="button" className="primary" disabled={busy || blockers.length > 0} onClick={() => void perform(async () => {
             open(`laeufe/${(await api.startFeature(ticket.number, planning)).id}`);
           })}><Icon name="play" /> {busy ? t('Wird gestartet …', 'Starting …') : t('Feature lokal starten', 'Start feature locally')}</button>

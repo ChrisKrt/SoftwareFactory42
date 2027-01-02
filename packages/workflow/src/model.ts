@@ -133,6 +133,8 @@ export interface PullRequestRef {
 
 export interface RunState {
   id: string;
+  /** Bei einem Bug steht er selbst unter feature und stories. */
+  kind: 'feature' | 'bug';
   feature: { number: number; title: string };
   /** Beschreibung und Tasks meldet der Implementierungsagent. Sie stehen später im Commit der Story. */
   stories: { number: number; title: string; description: string; tasks: Task[] }[];
