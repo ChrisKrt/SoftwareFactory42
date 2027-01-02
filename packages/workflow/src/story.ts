@@ -52,6 +52,19 @@ export function criteriaOf(ticket: Pick<Ticket, 'number' | 'body'>): Criterion[]
   }));
 }
 
+/** Aktionen eines Szenarios: jedes When und jedes And, But oder * direkt danach (DT-008). */
+function actionsIn(gherkin: string): number {
+  let count = 0;
+  let afterWhen = false;
+  for (const line of gherkin.split('\n')) {
+    if (/^(?:When|Wenn)\s/i.test(line)) afterWhen = true;
+    else if (/^(?:Given|Angenommen|Gegeben|Then|Dann)\s/i.test(line)) afterWhen = false;
+    else if (!/^(?:And|But|Und|Aber|\*)\s/i.test(line)) continue;
+    if (afterWhen) count += 1;
+  }
+  return count;
+}
+
 /** Was einer Story zu `Ready` fehlt. Leer heißt: vollständig refinert und testbar formuliert. */
 export function readiness(ticket: Pick<Ticket, 'number' | 'body'>): string[] {
   const parts = sections(ticket.body);
@@ -65,6 +78,8 @@ export function readiness(ticket: Pick<Ticket, 'number' | 'body'>): string[] {
     const has = (pattern: RegExp) => pattern.test(criterion.gherkin);
     if (!criterion.title) missing.push(`${criterion.id} hat keinen Titel`);
     if (!has(/^(When|Wenn)\s/im) || !has(/^(Then|Dann)\s/im)) missing.push(`${criterion.id} braucht When und Then`);
+    const actions = actionsIn(criterion.gherkin);
+    if (actions > 1) missing.push(`${criterion.id} hat ${actions} When, erlaubt ist genau eines (And und But danach zählen mit)`);
   }
   return missing;
 }

@@ -46,7 +46,7 @@ body:
     id: acceptance_criteria
     attributes:
       label: Akzeptanzkriterien (Gherkin)
-      description: Schreibe jedes Kriterium als überprüfbares Szenario. Alle Kriterien müssen automatisiert testbar sein.
+      description: Schreibe jedes Kriterium als überprüfbares Szenario. Alle Kriterien müssen automatisiert testbar sein. Jedes Szenario hat genau ein When, ein And direkt danach zählt als weiteres. Mehrere Aktionen sind mehrere Szenarien.
       placeholder: |
         Scenario: ...
           Given ...
@@ -92,7 +92,7 @@ body:
     id: security_acceptance
     attributes:
       label: Sicherheitsakzeptanzkriterien (optional)
-      description: Ergänzende überprüfbare Sicherheitsbedingungen.
+      description: Ergänzende überprüfbare Sicherheitsbedingungen, ebenfalls mit genau einem When je Szenario.
       placeholder: |
         Scenario: ...
           Given ...
