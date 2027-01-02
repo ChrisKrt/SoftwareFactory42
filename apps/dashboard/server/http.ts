@@ -1,6 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, relative, sep } from 'node:path';
-import { AnswerError, ConversationError, ISSUE_TYPES, LANGUAGES, PLANNING_MODES, STATUSES } from '@factory/workflow';
+import { AGENT_IDS, AnswerError, ConversationError, ISSUE_TYPES, LANGUAGES, PLANNING_MODES, STATUSES } from '@factory/workflow';
 import type { RunState } from '@factory/workflow';
 import Fastify from 'fastify';
 import type { FastifyInstance, FastifyReply } from 'fastify';
@@ -41,7 +41,14 @@ const head = z.string().regex(/^[0-9a-f]{40}$/, 'Der Stand des Pull Requests feh
 const contextRef = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('seite'), id: z.string().regex(/^[A-Z]+-\d+$/), lines: z.object({ from: line, to: line }).nullable() }),
   z.object({ kind: z.literal('pull-request'), number: line, lines: diffLines.nullable(), head: head.optional() }),
+  z.object({ kind: z.literal('ticket'), number: line, marked: z.object({ section: z.string().max(200).nullable(), text: z.string().trim().min(1).max(4000) }).nullable().optional() }),
+]);
+const view = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('inbox') }),
   z.object({ kind: z.literal('ticket'), number: line }),
+  z.object({ kind: z.literal('seite'), id: z.string().regex(/^[A-Z]+-\d+$/) }),
+  z.object({ kind: z.literal('pull-request'), number: line }),
+  z.object({ kind: z.literal('sonst') }),
 ]);
 const remark = z.string().trim().max(60_000);
 const review = z.object({
@@ -54,10 +61,15 @@ const runInput = z.object({
   messages: z.array(z.looseObject({ role: z.string() })).min(1, 'Die Nachricht fehlt.').transform((all) => all.at(-1)!).pipe(z.object({ role: z.literal('user'), content: text })),
   /** AG-UI kennt Kontext als Text. Hier ist er JSON mit einem Verweis, den Inhalt liest der Server selbst. */
   context: z.array(z.object({ value: z.string().transform((value, check) => { try { return JSON.parse(value) as unknown; } catch { check.addIssue('Der Kontext ist kein JSON.'); return z.NEVER; } }).pipe(contextRef) })).max(20, 'Zu viel Kontext.').default([]),
-  /** Nur beim Beginn: der ausdrückliche Auftrag, ein Ticket zu refinen. */
-  forwardedProps: z.object({ refine: z.number().int().positive().optional() }).nullish(),
+  /** Die Ansicht zählt nur beim Beginn. `agent` ist die ausdrückliche Wahl der Person, der Server prüft sie gegen die Ansicht. */
+  forwardedProps: z.object({ view: view.optional(), agent: z.enum(AGENT_IDS).optional() }).nullish(),
 });
-const note = z.object({ title: z.string().trim().min(1, 'Der Titel fehlt.').max(120).regex(/^[^\r\n]*$/, 'Der Titel muss einzeilig sein.'), markdown: z.string().trim().min(1, 'Der Text fehlt.').max(60_000) });
+const settle = z.object({
+  ids: z.array(z.uuid()).min(1).max(100),
+  action: z.enum(['übernehmen', 'verwerfen']),
+  /** Die Fassung der Person, nur bei einem einzelnen Ticketentwurf. */
+  edited: z.object({ title: title.regex(/^[^\r\n]*$/, 'Der Titel muss einzeilig sein.'), body: z.string().trim().min(1, 'Der Text fehlt.').max(60_000) }).optional(),
+});
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ttf': 'font/ttf',
@@ -163,10 +175,9 @@ export async function createServer(factory: Factory, specification: Specificatio
   /** Endpunkt nach AG-UI: nimmt `RunAgentInput` und antwortet mit dem Strom der Ereignisse. Eine neue `threadId` beginnt ein Gespräch. */
   app.post('/api/agui', async (request, reply) => {
     const { threadId, messages, context, forwardedProps } = runInput.parse(request.body);
-    const said = { text: messages.content, context: context.map((entry) => entry.value) };
+    const said = { text: messages.content, context: context.map((entry) => entry.value), agent: forwardedProps?.agent };
     if (conversations.has(threadId)) await conversations.say(threadId, said);
-    else if (forwardedProps?.refine) await conversations.startRefinement(forwardedProps.refine, said, threadId);
-    else await conversations.startDiscussion(said, threadId);
+    else await conversations.start(forwardedProps?.view ?? { kind: 'sonst' }, said, threadId);
     return streamLive(conversations.live(threadId)!, reply);
   });
   /** Für ein Fenster, das später dazukommt: dieselben Ereignisse von Anfang an. */
@@ -176,14 +187,16 @@ export async function createServer(factory: Factory, specification: Specificatio
   });
   app.post<{ Params: { id: string; action: string } }>('/api/conversations/:id/:action', async (request) => {
     const { id } = request.params;
-    const action = z.enum(['retry', 'stop', 'end', 'note']).parse(request.params.action);
-    if (action === 'retry') conversations.retry(id);
-    else if (action === 'stop') conversations.stop(id);
-    else if (action === 'end') await conversations.end(id);
-    else conversations.draftNote(id);
+    const action = z.enum(['retry', 'stop']).parse(request.params.action);
+    if (action === 'retry') await conversations.retry(id);
+    else conversations.stop(id);
     return {};
   });
-  app.post<WithId>('/api/conversations/:id/ticket', (request) => conversations.submitNote(request.params.id, note.parse(request.body)));
+  /** Der einzige Weg, auf dem ein Vorschlag geschrieben wird. Den Inhalt kennt der Server schon, nur ein Entwurf lässt sich anpassen. */
+  app.post<WithId>('/api/conversations/:id/proposals', (request) => {
+    const { ids, action, edited } = settle.parse(request.body);
+    return conversations.settle(request.params.id, ids, action, edited);
+  });
 
   app.get('/api/events', (request, reply) => {
     reply.hijack();

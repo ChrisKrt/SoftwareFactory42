@@ -1,6 +1,6 @@
 import { createContext, use, useCallback, useEffect, useRef, useState } from 'react';
 import type { AGUIEvent } from '@ag-ui/core';
-import type { ConversationState, HumanAnswer, Language, Note, PlanningMode, RunState, Ticket, TicketRef } from '@factory/workflow';
+import type { ConversationState, AgentId, Content, HumanAnswer, Language, PlanningMode, RunState, Ticket, View } from '@factory/workflow';
 import type { Overview } from '../../server/factory.ts';
 import type { Harness } from '../../server/harness.ts';
 import type { CommitDetail, History } from '../../server/history.ts';
@@ -41,19 +41,21 @@ export interface ChatInput {
   threadId: string;
   text: string;
   context: ContextInput[];
-  /** Beginnt ein Refinement dieses Tickets. */
-  refine: number | null;
+  /** Ansicht, zu der ein neues Gespräch gehört. */
+  view: View;
+  /** Ausdrückliche Wahl der Person. null: Der Server nimmt den voreingestellten. */
+  agent: AgentId | null;
 }
 
 export const agui = {
-  send: async ({ threadId, text, context, refine }: ChatInput, onEvent: (event: AGUIEvent) => void) => readRun(await fetch('/api/agui', {
+  send: async ({ threadId, text, context, view, agent }: ChatInput, onEvent: (event: AGUIEvent) => void) => readRun(await fetch('/api/agui', {
     method: 'POST',
     headers: { 'x-factory': '1', 'content-type': 'application/json', accept: 'text/event-stream' },
     body: JSON.stringify({
       threadId, runId: crypto.randomUUID(), state: null, tools: [],
       messages: [{ id: crypto.randomUUID(), role: 'user', content: text }],
       context: context.map((entry) => ({ description: entry.kind, value: JSON.stringify(entry) })),
-      forwardedProps: refine === null ? {} : { refine },
+      forwardedProps: { view, ...(agent ? { agent } : {}) },
     }),
   }).catch(() => { throw new Error(t('Das Dashboard antwortet nicht. Läuft der lokale Server noch?', 'The dashboard is not responding. Is the local server still running?')); }), onEvent),
   attach: async (threadId: string, onEvent: (event: AGUIEvent) => void) => readRun(await fetch(`/api/agui/${threadId}`), onEvent),
@@ -84,8 +86,8 @@ export const api = {
   pullRequest: (number: number) => request<{ pullRequest: PullRequestStatus | null }>('GET', `/features/${number}/pull-request`),
   cancelRun: (id: string) => request<object>('POST', `/runs/${id}/cancel`),
   answer: (run: string, id: string, answer: HumanAnswer) => request<object>('POST', `/runs/${run}/answers/${id}`, answer),
-  conversationAction: (id: string, action: 'retry' | 'stop' | 'end' | 'note') => request<object>('POST', `/conversations/${id}/${action}`),
-  submitNote: (id: string, note: Note) => request<TicketRef>('POST', `/conversations/${id}/ticket`, note),
+  conversationAction: (id: string, action: 'retry' | 'stop') => request<object>('POST', `/conversations/${id}/${action}`),
+  settleProposals: (id: string, ids: string[], action: 'übernehmen' | 'verwerfen', edited?: Content) => request<{ settled: number; failed: number }>('POST', `/conversations/${id}/proposals`, { ids, action, ...(edited ? { edited } : {}) }),
   pullRequests: () => request<PullSummary[]>('GET', '/pull-requests'),
   pullRequestDetail: (number: number) => request<PullDetail>('GET', `/pull-requests/${number}`),
   reviewPullRequest: (number: number, review: ReviewInput) => request<object>('POST', `/pull-requests/${number}/reviews`, review),
@@ -181,8 +183,8 @@ export function useSharedState(): Shared {
     return () => source.close();
   }, []);
 
-  // Start und Ende eines Runs ändern Ticketstatus, ein Refinement ändert Inhalte.
-  const outcomes = [...(runs ?? []).map((run) => run.outcome), ...(conversations ?? []).map((entry) => entry.messages.reduce((sum, message) => sum + message.changes.length, 0))].join();
+  // Start und Ende eines Runs ändern Ticketstatus, übernommene Vorschläge ändern Inhalte.
+  const outcomes = [...(runs ?? []).map((run) => run.outcome), ...(conversations ?? []).map((entry) => entry.messages.reduce((sum, message) => sum + message.proposals.filter((entry) => entry.state === 'übernommen').length, 0))].join();
   useEffect(() => {
     if (!outcomes) return undefined;
     const timer = setTimeout(() => void reload(), 400);
