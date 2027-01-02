@@ -87,7 +87,7 @@ test('ein sofort beendetes Gespräch startet die KI nicht mehr', async () => {
   const { id } = await conversations.startDiscussion(say('Frage'));
   await conversations.end(id);
   expect(started).toBe(false);
-}, 5000);
+});
 
 test('die KI liest einen sauberen Stand ohne lokale Dateien und verschwindet danach wieder', async () => {
   let folder = '';
