@@ -65,7 +65,7 @@ function Ticket({ ticket }: { ticket: TicketView }) {
           {ticket.missing.length > 0 && ticket.open && !undecided && <div className="hint"><strong>{t('Für „Ready“ fehlt noch:', 'Still missing for “Ready”:')}</strong><ul>{ticket.missing.map((text) => <li key={text}>{text}</li>)}</ul></div>}
           {ticket.locked && ticket.open && <p className="hint">{ticket.permissions.editContent ? t('Der Inhalt ist gesperrt. Du darfst ihn trotzdem ändern.', 'The content is locked. You may still change it.') : t('Der Inhalt ist gesperrt. Ändern dürfen ihn nur Product Owner und Architecture Lead.', 'The content is locked. Only the product owner and architecture lead may change it.')}</p>}
           {ticket.type === 'Feature' && !undecided && <FeaturePanel ticket={ticket} running={active?.id ?? null} />}
-          {ticket.type === 'Bug' && !undecided && <BugPanel ticket={ticket} running={active?.id ?? null} />}
+          {(ticket.type === 'Bug' || ticket.type === 'Chore') && !undecided && <SinglePanel ticket={ticket} running={active?.id ?? null} />}
           {!undecided && <Refinement ticket={ticket} running={active !== undefined} />}
           <Markdown text={ticket.body || t('_Keine Beschreibung_', '_No description_')} />
           <footer>
@@ -175,11 +175,13 @@ function RunFields({ planning, busy, onPlanning }: { planning: PlanningMode; bus
   );
 }
 
-function BugPanel({ ticket, running }: { ticket: TicketView; running: string | null }) {
+/** Start für ein Ticket ohne eigenes Feature. */
+function SinglePanel({ ticket, running }: { ticket: TicketView; running: string | null }) {
   const { overview } = useShared();
   const { busy, error, perform } = useAction();
   const [chosen, setChosen] = useState<PlanningMode | null>(null);
   const planning = chosen ?? overview?.planning ?? 'mit-review';
+  const chore = ticket.type === 'Chore';
   const startable = ticket.open && (ticket.status === 'Ready' || ticket.status === 'Doing');
   const blockers = [
     ...(overview?.runtime.problem ? [overview.runtime.problem] : []),
@@ -194,13 +196,13 @@ function BugPanel({ ticket, running }: { ticket: TicketView; running: string | n
         <>
           <RunFields planning={planning} busy={busy} onPlanning={setChosen} />
           <button type="button" className="primary" disabled={busy || blockers.length > 0} onClick={() => void perform(async () => {
-            open(`laeufe/${(await api.startBug(ticket.number, planning)).id}`);
-          })}><Icon name="play" /> {busy ? t('Wird gestartet …', 'Starting …') : t('Bug lokal beheben', 'Fix bug locally')}</button>
+            open(`laeufe/${(await (chore ? api.startChore : api.startBug)(ticket.number, planning)).id}`);
+          })}><Icon name="play" /> {busy ? t('Wird gestartet …', 'Starting …') : chore ? t('Chore lokal erledigen', 'Do chore locally') : t('Bug lokal beheben', 'Fix bug locally')}</button>
           {blockers.length > 0
             ? <ul className="small">{blockers.map((text) => <li key={text}>{text}</li>)}</ul>
-            : <p className="small">{t('Startet mit', 'Starts with')} {overview?.runtime.name} {t('auf', 'on')} {overview?.checkout.commit.slice(0, 8)} {t('und setzt den Bug auf „Doing“.', 'and sets the bug to “Doing”.')}</p>}
+            : <p className="small">{t('Startet mit', 'Starts with')} {overview?.runtime.name} {t('auf', 'on')} {overview?.checkout.commit.slice(0, 8)} {t('und setzt das Ticket auf „Doing“.', 'and sets the ticket to “Doing”.')}</p>}
         </>
-      ) : ticket.open && ticket.status !== 'In Review' && <p className="empty">{t('Ein Bug startet aus „Ready“.', 'A bug starts from “Ready”.')}</p>}
+      ) : ticket.open && ticket.status !== 'In Review' && <p className="empty">{t('Der Start geht aus „Ready“.', 'A run starts from “Ready”.')}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {(ticket.status === 'In Review' || ticket.status === 'Doing') && !running && <PullRequestPanel feature={ticket.number} />}
     </section>
@@ -264,7 +266,7 @@ const TEMPLATES: Record<IssueType, string> = {
   Feature: '### Gemeinsamer Nutzen\n\n\n\n### Verknüpfte Anforderungen der Spezifikation\n\n- FR-',
   'User Story': '### Persona / Rolle\n\n\n\n### User Story\n\nAls \nmöchte ich \ndamit \n\n### Verknüpfte Anforderungen der Spezifikation\n\n- FR-\n\n### Akzeptanzkriterien (Gherkin)\n\nScenario: \n  Given \n  When \n  Then \n\n### Abuse Story 1\n\n\n\n### Abuse Story 2\n\n\n\n### Threat Model\n\n',
   Bug: '### Beobachtetes Verhalten\n\n\n\n### Erwartetes Verhalten\n\n\n\n### Verletzt: User Story oder Qualitätsanforderung\n\n- \n\n### Reproduktionsschritte\n\n1. ',
-  Chore: '### Aufgabe\n\n\n\n### Begründung\n\n',
+  Chore: '### Zweck\n\n\n\n### Umfang und Abgrenzung\n\n\n\n### Automatisierte Verifikation\n\n- Check/Command: \n- Erwartetes Ergebnis: ',
 };
 
 /** `inbox` beginnt ohne Typ: Was daraus wird, entscheidet sich später. */

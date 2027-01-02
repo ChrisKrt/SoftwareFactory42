@@ -19,7 +19,7 @@ export { RuleError };
 export interface TicketView extends Ticket {
   permissions: TicketPermissions;
   locked: boolean;
-  /** Was bis `Ready` fehlt, nur bei User Stories und Bugs. */
+  /** Was bis `Ready` fehlt, nur bei User Stories, Bugs und Chores. */
   missing: string[];
 }
 
@@ -61,6 +61,8 @@ interface ActiveRun {
   /** Inhalte der Tickets, aus denen die Vorgaben stammen, beim Start bzw. nach der letzten gemeldeten Änderung. */
   content: Map<number, string>;
 }
+
+type RunType = 'Feature' | 'Bug' | 'Chore';
 
 interface Start {
   login: string;
@@ -251,13 +253,18 @@ export class Factory {
     return this.#start('Feature', number, planning);
   }
 
+  /** Ein Chore läuft ohne eigenes Feature. */
+  startChore(number: number, planning: PlanningMode = this.#options.config.planning): Promise<RunState> {
+    return this.#start('Chore', number, planning);
+  }
+
   /** Ein Bug läuft ohne eigenes Feature. */
   startBug(number: number, planning: PlanningMode = this.#options.config.planning): Promise<RunState> {
     return this.#start('Bug', number, planning);
   }
 
-  async #start(type: 'Feature' | 'Bug', number: number, planning: PlanningMode): Promise<RunState> {
-    if (this.#starting.has(number)) throw new RuleError(`Das ${type === 'Bug' ? 'Ticket' : 'Feature'} wird gerade gestartet.`);
+  async #start(type: RunType, number: number, planning: PlanningMode): Promise<RunState> {
+    if (this.#starting.has(number)) throw new RuleError(`Das ${type === 'Feature' ? 'Feature' : 'Ticket'} wird gerade gestartet.`);
     this.#starting.add(number);
     try {
       return await this.#dispatch(type, number, planning);
@@ -276,20 +283,20 @@ export class Factory {
     return this.#starting.has(number) || this.#activeFor(number) !== undefined;
   }
 
-  async #dispatch(type: 'Feature' | 'Bug', number: number, planning: PlanningMode): Promise<RunState> {
+  async #dispatch(type: RunType, number: number, planning: PlanningMode): Promise<RunState> {
     const blocked = this.#startGuard(number);
     if (blocked) throw new RuleError(blocked);
     const { backlog, models, root } = this.#options;
     const runtime = models.runtime('lauf');
     const problem = await this.#runtimeProblem(runtime, true);
     if (typeof runtime === 'string' || problem) throw new RuleError(`Es ist keine Agentenruntime verfügbar: ${problem}`);
-    if (this.#activeFor(number)) throw new RuleError(`Für ${type === 'Bug' ? 'diesen Bug' : 'dieses Feature'} läuft bereits ein Run.`);
+    if (this.#activeFor(number)) throw new RuleError(`Für ${{ Feature: 'dieses Feature', Bug: 'diesen Bug', Chore: 'diesen Chore' }[type]} läuft bereits ein Run.`);
     const [login, tickets, checkout] = await Promise.all([backlog.login(), backlog.list(), checkoutState(root)]);
     if (checkout.problems.length) throw new RuleError(checkout.problems.join(' '));
 
     const feature = tickets.find((entry) => entry.number === number);
     if (!feature || feature.type !== type) throw new RuleError(`#${number} ist kein ${type}.`);
-    if (type === 'Bug') return this.#dispatchBug(feature, tickets, { login, commit: checkout.commit, runtime, planning });
+    if (type !== 'Feature') return this.#dispatchSingle(feature, tickets, { login, commit: checkout.commit, runtime, planning });
     if (!feature.open || (feature.status !== 'Ready' && feature.status !== 'Doing')) throw new RuleError('Ein Feature startet nur aus „Ready“ oder nach einem beendeten Run aus „Doing“.');
     const children = tickets.filter((entry) => entry.parent === number && entry.open && entry.type === 'User Story');
     const stories = children.filter((entry) => entry.status === 'Ready' || entry.status === 'Doing').sort((a, b) => a.number - b.number);
@@ -305,10 +312,21 @@ export class Factory {
     return active.run.state;
   }
 
-  async #dispatchBug(bug: Ticket, tickets: Ticket[], start: Start): Promise<RunState> {
-    if (!bug.open || (bug.status !== 'Ready' && bug.status !== 'Doing')) throw new RuleError('Ein Bug startet nur aus „Ready“ oder nach einem beendeten Run aus „Doing“.');
-    const missing = missingFor(bug, await this.#violable(tickets));
-    if (missing.length) throw new RuleError(`#${bug.number} kann nicht starten: ${missing.join(', ')}.`);
+  /** Bug oder Chore: Das Ticket ist zugleich das einzige Arbeitspaket. */
+  async #dispatchSingle(ticket: Ticket, tickets: Ticket[], start: Start): Promise<RunState> {
+    if (!ticket.open || (ticket.status !== 'Ready' && ticket.status !== 'Doing')) throw new RuleError(`Ein ${ticket.type} startet nur aus „Ready“ oder nach einem beendeten Run aus „Doing“.`);
+    const missing = missingFor(ticket, await this.#violable(tickets));
+    if (missing.length) throw new RuleError(`#${ticket.number} kann nicht starten: ${missing.join(', ')}.`);
+    const bug = ticket.type === 'Bug' ? await this.#bugMeasure(ticket, tickets) : undefined;
+
+    const active = await this.#launch(ticket, [ticket], start, bug);
+    const measure = bug ? `den Bug mit ${bug.criteria.length} Kriterien` : 'den Chore';
+    active.run.note(`${start.login} startet ${measure} auf ${start.commit.slice(0, 8)}.`);
+    void active.run.start().then(() => this.#finished(active));
+    return active.run.state;
+  }
+
+  async #bugMeasure(bug: Ticket, tickets: Ticket[]): Promise<{ violated: Ticket[]; criteria: Criterion[] }> {
     const references = violatedBy(bug);
     const violated = tickets.filter((entry) => references.stories.includes(entry.number));
     const specification = new Specification(this.#options.root);
@@ -316,17 +334,14 @@ export class Factory {
     const criteria = bugCriteria(bug.number, violated, pages);
     if (!criteria.length) throw new RuleError(`#${bug.number} kann nicht starten: ${[...references.stories.map((entry) => `#${entry}`), ...references.qualities].join(', ')} nennt kein Kriterium.`);
 
-    const active = await this.#launch(bug, [bug], start, { violated, criteria });
-    active.run.note(`${start.login} startet den Bug mit ${criteria.length} Kriterien auf ${start.commit.slice(0, 8)}.`);
-    void active.run.start().then(() => this.#finished(active));
-    return active.run.state;
+    return { violated, criteria };
   }
 
   /** Worktree, Statuswechsel und Run. Gestartet wird er erst vom Aufrufer. */
   async #launch(feature: Ticket, stories: Ticket[], { login, commit, runtime, planning }: Start, bug?: { violated: Ticket[]; criteria: Criterion[] }): Promise<ActiveRun> {
     const { backlog, config, submitter, root, worktrees } = this.#options;
     const { language } = this;
-    const kind = bug ? 'bug' : 'feature';
+    const kind = feature.type === 'Bug' ? 'bug' : feature.type === 'Chore' ? 'chore' : 'feature';
     const pullRequestTemplate = await this.#template(kind, language);
     const [instructions, rules] = await Promise.all([projectInstructions(root, commit), projectRules(root, commit)]);
     const problem = rulesProblem(rules);
@@ -369,7 +384,7 @@ export class Factory {
   }
 
   /** Aus dem geprüften Checkout und vor dem Run: Der Agent kann sie nicht für den eigenen PR ändern. */
-  async #template(type: 'feature' | 'bug', language: Language): Promise<string> {
+  async #template(type: RunState['kind'], language: Language): Promise<string> {
     const path = templatePath(type, language);
     const template = await readFile(join(this.#options.root, path), 'utf8').catch(() => null);
     if (template === null) throw new RuleError(`Die Vorlage für Pull Requests fehlt: ${path}`);
@@ -445,10 +460,10 @@ export class Factory {
     }
   }
 
-  /** Der PR zum Run eines Features oder Bugs. */
+  /** Der PR zum Run eines Features, Bugs oder Chores. */
   async pullRequest(number: number): Promise<PullRequestStatus | null> {
     const { type } = await this.#options.backlog.get(number);
-    return this.#options.backlog.pullRequest(`${type === 'Bug' ? 'bug' : 'feature'}/${number}-`);
+    return this.#options.backlog.pullRequest(`${type === 'Bug' ? 'bug' : type === 'Chore' ? 'chore' : 'feature'}/${number}-`);
   }
 
   // Runs

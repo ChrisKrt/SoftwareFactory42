@@ -386,7 +386,7 @@ button.chip[aria-pressed="false"] { color: var(--muted); text-decoration: line-t
 .runs a { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--chrome); color: inherit; }
 .runs a:hover { border-color: var(--line-strong); text-decoration: none; }
 .runs a > span:last-child { color: var(--muted); font-size: 12px; }
-.phases { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.phases { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
 .phases li { padding-top: 6px; border-top: 3px solid var(--line-strong); color: var(--muted); }
 .phases li[data-state="fertig"] { border-color: var(--good); color: inherit; }
 .phases li[data-state="aktuell"] { border-color: var(--link); color: var(--strong); font-weight: 600; }
@@ -423,7 +423,7 @@ li[data-state="Blocker"] > .lens .pill, li[data-state="fehler"] > .lens .pill { 
   .page { padding: 16px; }
   .document { padding: 12px 16px 80px 52px; }
   .document .prose > [data-line]::before { left: -48px; }
-  .phases { grid-template-columns: repeat(3, 1fr); row-gap: 12px; }
+  .phases { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); row-gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 .language { font-size: 12px; font-weight: 600; }

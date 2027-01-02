@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { FeatureRun, LENSES, bugCriteria, closedBy, templatePath, templateProblems, testFirstGate } from '../src/index.ts';
+import { FeatureRun, LENSES, bugCriteria, closedBy, templatePath, templateProblems, testFirstGate, phasesOf, unchangedBehaviourGate } from '../src/index.ts';
 import type { AgentTask, HumanAnswer, Language, PlanningMode, Screenshots, StackedCommit, TestReport, Ticket, Workspace } from '../src/index.ts';
 
 const story: Ticket = {
@@ -415,6 +415,27 @@ describe('Bug-Lauf', () => {
     for (const language of ['de', 'en'] as const) {
       const template = readFileSync(new URL(`../../../${templatePath('bug', language)}`, import.meta.url), 'utf8');
       expect(templateProblems(template, 'bug')).toEqual([]);
+    }
+  });
+});
+
+describe('Chore-Lauf', () => {
+  const report = (...cases: [string, 'bestanden' | 'fehlgeschlagen' | 'übersprungen'][]) => ({ exitCode: 0, output: '', cases: cases.map(([name, status]) => ({ name, status })) });
+
+  test('verlangt, dass jeder vorher bestandene Test weiter besteht, auch bei gleichen Namen', () => {
+    const before = report(['a', 'bestanden'], ['a', 'bestanden'], ['b', 'übersprungen']);
+    expect(unchangedBehaviourGate(before, report(['a', 'bestanden'], ['a', 'bestanden'], ['neu', 'bestanden']), [])).toEqual([]);
+    expect(unchangedBehaviourGate(before, report(['a', 'bestanden'], ['a', 'übersprungen']), [])).toHaveLength(1);
+  });
+
+  test('hat keine Phase für neue Akzeptanztests', () => {
+    expect(phasesOf('ohne', 'chore')[0]).toBe('implementierung');
+    expect(phasesOf('mit-review', 'chore')).not.toContain('tests');
+  });
+
+  test('hat in beiden Sprachen eine nutzbare Vorlage', () => {
+    for (const language of ['de', 'en'] as const) {
+      expect(templateProblems(readFileSync(new URL(`../../../${templatePath('chore', language)}`, import.meta.url), 'utf8'), 'chore')).toEqual([]);
     }
   });
 });

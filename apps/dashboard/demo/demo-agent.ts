@@ -179,6 +179,7 @@ export class DemoAgent implements AgentRuntime {
     const finding = { severity: 'hinweis', detail: '', file: null, line: null, relatesTo: '#1', evidence: 'belegt' };
     // Ein Bug-Lauf misst an der Suche, die er verletzt, und liefert genau einen Eintrag für den Bug.
     const bug = Number(/^Bug #(\d+), Basis/m.exec(task.prompt)?.[1] ?? 0);
+    const chore = Number(/^Chore #(\d+), Basis/m.exec(task.prompt)?.[1] ?? 0);
 
     switch (task.phase) {
       case 'planung':
@@ -197,6 +198,15 @@ export class DemoAgent implements AgentRuntime {
         return { tests: [...search, { criterion: '#3-AK1', file: 'test/sprint.test.js', name: 'zeigt nur Stories des gewählten Sprints' }], openDecisions: [] };
       }
       case 'implementierung': {
+        if (chore) {
+          await write('.editorconfig', 'root = true\n\n[*]\nend_of_line = lf\n');
+          return {
+            summary: 'Editoren speichern Dateien mit einheitlichen Zeilenenden.',
+            stories: [{ story: chore, description: 'Eine .editorconfig legt die Zeilenenden fest.', tasks: ['.editorconfig anlegen'] }],
+            assumptions: [], deviations: [], startSteps: ['`node --test` ausführen'], screenshots: [], noScreenshotsReason: 'Ein Chore ändert nichts Sichtbares.',
+            technicalChecks: [], specChanges: [], openSpecGaps: [], mostCriticalChange: '.editorconfig: gilt für alle Dateien.', blastRadius: 'Nur das Speichern in Editoren.', riskScore: 1,
+          };
+        }
         const fixing = task.prompt.includes('Behebe diese Review-Findings');
         const sprint = task.prompt.includes('Implementiere Story #3');
         if (!fixing && !sprint) await task.confirmShell('node --check src/filter.js');

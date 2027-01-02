@@ -4,6 +4,8 @@ import type { Language } from './model.ts';
 export const FEATURE_PLACEHOLDERS = ['beschreibung', 'schritte', 'screenshots', 'kritisch', 'pruefen', 'annahmen', 'sys42', 'nachweise'] as const;
 /** Die Vorlage für Bugs nennt zusätzlich, was verletzt ist. */
 export const BUG_PLACEHOLDERS = [...FEATURE_PLACEHOLDERS, 'kriterium'] as const;
+/** Die Vorlage für Chores hat keine Bilder: Ein Chore ändert nichts Sichtbares. */
+export const CHORE_PLACEHOLDERS = FEATURE_PLACEHOLDERS.filter((name) => name !== 'screenshots');
 export type FeatureSections = Record<(typeof FEATURE_PLACEHOLDERS)[number], string> & { kriterium?: string };
 
 export function templatePath(type: 'feature' | 'bug' | 'chore', language: Language): string {
@@ -17,10 +19,12 @@ export function placeholders(template: string): string[] {
   return [...template.matchAll(COMMENT)].flatMap((match) => match[1] ?? []);
 }
 
-/** Warum die Vorlage für Features oder Bugs nicht nutzbar ist. Leer heißt: in Ordnung. */
-export function templateProblems(template: string, type: 'feature' | 'bug' = 'feature'): string[] {
+const PLACEHOLDERS = { feature: FEATURE_PLACEHOLDERS, bug: BUG_PLACEHOLDERS, chore: CHORE_PLACEHOLDERS };
+
+/** Warum die Vorlage nicht nutzbar ist. Leer heißt: in Ordnung. */
+export function templateProblems(template: string, type: keyof typeof PLACEHOLDERS = 'feature'): string[] {
   const found = placeholders(template);
-  const required: readonly string[] = type === 'bug' ? BUG_PLACEHOLDERS : FEATURE_PLACEHOLDERS;
+  const required: readonly string[] = PLACEHOLDERS[type];
   return [
     ...required.filter((name) => !found.includes(name)).map((name) => `Der Platzhalter „factory:${name}“ fehlt.`),
     ...[...new Set(found)].filter((name) => !required.includes(name)).map((name) => `Der Platzhalter „factory:${name}“ ist unbekannt.`),

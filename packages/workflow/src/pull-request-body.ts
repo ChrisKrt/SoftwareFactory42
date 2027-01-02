@@ -23,7 +23,7 @@ function gherkin(text: string): string {
 }
 
 export function pullRequestTitle(state: RunState): string {
-  return `${state.kind === 'bug' ? 'fix' : 'feat'}(#${state.feature.number}): ${plainTitle(state.feature.title)}`;
+  return `${{ feature: 'feat', bug: 'fix', chore: 'chore' }[state.kind]}(#${state.feature.number}): ${plainTitle(state.feature.title)}`;
 }
 
 interface Texts {
@@ -39,7 +39,7 @@ const DE = {
   change: { neu: 'neu', geändert: 'geändert', entfernt: 'entfernt' },
   spec: 'Spezifikation', noRefs: 'keine Verknüpfung', startedBy: 'Gestartet und verantwortet von', plan: 'Planung',
   start: 'Anwendung starten', noStart: 'Der Agent nennt keine Schritte zum Starten.', criteria: 'Akzeptanzkriterien im Wortlaut der Stories',
-  violated: 'Verletzt', failed: 'Vor der Korrektur fehlgeschlagen', verbatim: 'Alle Kriterien stehen unter den Schritten.',
+  violated: 'Verletzt', unchanged: 'Tests, die vorher bestanden, bestehen weiter. Bestehende Testdateien sind unverändert.', failed: 'Vor der Korrektur fehlgeschlagen', verbatim: 'Alle Kriterien stehen unter den Schritten.',
   noVisible: 'Keine sichtbare Änderung.', noReason: 'Der Agent nennt keinen Grund.', noImage: 'Bild fehlt', unknownProblem: 'nicht aufgenommen',
   blast: 'Blast Radius', risk: 'Risk Score', riskNote: 'von 10 (Einschätzung des Agenten, keine Freigabe)',
   noChecks: 'Der Agent nennt nichts.', lensGaps: 'Von den Reviews nicht geprüft', noAssumptions: 'Der Agent nennt keine.',
@@ -56,7 +56,7 @@ const EN: typeof DE = {
   change: { neu: 'new', geändert: 'changed', entfernt: 'removed' },
   spec: 'Specification', noRefs: 'not linked', startedBy: 'Started and owned by', plan: 'Planning',
   start: 'Start the application', noStart: 'The agent names no steps to start it.', criteria: 'Acceptance criteria, word for word from the stories',
-  violated: 'Violated', failed: 'Failed before the fix', verbatim: 'All criteria are listed with the steps.',
+  violated: 'Violated', unchanged: 'tests that passed before still pass. Existing test files are unchanged.', failed: 'Failed before the fix', verbatim: 'All criteria are listed with the steps.',
   noVisible: 'No visible change.', noReason: 'The agent gives no reason.', noImage: 'Picture missing', unknownProblem: 'not taken',
   blast: 'Blast radius', risk: 'Risk score', riskNote: 'out of 10 (the agent\'s estimate, not an approval)',
   noChecks: 'The agent names nothing.', lensGaps: 'Not checked by the reviews', noAssumptions: 'The agent names none.',
@@ -80,16 +80,19 @@ export interface PullRequestInput {
   screenshots: { urls: ReadonlyMap<string, string>; problem: string | null };
   /** Kriterien, deren Test vor der Korrektur fehlschlug. */
   reproduced?: readonly string[];
+  /** Nur bei einem Chore: so viele Tests bestanden vorher und bestehen weiter. */
+  unchangedTests?: number;
 }
 
 /** Füllt die Vorlage des Repositories. Was nicht zutrifft, steht ausdrücklich da. GitHub schließt Stories und Tasks beim Merge. Das Feature schließt das Dashboard, sobald keine Story mehr offen ist. */
-export function pullRequestBody({ state, result, assignment, template, changedTests, specChanges, screenshots, reproduced = [] }: PullRequestInput): string {
+export function pullRequestBody({ state, result, assignment, template, changedTests, specChanges, screenshots, reproduced = [], unchangedTests = 0 }: PullRequestInput): string {
   const t = TEXTS[assignment.language];
   const violated = assignment.violated ?? [];
   const refs = [...new Set([assignment.feature, ...assignment.stories, ...violated].flatMap((ticket) => specReferences(ticket.body)))];
   const bug = state.kind === 'bug';
-  const subject = bug
-    ? state.stories.flatMap((entry) => [`- Bug: Closes #${entry.number}`, ...entry.tasks.map((task) => `  - Task: Closes #${task.number} ${line(task.title)}`)]).join('\n')
+  const chore = state.kind === 'chore';
+  const subject = bug || chore
+    ? state.stories.flatMap((entry) => [`- ${bug ? 'Bug' : 'Chore'}: Closes #${entry.number}`, ...entry.tasks.map((task) => `  - Task: Closes #${task.number} ${line(task.title)}`)]).join('\n')
     : `- Feature: #${state.feature.number}\n${state.stories.map((story) => [`- Story: Closes #${story.number}`, ...story.tasks.map((task) => `  - Task: Closes #${task.number} ${line(task.title)}`)].join('\n')).join('\n')}`;
   const targets = [...violated.map((ticket) => `#${ticket.number}`), ...refs.filter((ref) => ref.startsWith('QR-'))];
   const round = state.rounds.at(-1)!;
@@ -112,11 +115,11 @@ ${subject}
 
     schritte: `**${t.start}**
 
-${result.startSteps.length ? result.startSteps.map((step, index) => `${index + 1}. ${line(step)}`).join('\n') : t.noStart}
+${result.startSteps.length ? result.startSteps.map((step, index) => `${index + 1}. ${line(step)}`).join('\n') : t.noStart}${chore ? '' : `
 
 **${t.criteria}**
 
-${state.criteria.map((entry) => `${entry.id}\n\n${gherkin(entry.gherkin)}`).join('\n\n')}`,
+${state.criteria.map((entry) => `${entry.id}\n\n${gherkin(entry.gherkin)}`).join('\n\n')}`}`,
 
     screenshots: result.screenshots.length
       ? result.screenshots.map(({ name, title, explanation }) => {
@@ -147,9 +150,9 @@ ${bullets([...result.deviations, ...changedTests.map((file) => `${t.changedTest}
 
 ### Tests
 
-| ${t.criterion} | Test | ${t.result} |
+${chore ? `${unchangedTests} ${t.unchanged}` : `| ${t.criterion} | Test | ${t.result} |
 | --- | --- | --- |
-${state.criteria.map((entry) => `| ${entry.id} ${line(entry.title)} | ${line(entry.test?.name ?? t.noTest)} | ${entry.status ? t.status[entry.status] : t.noResult} |`).join('\n')}
+${state.criteria.map((entry) => `| ${entry.id} ${line(entry.title)} | ${line(entry.test?.name ?? t.noTest)} | ${entry.status ? t.status[entry.status] : t.noResult} |`).join('\n')}`}
 
 ### Reviews
 

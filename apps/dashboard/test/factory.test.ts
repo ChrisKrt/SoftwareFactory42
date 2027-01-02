@@ -150,6 +150,69 @@ test('invalidiert den Bug-Lauf, wenn sich eine verletzte Story ändert', async (
   expect(await done).toMatchObject({ outcome: 'ungültig' });
 });
 
+/** Ein Chore und ein Test, der schon vor dem Run auf main liegt. */
+async function chore(options: Parameters<typeof demo>[0] = {}) {
+  const created = await demo(options);
+  await mkdir(join(created.root, 'test'), { recursive: true });
+  await writeFile(join(created.root, 'test/name.test.js'), "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\ntest('bleibt so', () => assert.equal(1, 1));\n");
+  await git(created.root, ['add', '--all']);
+  await git(created.root, ['commit', '--quiet', '-m', 'test']);
+  await git(created.root, ['push', '--quiet', 'origin', 'main']);
+  const number = created.backlog.add({ type: 'Chore', title: '[Chore] Zeilenenden festlegen', status: 'Ready', body: '### Zweck\n\nEinheitlich.\n\n### Automatisierte Verifikation\n\n- node --test' }).number;
+  return { created, number };
+}
+
+test('erledigt einen einzelnen Chore ohne neue Akzeptanztests bis zum Pull Request', async () => {
+  const { created, number } = await chore();
+  const { factory, backlog, origin } = created;
+  const done = finish(created, agree);
+  const started = await factory.startChore(number);
+  expect(backlog.tickets.get(number)!.status).toBe('Doing');
+  expect(started).toMatchObject({ kind: 'chore', criteria: [] });
+  expect(started.branch).toMatch(new RegExp(`^chore/${number}-`));
+
+  const state = await done;
+  expect(state.reason).toBeNull();
+  expect(state.outcome).toBe('pr-offen');
+  const commits = await git(origin, ['--git-dir', origin, 'log', '--format=%s', `main..${started.branch}`]);
+  expect(commits.trim()).toBe(`chore(#${number}): Zeilenenden festlegen`);
+  const { body } = backlog.pulls[0]!;
+  for (const part of [`- Chore: Closes #${number}`, '1 Tests, die vorher bestanden']) expect(body).toContain(part);
+  expect(body).not.toContain('Akzeptanzkriterien im Wortlaut');
+  expect(await factory.pullRequest(number)).toMatchObject({ number: backlog.pulls[0]!.number });
+});
+
+test.each([
+  ['einen bestehenden Test abschwächt', "import { test } from 'node:test';\ntest('bleibt so', () => {});\n", 'Bestehende Testdatei geändert: test/name.test.js'],
+  ['einen bestehenden Test entfernt', null, 'bestand vorher und besteht nicht mehr'],
+])('öffnet keinen Pull Request, wenn der Chore %s', async (_label, content, reason) => {
+  const script = new DemoAgent(0, 'Test');
+  const runtime: AgentRuntime = {
+    name: 'schwächt ab', unavailable: async () => undefined,
+    run: async (task) => {
+      const result = await script.run(task);
+      const path = join(task.worktree, 'test/name.test.js');
+      if (task.phase === 'implementierung') await (content === null ? rm(path, { force: true }) : writeFile(path, content));
+      return result;
+    },
+  };
+  const { created, number } = await chore({ runtime });
+  const done = finish(created, agree);
+  await created.factory.startChore(number);
+  const state = await done;
+  expect(state.outcome).toBe('übergeben');
+  expect(state.reason).toContain(reason);
+  expect(created.backlog.pulls).toHaveLength(0);
+});
+
+test('startet einen Chore nur mit automatisierter Verifikation', async () => {
+  const { created, number } = await chore({ runtime: blocked });
+  const { factory, backlog } = created;
+  await expect(factory.startChore(5)).rejects.toThrow('kein Chore');
+  backlog.tickets.get(number)!.body = '### Zweck\n\nEinheitlich.';
+  await expect(factory.startChore(number)).rejects.toThrow('Automatisierte Verifikation');
+});
+
 test('startet nicht ohne Runtime, ohne Stories oder mit unvollständiger Story', async () => {
   await expect((await demo({ runtime: 'Schlüssel fehlt' })).factory.startFeature(1)).rejects.toThrow('Schlüssel fehlt');
   const noSandbox = await demo({ runtime: { ...blocked, unavailable: async () => 'Keine Sandbox' } });
