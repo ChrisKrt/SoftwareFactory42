@@ -1,0 +1,27 @@
+# Aktualisierungen kommen als Pull Request. Gemergt wird von Hand (CON-002).
+# npm selbst und Node kann Dependabot nicht, das prüft workflows/werkzeuge.yml.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      # Täglich, auch am Wochenende. "daily" liefe nur Montag bis Freitag.
+      interval: cron
+      cronjob: '0 3 * * *'
+    groups:
+      # Kleine Aktualisierungen gesammelt, große einzeln.
+      klein:
+        update-types: [minor, patch]
+    ignore:
+      # Die Typen folgen der kleinsten unterstützten Version von Node, siehe "engines".
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      # Täglich, auch am Wochenende. "daily" liefe nur Montag bis Freitag.
+      interval: cron
+      cronjob: '0 3 * * *'
+    groups:
+      klein:
+        update-types: [minor, patch]
