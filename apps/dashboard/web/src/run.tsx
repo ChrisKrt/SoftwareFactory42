@@ -60,7 +60,7 @@ export function RunPage({ id }: { id: string }) {
   const run = runs?.find((entry) => entry.id === id);
   if (!run) return <p className="empty">{runs ? t('Diesen Run gibt es nicht mehr. Läufe liegen nur im Speicher des Dashboards, Branch und Pull Request bleiben erhalten.', 'This run no longer exists. Runs are only kept in the dashboard\'s memory; branch and pull request remain.') : t('Run wird geladen …', 'Loading run …')}</p>;
   const running = run.outcome === 'läuft';
-  const phases = phasesOf(run.planning);
+  const phases = phasesOf(run.planning, run.kind);
   const current = phases.indexOf(run.phase);
 
   return (
@@ -92,7 +92,7 @@ export function RunPage({ id }: { id: string }) {
       {run.pullRequest && <PullRequestPanel feature={run.feature.number} />}
 
       <div className="columns">
-        <section className="panel">
+        {run.kind !== 'chore' && <section className="panel">
           <h2>{t('Akzeptanzkriterien', 'Acceptance criteria')}</h2>
           <ul className="criteria">{run.criteria.map((criterion) => (
             <li key={criterion.id} data-state={criterion.status ?? 'offen'}>
@@ -100,7 +100,7 @@ export function RunPage({ id }: { id: string }) {
               <span className="small">{criterion.test ? <>{criterion.test.name} · <b>{criterion.status && TEST[criterion.status]}</b></> : t('Noch kein Test', 'No test yet')}</span>
             </li>
           ))}</ul>
-        </section>
+        </section>}
         <section className="panel">
           <h2>{t('Verlauf', 'Log')}</h2>
           <ol className="events" reversed tabIndex={0} aria-label={t('Verlauf, neueste zuerst', 'Log, newest first')}>{run.events.toReversed().map((event, index) => <li key={run.events.length - index} data-level={event.level}><time dateTime={event.at}>{time.format(new Date(event.at))}</time> {event.text}</li>)}</ol>

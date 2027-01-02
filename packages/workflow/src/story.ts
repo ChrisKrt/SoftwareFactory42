@@ -99,9 +99,13 @@ function bugReadiness(ticket: Pick<Ticket, 'body'>, { stories, qualities }: Viol
   ];
 }
 
-/** Was einem Ticket zu `Ready` fehlt. Features und Chores haben keine Vorgaben. */
+/** Überschrift aus .github/ISSUE_TEMPLATE/chore.yml. */
+export const VERIFICATION_HEADING = 'Automatisierte Verifikation';
+
+/** Was einem Ticket zu `Ready` fehlt. Features haben keine Vorgaben. */
 export function missingFor(ticket: Pick<Ticket, 'number' | 'body' | 'type'>, violable: Violable): string[] {
   if (ticket.type === 'User Story') return readiness(ticket);
+  if (ticket.type === 'Chore') return sections(ticket.body).get(VERIFICATION_HEADING) ? [] : [`Abschnitt „${VERIFICATION_HEADING}“ fehlt`];
   return ticket.type === 'Bug' ? bugReadiness(ticket, violable) : [];
 }
 

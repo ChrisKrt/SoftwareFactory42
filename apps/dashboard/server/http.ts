@@ -122,6 +122,7 @@ export async function createServer(factory: Factory, specification: Specificatio
   });
   app.post<WithNumber>('/api/features/:number/start', (request) => factory.startFeature(number.parse(request.params.number), start.parse(request.body ?? {}).planning));
   app.post<WithNumber>('/api/bugs/:number/start', (request) => factory.startBug(number.parse(request.params.number), start.parse(request.body ?? {}).planning));
+  app.post<WithNumber>('/api/chores/:number/start', (request) => factory.startChore(number.parse(request.params.number), start.parse(request.body ?? {}).planning));
   app.get<WithNumber>('/api/features/:number/pull-request', async (request) => ({ pullRequest: await factory.pullRequest(number.parse(request.params.number)) }));
 
   // Review und Merge löst nur die Person über die Oberfläche aus. Die KI hat keinen Weg hierher.

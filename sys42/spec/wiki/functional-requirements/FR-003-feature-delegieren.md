@@ -36,6 +36,8 @@ Beim Start wählt die Person auch das Modell. Es gilt für alle Phasen des Runs,
 
 Ein einzelner Bug wird ebenso gestartet, ohne eigenes Feature. Der Start setzt nur den Bug auf `Doing`. Gemessen wird er an den Kriterien der User Stories und den Qualitätsszenarien, die er als verletzt nennt; ohne solchen Verweis lehnt das Dashboard den Start ab. Bevor Produktcode entsteht, muss mindestens einer dieser Tests fehlschlagen. Gates, Rechte und Reviews sind dieselben wie beim Feature, der Pull Request folgt der Vorlage für Bugs und der Commit heißt `fix(#Bug)` nach [[CON-004-ein-commit-je-story]].
 
+Auch ein einzelner Chore wird so gestartet, sobald er seine automatisierte Verifikation nennt. Er bekommt keine neuen Akzeptanztests. Stattdessen müssen die Tests schon vor der Änderung bestehen, jeder davon danach weiter bestehen und bestehende Testdateien unverändert bleiben; sonst entsteht kein Pull Request. Reviews werten jede Verhaltensänderung als Blocker. Der Pull Request folgt der Vorlage für Chores, der Commit heißt `chore(#Chore)`.
+
 Der Start setzt Parent und startbereite Child-Stories auf `Doing` und ist der handelnden Person zugeordnet. Übergeben werden Issue-IDs, verknüpfte Seiten der Spezifikation, Repository-Instructions/Skills und der geprüfte `main`-Commit. Instructions und Skills stammen aus diesem Commit, nicht aus dem Worktree. Agenten lesen die Quellen selbst und nutzen nur, was das Repository vorgibt. Ein benötigtes, nicht verfügbares Tool führt zu einem sichtbaren Abbruch.
 
 ## Hierarchy

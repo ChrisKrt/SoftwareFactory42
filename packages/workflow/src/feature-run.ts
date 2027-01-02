@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import { commitMessage, safeLine } from './commit-message.ts';
 import { implementationSchema, jsonSchema, planReviewSchema, planSchema, reviewSchema, testsSchema, unplannedTestsSchema } from './contracts.ts';
 import type { Implementation, RawFinding } from './contracts.ts';
-import { applyTests, fingerprint, noProgress, pullRequestGate, testFirstGate, testsGreenGate } from './gates.ts';
+import { applyTests, fingerprint, noProgress, pullRequestGate, testFirstGate, testsGreenGate, unchangedBehaviourGate } from './gates.ts';
 import type { TestMapping } from './gates.ts';
 import { LENSES, SECURITY_LENS } from './lenses.ts';
 import type { Lens } from './lenses.ts';
@@ -18,9 +18,9 @@ import { criteriaOf } from './story.ts';
 
 export interface FeatureRunOptions {
   id?: string;
-  /** Das Feature des Runs oder der einzelne Bug. */
+  /** Das Feature des Runs oder der einzelne Bug oder Chore. */
   feature: Ticket;
-  /** Was je einen Commit bekommt: die Stories des Features, bei einem Bug er selbst. */
+  /** Was je einen Commit bekommt: die Stories des Features, bei einem Bug oder Chore er selbst. */
   stories: Ticket[];
   /** Nur bei einem Bug: die verletzten Stories und die Kriterien, an denen er gemessen wird. */
   bug?: { violated: Ticket[]; criteria: Criterion[] };
@@ -52,6 +52,7 @@ class Stop extends Error {
   }
 }
 
+const COMMIT_TYPE = { feature: 'feat', bug: 'fix', chore: 'chore' } as const;
 const handoff = (message: string) => new Stop('übergeben', message);
 type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never;
 
@@ -70,6 +71,8 @@ export class FeatureRun {
   #screenshotsRepaired = false;
   /** Kriterien, deren Test vor der Korrektur fehlschlug. */
   #reproduced: string[] = [];
+  /** Nur bei einem Chore: der Testlauf vor der ersten Änderung. */
+  #baseline: TestReport | null = null;
   /** Welche Dateien eine Story geändert hat und der Arbeitsstand danach. */
   readonly #touched = new Map<number, { files: Set<string>; commit: string }>();
 
@@ -77,7 +80,7 @@ export class FeatureRun {
     const { feature, stories, workspace } = options;
     this.#options = options;
     this.state = {
-      kind: feature.type === 'Bug' ? 'bug' : 'feature',
+      kind: feature.type === 'Bug' ? 'bug' : feature.type === 'Chore' ? 'chore' : 'feature',
       id: options.id ?? randomUUID(),
       feature: { number: feature.number, title: feature.title },
       stories: stories.map(({ number, title }) => ({ number, title, description: '', tasks: [] })),
@@ -87,7 +90,7 @@ export class FeatureRun {
       branch: workspace.branch,
       worktree: workspace.path,
       planning: options.planning,
-      phase: phasesOf(options.planning)[0]!,
+      phase: phasesOf(options.planning, feature.type === 'Chore' ? 'chore' : 'feature')[0]!,
       outcome: 'läuft',
       reason: null,
       criteria: (options.bug?.criteria ?? stories.flatMap(criteriaOf)).map((criterion) => ({ ...criterion, test: null, status: null })),
@@ -108,8 +111,9 @@ export class FeatureRun {
   async start(): Promise<void> {
     try {
       await this.#options.workspace.prepare(this.#abort.signal);
+      if (this.state.kind === 'chore') await this.#testBaseline();
       const plan = await this.#plan();
-      const mapping = await this.#writeTests(plan);
+      const mapping = this.state.kind === 'chore' ? [] : await this.#writeTests(plan);
       const { result, report } = await this.#implementAndReview(plan, mapping);
       await this.#openPullRequest(result, report, mapping);
     } catch (error) {
@@ -192,6 +196,28 @@ export class FeatureRun {
       const { answer } = await this.#ask({ kind: 'entscheidung', question });
       if (answer.kind === 'entscheidung') this.#assignment.decisions.push(`${question} → ${answer.text.trim()}`);
     }
+  }
+
+  // Unverändertes Verhalten
+
+  /** Ohne grünen Stand davor lässt sich nicht zeigen, dass sich nichts geändert hat. */
+  async #testBaseline(): Promise<void> {
+    const report = await this.#runTests();
+    const reasons = testsGreenGate([], report);
+    if (reasons.length) throw handoff(`Die Tests schlagen schon vor der Änderung fehl. ${reasons.join(' ')}`);
+    this.#baseline = report;
+    const commit = await this.#options.workspace.head();
+    for (const { number } of this.#assignment.stories) this.#touched.set(number, { files: new Set(), commit });
+    const passed = report.cases.filter(({ status }) => status === 'bestanden').length;
+    this.#event(`Stand vor der Änderung: ${passed} Tests bestehen.`, passed ? 'info' : 'warnung');
+  }
+
+  async #behaviourReasons(report: TestReport): Promise<string[]> {
+    if (!this.#baseline) return [];
+    const { workspace, baseCommit } = this.#options;
+    const tests = (await workspace.changedFiles(baseCommit)).filter((file) => workspace.isTestFile(file));
+    const existing = await Promise.all(tests.map(async (file) => ((await workspace.read(baseCommit, file)) === null ? [] : [file])));
+    return unchangedBehaviourGate(this.#baseline, report, existing.flat());
   }
 
   // Test first
@@ -286,9 +312,10 @@ export class FeatureRun {
       this.#setCriteria(mapping, report);
       const reasons = testsGreenGate(
         this.state.criteria.filter((entry) => !later.has(entry.story)), report, this.state.criteria.filter((entry) => later.has(entry.story)));
+      reasons.push(...await this.#behaviourReasons(report));
       if (story && !result.stories.some((entry) => entry.story === story.number)) reasons.push(`Beschreibung und Tasks für Story #${story.number} fehlen im Ergebnis.`);
       if (reasons.length === 0) {
-        if (later.size === 0 && !(await this.#takeScreenshots(result)) && !this.#screenshotsRepaired) {
+        if (later.size === 0 && this.state.kind !== 'chore' && !(await this.#takeScreenshots(result)) && !this.#screenshotsRepaired) {
           this.#screenshotsRepaired = true;
           problems = [this.#screenshots.problem!];
           output = this.#screenshots.output;
@@ -302,7 +329,8 @@ export class FeatureRun {
           touched.commit = commit;
         }
         this.#record(result, story);
-        this.#event(story ? `Story #${story.number} ist umgesetzt, ihre Tests bestehen.` : 'Die Findings sind bearbeitet, alle Tests bestehen.');
+        const done = { feature: `Story #${story?.number} ist umgesetzt, ihre Tests bestehen.`, bug: `Bug #${story?.number} ist behoben, alle Tests bestehen.`, chore: `Chore #${story?.number} ist erledigt, alle Tests bestehen weiter.` };
+        this.#event(story ? done[this.state.kind] : 'Die Findings sind bearbeitet, alle Tests bestehen.');
         return { result, report };
       }
       if (sameReasons(problems, reasons)) throw handoff(`Kein Fortschritt bei fehlschlagenden Tests. ${reasons.join(' ')}`);
@@ -374,7 +402,7 @@ export class FeatureRun {
       const { files, commit } = this.#touched.get(number)!;
       const own = new Set([...files, ...[...last].filter(([, story]) => story === number).map(([file]) => file)]);
       return {
-        message: commitMessage({ type: this.state.kind === 'bug' ? 'fix' : 'feat', ticket: number, title, description, tasks }),
+        message: commitMessage({ type: COMMIT_TYPE[this.state.kind], ticket: number, title, description, tasks }),
         files: [...own].sort().map((path) => ({ path, from: last.get(path) === number ? head : commit })),
       };
     });
@@ -427,6 +455,7 @@ export class FeatureRun {
     this.#abort.signal.throwIfAborted();
     const head = await workspace.head();
     const reasons = pullRequestGate({ head, criteria: this.state.criteria, report, rounds: this.state.rounds, accepted: this.state.accepted });
+    reasons.push(...await this.#behaviourReasons(report));
     if ((await workspace.changedFiles(head)).length) reasons.push('Der Worktree enthält ungeprüfte Änderungen.');
     if (reasons.length) throw handoff(`PR-Gate nicht bestanden. ${reasons.join(' ')}`);
 
@@ -448,7 +477,7 @@ export class FeatureRun {
     this.state.pullRequest = await pullRequests.create({
       branch: workspace.branch,
       title,
-      body: pullRequestBody({ state: this.state, result, assignment: this.#assignment, template: this.#options.pullRequestTemplate, changedTests, specChanges, screenshots, reproduced: this.#reproduced }),
+      body: pullRequestBody({ state: this.state, result, assignment: this.#assignment, template: this.#options.pullRequestTemplate, changedTests, specChanges, screenshots, reproduced: this.#reproduced, unchangedTests: this.#baseline?.cases.filter(({ status }) => status === 'bestanden').length ?? 0 }),
     });
     this.state.outcome = 'pr-offen';
     this.#event(`Pull Request #${this.state.pullRequest.number} ist offen. Freigabe und Merge liegen bei ${this.state.startedBy}.`);

@@ -76,6 +76,25 @@ export function testsGreenGate(criteria: readonly CriterionState[], report: Test
   return reasons;
 }
 
+/**
+ * Ein Chore ändert kein Verhalten: Was vorher bestand, muss weiter bestehen, und bestehende Testdateien bleiben, wie sie sind.
+ * `changedTests`: Testdateien, die es schon vor dem Run gab und die er geändert oder entfernt hat.
+ */
+export function unchangedBehaviourGate(before: TestReport, after: TestReport, changedTests: readonly string[]): string[] {
+  const count = new Map<string, number>();
+  for (const { name, status } of after.cases) if (status === 'bestanden') count.set(name, (count.get(name) ?? 0) + 1);
+  const missing = before.cases.filter(({ name, status }) => {
+    if (status !== 'bestanden') return false;
+    const left = count.get(name) ?? 0;
+    count.set(name, left - 1);
+    return left <= 0;
+  });
+  return [
+    ...missing.map(({ name }) => `Test „${name}“ bestand vorher und besteht nicht mehr.`),
+    ...changedTests.map((file) => `Bestehende Testdatei geändert: ${file}`),
+  ];
+}
+
 /** PR-Gate: vollständige letzte Runde auf genau dem Stand, der eingereicht wird. */
 export function pullRequestGate(input: {
   head: string;

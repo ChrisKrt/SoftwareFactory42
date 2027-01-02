@@ -82,8 +82,9 @@ export const PLANNING_MODES = ['mit-review', 'ohne-review', 'ohne'] as const;
 export type PlanningMode = (typeof PLANNING_MODES)[number];
 
 /** Die Phasen, die ein Run mit diesem Planungsumfang durchläuft. */
-export function phasesOf(planning: PlanningMode): Phase[] {
-  return PHASES.filter((phase) => (phase === 'planung' ? planning !== 'ohne' : phase === 'planreview' ? planning === 'mit-review' : true));
+/** Ein Chore ändert kein Verhalten und hat deshalb keine Phase für neue Akzeptanztests. */
+export function phasesOf(planning: PlanningMode, kind: RunState['kind'] = 'feature'): Phase[] {
+  return PHASES.filter((phase) => (phase === 'planung' ? planning !== 'ohne' : phase === 'planreview' ? planning === 'mit-review' : phase !== 'tests' || kind !== 'chore'));
 }
 
 export type Outcome = 'läuft' | 'pr-offen' | 'übergeben' | 'ungültig' | 'abgebrochen';
@@ -133,8 +134,8 @@ export interface PullRequestRef {
 
 export interface RunState {
   id: string;
-  /** Bei einem Bug steht er selbst unter feature und stories. */
-  kind: 'feature' | 'bug';
+  /** Bei einem Bug oder Chore steht er selbst unter feature und stories. */
+  kind: 'feature' | 'bug' | 'chore';
   feature: { number: number; title: string };
   /** Beschreibung und Tasks meldet der Implementierungsagent. Sie stehen später im Commit der Story. */
   stories: { number: number; title: string; description: string; tasks: Task[] }[];
